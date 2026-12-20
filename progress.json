@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "Session 29 verified cross-process foreground loss, busy restoration and retained pixels on x86 and x64 private Metal targets. Visible Stage 0 stopped on a missing x86 presentation timestamp. Later display checks await retest.",
+  "session": "Session 30 passed two consecutive visible CrossOver runs in fresh bottles after synchronizing Metal view attachment. Both verified x86 and x64 presentation, cross-process recovery and asynchronous x86 submission.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T20:58:57+00:00"
+      "recorded": "2026-12-20T21:11:21+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T20:53:37+00:00"
+      "recorded": "2026-12-20T21:10:06+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T20:53:37+00:00"
+      "recorded": "2026-12-20T21:10:05+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T21:00:57+00:00"
+      "recorded": "2026-12-20T21:12:10+00:00"
     },
     "metal32": {
-      "status": "fail",
-      "recorded": "2026-12-20T21:00:57+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T21:12:10+00:00"
     },
     "metal64": {
-      "status": "untested",
-      "recorded": "2026-12-20T21:00:57+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T21:12:10+00:00"
     },
     "ddraw-i386": {
-      "status": "untested",
-      "recorded": "2026-12-20T21:00:57+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T21:12:10+00:00"
     },
     "ddraw-x86_64": {
-      "status": "untested",
-      "recorded": "2026-12-20T21:00:57+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T21:12:10+00:00"
     },
     "async": {
-      "status": "untested",
-      "recorded": "2026-12-20T21:00:57+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T21:12:10+00:00"
     },
     "crossover": {
-      "status": "fail",
-      "recorded": "2026-12-20T21:00:57+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T21:12:10+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",

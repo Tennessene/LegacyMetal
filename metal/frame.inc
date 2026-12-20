@@ -278,9 +278,10 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         [cmd presentDrawable:drawable];
     }
     if (!completed(cmd)) return false;
-    if (drawable && (dispatch_semaphore_wait(shown,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC))
-                     || time <= 0)) {
-        fprintf(stderr,"No drawable presentation timestamp\n");
+    bool timeout = drawable && dispatch_semaphore_wait(shown,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC));
+    if (drawable && (timeout || time <= 0)) {
+        fprintf(stderr,"No drawable presentation timestamp (%s, %ux%u)\n",
+                timeout ? "callback timeout" : "nonpositive time",f->width,f->height);
         return false;
     }
     submitted();
@@ -393,8 +394,7 @@ static bool submitFrame(Frame *f) {
     if (f->op==LM_READ) return readPrimary(f);
     bool framebufferOnly = !f->verify && f->op==LM_BLIT;
     if (layer.framebufferOnly != framebufferOnly) layer.framebufferOnly = framebufferOnly;
-    CGSize size = CGSizeMake(f->width,f->height);
-    if (!CGSizeEqualToSize(size,layer.drawableSize)) layer.drawableSize = size;
+    sizeDrawable(f->width,f->height);
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width!=f->width || drawable.texture.height!=f->height) return false;
     return encodeFrame(f,drawable.texture,drawable);

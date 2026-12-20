@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**11.26% weighted** · 39 of 270 required subtasks complete
+**14.73% weighted** · 51 of 270 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
-| 0. Host | 8% | 10/28 | 35.7% |
-| 1. DirectDraw | 20% | 29/69 | 42.0% |
+| 0. Host | 8% | 12/28 | 42.9% |
+| 1. DirectDraw | 20% | 39/69 | 56.5% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -22,13 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, crossover-offscreen, crossover-activation
-- Failed · metal32, crossover
-- Untested · metal64, ddraw-i386, ddraw-x86_64, async
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
 
-12 previously verified tasks are excluded pending passing checks for metal32 (1), metal64 (1), ddraw-i386 (6), ddraw-x86_64 (2), async (2).
-
-Session 29 verified cross-process foreground loss, busy restoration and retained pixels on x86 and x64 private Metal targets. Visible Stage 0 stopped on a missing x86 presentation timestamp. Later display checks await retest.
+Session 30 passed two consecutive visible CrossOver runs in fresh bottles after synchronizing Metal view attachment. Both verified x86 and x64 presentation, cross-process recovery and asynchronous x86 submission.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

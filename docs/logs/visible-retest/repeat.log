@@ -1,0 +1,247 @@
+control
+PE=32 wow64=1
+PASS probe
+metal32
+PE=32 wow64=1
+presented 62378.835320 492x356 exact=175152
+presented 62378.968653 492x356 exact=175152
+presented 62379.101987 492x356 exact=175152
+presented 62379.235320 492x356 exact=175152
+presented 62379.368653 492x356 exact=175152
+presented 62379.501987 492x356 exact=175152
+presented 62379.635320 492x356 exact=175152
+presented 62379.768653 492x356 exact=175152
+presented 62379.901987 492x356 exact=175152
+presented 62380.035320 492x356 exact=175152
+presented 62380.168653 652x476 exact=310352
+presented 62380.301987 652x476 exact=310352
+presented 62380.435320 652x476 exact=310352
+presented 62380.568653 652x476 exact=310352
+presented 62380.701987 652x476 exact=310352
+presented 62380.835320 652x476 exact=310352
+presented 62380.968653 652x476 exact=310352
+presented 62381.101987 652x476 exact=310352
+presented 62381.235320 652x476 exact=310352
+presented 62381.368653 652x476 exact=310352
+presented 62381.501987 652x476 exact=310352
+presented 62381.635320 652x476 exact=310352
+presented 62381.768653 652x476 exact=310352
+presented 62381.901987 652x476 exact=310352
+presented 62382.035320 652x476 exact=310352
+presented 62382.168653 652x476 exact=310352
+presented 62382.301987 652x476 exact=310352
+presented 62382.435320 652x476 exact=310352
+presented 62382.568653 652x476 exact=310352
+presented 62382.701987 652x476 exact=310352
+PASS probe
+metal64
+PE=64 wow64=0
+presented 62383.918653 492x356 exact=175152
+presented 62384.051986 492x356 exact=175152
+presented 62384.185320 492x356 exact=175152
+presented 62384.318653 492x356 exact=175152
+presented 62384.451987 492x356 exact=175152
+presented 62384.585320 492x356 exact=175152
+presented 62384.718653 492x356 exact=175152
+presented 62384.851986 492x356 exact=175152
+presented 62384.985320 492x356 exact=175152
+presented 62385.118653 492x356 exact=175152
+presented 62385.268653 652x476 exact=310352
+presented 62385.401986 652x476 exact=310352
+presented 62385.535320 652x476 exact=310352
+presented 62385.668653 652x476 exact=310352
+presented 62385.801986 652x476 exact=310352
+presented 62385.935320 652x476 exact=310352
+presented 62386.068653 652x476 exact=310352
+presented 62386.201986 652x476 exact=310352
+presented 62386.335319 652x476 exact=310352
+presented 62386.468653 652x476 exact=310352
+presented 62386.601986 652x476 exact=310352
+presented 62386.735319 652x476 exact=310352
+presented 62386.868653 652x476 exact=310352
+presented 62387.001986 652x476 exact=310352
+presented 62387.135319 652x476 exact=310352
+presented 62387.268653 652x476 exact=310352
+presented 62387.401986 652x476 exact=310352
+presented 62387.535320 652x476 exact=310352
+presented 62387.668653 652x476 exact=310352
+presented 62387.801986 652x476 exact=310352
+PASS probe
+ddraw-i386
+PE=32 wow64=1
+LegacyMetal Apple M5 host=x86_64 verify=1
+presented 62389.101985 492x356 exact=175152 first=ffff0000 upload=76800
+presented 62389.235319 492x356 exact=175152 first=ffff0000 upload=0
+presented 62389.368652 492x356 exact=175152 first=ffff0000 upload=0
+presented 62389.501985 492x356 exact=175152 first=ffff0000 upload=0
+presented 62389.635319 492x356 exact=175152 first=ffff0000 upload=0
+presented 62389.768652 492x356 exact=175152 first=ffff0000 upload=0
+presented 62389.901985 492x356 exact=175152 first=ffff0000 upload=0
+presented 62390.035319 492x356 exact=175152 first=ffff0000 upload=0
+presented 62390.168652 492x356 exact=175152 first=ffff0000 upload=0
+presented 62390.301985 492x356 exact=175152 first=ffff0000 upload=0
+presented 62390.435319 652x476 exact=310352 first=ffff0000 upload=0
+presented 62390.568652 652x476 exact=310352 first=ffff0000 upload=0
+presented 62390.701985 652x476 exact=310352 first=ffff0000 upload=0
+presented 62390.835318 652x476 exact=310352 first=ffff0000 upload=0
+presented 62390.968652 652x476 exact=310352 first=ffff0000 upload=0
+presented 62391.101985 652x476 exact=310352 first=ff123456 upload=76800
+presented 62391.235318 652x476 exact=310352 first=ff123456 upload=0
+presented 62391.368652 652x476 exact=310352 first=ff123456 upload=0
+presented 62391.501985 652x476 exact=310352 first=ff123456 upload=0
+presented 62391.635318 652x476 exact=310352 first=ff123456 upload=0
+presented 62391.768652 652x476 exact=310352 first=ff123456 upload=0
+presented 62391.901986 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.035318 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.168652 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.301985 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.435319 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.568651 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.701985 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.835318 652x476 exact=310352 first=ff123456 upload=0
+presented 62392.968651 652x476 exact=310352 first=ff123456 upload=0
+presented 62393.101985 652x476 exact=310352 first=ff173b58 upload=76800
+updated 62393.135318 652x476 exact=310352 first=ff173b58 upload=100
+updated 62393.168651 652x476 exact=310352 first=ff173b58 upload=60
+updated 62393.201985 652x476 exact=310352 first=ff173b58 upload=112
+updated 62393.235318 652x476 exact=310352 first=ff173b58 upload=56
+updated 62393.268651 652x476 exact=310352 first=ff000022 upload=24
+updated 62393.301985 652x476 exact=310352 first=ff000022 upload=4
+updated 62393.335318 652x476 exact=310352 first=ff000022 upload=32
+updated 62393.368651 652x476 exact=310352 first=ff000022 upload=24
+updated 62393.401985 652x476 exact=310352 first=ff000022 upload=4
+updated 62393.435318 652x476 exact=310352 first=ff000022 upload=32
+updated 62393.468651 652x476 exact=310352 first=ff000022 upload=32
+updated 62393.501985 652x476 exact=310352 first=ff000022 upload=132
+updated 62393.535318 652x476 exact=310352 first=ff000022 upload=132
+updated 62393.568651 684x500 exact=342000 first=ff000022 upload=24
+updated 62393.601985 652x476 exact=310352 first=ff000022 upload=4
+updated 62393.635318 652x476 exact=310352 first=ff001d1e upload=1089
+updated 62393.668651 652x476 exact=310352 first=ff001d1e upload=1089
+presented 62393.701984 652x476 exact=310352 first=ff001d1e upload=1089
+updated 62393.735318 652x476 exact=310352 first=ff0000ff upload=170
+updated 62393.768651 652x476 exact=310352 first=ff0000ff upload=170
+updated 62393.801985 652x476 exact=310352 first=ff123456 upload=255
+updated 62393.835318 652x476 exact=310352 first=ff115dcd upload=72
+presented 62393.868651 652x476 exact=310352 first=ff115dcd upload=1241408
+presented 62393.901984 652x476 exact=310352 first=ff115dcd upload=1241408
+updated 62393.935318 652x476 exact=310352 first=ff115dcd upload=60
+updated 62393.968651 652x476 exact=310352 first=ff115dcd upload=60
+updated 62394.001985 652x476 exact=310352 first=ff115dcd upload=60
+updated 62394.035318 652x476 exact=310352 first=ff115dcd upload=60
+updated 62394.068651 652x476 exact=310352 first=ff115dcd upload=60
+presented 62394.101984 652x476 exact=310352 first=ff593102 upload=24
+presented 62394.135318 652x476 exact=310352 first=ff593102 upload=0
+presented 62394.168651 652x476 exact=310352 first=ff593104 upload=24
+presented 62394.201984 652x476 exact=310352 first=ffea784e upload=24
+presented 62394.235318 652x476 exact=310352 first=ff115dcd upload=24
+presented 62394.268651 652x476 exact=310352 first=ff123457 upload=24
+presented 62394.301984 652x476 exact=310352 first=ff123457 upload=0
+presented 62394.351984 1470x956 exact=1405320 first=ff08111a upload=65024
+presented 62394.385318 1470x956 exact=1405320 first=ff153d78 upload=65024
+presented 62394.418651 1470x956 exact=1405320 first=ff974d1c upload=1024
+presented 62394.451984 1470x956 exact=1405320 first=ffc94184 upload=1024
+presented 62394.485318 1470x956 exact=1405320 first=ff352c23 upload=65024
+presented 62394.568651 1470x956 exact=1405320 first=ff352c23 upload=1024
+process focus parent=360 helper=380 active=1 front=887601c2 back=887601c2 restore=887600e1
+presented 62395.285317 1470x956 exact=1405320 first=ff352c23 upload=1024
+PASS cross-process loss, locked back buffer and foreground restoration
+presented 62395.318651 1470x956 exact=1405320 first=ff08111a upload=65024
+presented 62395.351984 1470x956 exact=1405320 first=ff00ff00 upload=614400
+presented 62395.385317 1470x956 exact=1405320 first=ff563412 upload=921600
+presented 62395.418651 1470x956 exact=1405320 first=ff563412 upload=1228800
+presented 62395.551984 1470x956 exact=1405320 first=ff215783 upload=256000
+LegacyMetal drained=1
+PASS probe
+ddraw-x86_64
+PE=64 wow64=0
+LegacyMetal Apple M5 host=x86_64 verify=1
+presented 62396.901984 492x356 exact=175152 first=ffff0000 upload=76800
+presented 62397.035317 492x356 exact=175152 first=ffff0000 upload=0
+presented 62397.168650 492x356 exact=175152 first=ffff0000 upload=0
+presented 62397.301984 492x356 exact=175152 first=ffff0000 upload=0
+presented 62397.435317 492x356 exact=175152 first=ffff0000 upload=0
+presented 62397.568650 492x356 exact=175152 first=ffff0000 upload=0
+presented 62397.701984 492x356 exact=175152 first=ffff0000 upload=0
+presented 62397.835317 492x356 exact=175152 first=ffff0000 upload=0
+presented 62397.968650 492x356 exact=175152 first=ffff0000 upload=0
+presented 62398.101984 492x356 exact=175152 first=ffff0000 upload=0
+presented 62398.251984 652x476 exact=310352 first=ffff0000 upload=0
+presented 62398.385317 652x476 exact=310352 first=ffff0000 upload=0
+presented 62398.518650 652x476 exact=310352 first=ffff0000 upload=0
+presented 62398.651984 652x476 exact=310352 first=ffff0000 upload=0
+presented 62398.785317 652x476 exact=310352 first=ffff0000 upload=0
+presented 62398.918650 652x476 exact=310352 first=ff123456 upload=76800
+presented 62399.051983 652x476 exact=310352 first=ff123456 upload=0
+presented 62399.185317 652x476 exact=310352 first=ff123456 upload=0
+presented 62399.318650 652x476 exact=310352 first=ff123456 upload=0
+presented 62399.451983 652x476 exact=310352 first=ff123456 upload=0
+presented 62399.585317 652x476 exact=310352 first=ff123456 upload=0
+presented 62399.718650 652x476 exact=310352 first=ff123456 upload=0
+presented 62399.851983 652x476 exact=310352 first=ff123456 upload=0
+presented 62399.985317 652x476 exact=310352 first=ff123456 upload=0
+presented 62400.118650 652x476 exact=310352 first=ff123456 upload=0
+presented 62400.251983 652x476 exact=310352 first=ff123456 upload=0
+presented 62400.385317 652x476 exact=310352 first=ff123456 upload=0
+presented 62400.518650 652x476 exact=310352 first=ff123456 upload=0
+presented 62400.651983 652x476 exact=310352 first=ff123456 upload=0
+presented 62400.785317 652x476 exact=310352 first=ff123456 upload=0
+presented 62400.918650 652x476 exact=310352 first=ff173b58 upload=76800
+updated 62400.951983 652x476 exact=310352 first=ff173b58 upload=100
+updated 62400.985316 652x476 exact=310352 first=ff173b58 upload=60
+updated 62401.018650 652x476 exact=310352 first=ff173b58 upload=112
+updated 62401.051983 652x476 exact=310352 first=ff173b58 upload=56
+updated 62401.085316 652x476 exact=310352 first=ff000022 upload=24
+updated 62401.118650 652x476 exact=310352 first=ff000022 upload=4
+updated 62401.151983 652x476 exact=310352 first=ff000022 upload=32
+updated 62401.185316 652x476 exact=310352 first=ff000022 upload=24
+updated 62401.218650 652x476 exact=310352 first=ff000022 upload=4
+updated 62401.251983 652x476 exact=310352 first=ff000022 upload=32
+updated 62401.285317 652x476 exact=310352 first=ff000022 upload=32
+updated 62401.318650 652x476 exact=310352 first=ff000022 upload=132
+updated 62401.351983 652x476 exact=310352 first=ff000022 upload=132
+updated 62401.385316 684x500 exact=342000 first=ff000022 upload=24
+updated 62401.418650 652x476 exact=310352 first=ff000022 upload=4
+updated 62401.451983 652x476 exact=310352 first=ff001d1e upload=1089
+updated 62401.485316 652x476 exact=310352 first=ff001d1e upload=1089
+presented 62401.518650 652x476 exact=310352 first=ff001d1e upload=1089
+updated 62401.551983 652x476 exact=310352 first=ff0000ff upload=170
+updated 62401.585316 652x476 exact=310352 first=ff0000ff upload=170
+updated 62401.618650 652x476 exact=310352 first=ff123456 upload=255
+updated 62401.651983 652x476 exact=310352 first=ff115dcd upload=72
+presented 62401.685316 652x476 exact=310352 first=ff115dcd upload=1241408
+presented 62401.718650 652x476 exact=310352 first=ff115dcd upload=1241408
+updated 62401.751983 652x476 exact=310352 first=ff115dcd upload=60
+updated 62401.785316 652x476 exact=310352 first=ff115dcd upload=60
+updated 62401.818650 652x476 exact=310352 first=ff115dcd upload=60
+updated 62401.851983 652x476 exact=310352 first=ff115dcd upload=60
+updated 62401.885316 652x476 exact=310352 first=ff115dcd upload=60
+presented 62401.918649 652x476 exact=310352 first=ff593102 upload=24
+presented 62401.951983 652x476 exact=310352 first=ff593102 upload=0
+presented 62401.985316 652x476 exact=310352 first=ff593104 upload=24
+presented 62402.018649 652x476 exact=310352 first=ffea784e upload=24
+presented 62402.051983 652x476 exact=310352 first=ff115dcd upload=24
+presented 62402.085316 652x476 exact=310352 first=ff123457 upload=24
+presented 62402.118649 652x476 exact=310352 first=ff123457 upload=0
+presented 62402.168649 1470x956 exact=1405320 first=ff08111a upload=65024
+presented 62402.201983 1470x956 exact=1405320 first=ff153d78 upload=65024
+presented 62402.235316 1470x956 exact=1405320 first=ff974d1c upload=1024
+presented 62402.268649 1470x956 exact=1405320 first=ffc94184 upload=1024
+presented 62402.301983 1470x956 exact=1405320 first=ff352c23 upload=65024
+presented 62402.385316 1470x956 exact=1405320 first=ff352c23 upload=1024
+process focus parent=396 helper=416 active=1 front=887601c2 back=887601c2 restore=887600e1
+presented 62403.101982 1470x956 exact=1405320 first=ff352c23 upload=1024
+PASS cross-process loss, locked back buffer and foreground restoration
+presented 62403.135316 1470x956 exact=1405320 first=ff08111a upload=65024
+presented 62403.168649 1470x956 exact=1405320 first=ff00ff00 upload=614400
+presented 62403.201982 1470x956 exact=1405320 first=ff563412 upload=921600
+presented 62403.235316 1470x956 exact=1405320 first=ff563412 upload=1228800
+presented 62403.318649 1470x956 exact=1405320 first=ff215783 upload=256000
+LegacyMetal drained=1
+PASS probe
+async
+PE=32 wow64=1
+LegacyMetal Apple M5 host=x86_64 verify=0
+Blt submissions=140 warmup=20 samples=120 median_ms=16.5218 p99_ms=17.5039
+LegacyMetal drained=1
+PASS probe

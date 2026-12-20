@@ -1,0 +1,9 @@
+PE=32 wow64=1
+loaded C:\windows\system32\legacymetal.dll
+Metal Apple M5 host=x86_64 clear=ffff00ff (64/64)
+bridge op=1 status=00000000 reply=eca8db96
+client 492x356 at 104,150
+No drawable presentation timestamp (nonpositive time, 492x356)
+bridge op=2 status=fffffffd reply=00000000
+bridge op=3 status=00000000 reply=eca8db94
+FAIL probe

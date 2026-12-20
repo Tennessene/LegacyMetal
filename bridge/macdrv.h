@@ -1,5 +1,7 @@
 #pragma once
 #include <dlfcn.h>
+#include <pthread.h>
+#import <QuartzCore/CATransaction.h>
 // CrossOver 26.3 private macdrv ABI, x86_64. macdrv owns AppKit dispatch.
 struct WindowData { void *hwnd, *window, *view, *client; };
 struct Driver {
@@ -44,6 +46,22 @@ static bool attachView(uint32_t hwnd, id<MTLDevice> device) {
         owner = hwnd;
         layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
         layer.framebufferOnly = NO;
+        // macdrv attaches the client view on the AppKit thread. Flush that
+        // thread's pending layer tree once before acquiring the first drawable.
+        if (pthread_main_np()) {
+            [CATransaction flush];
+        } else {
+            auto ready = dispatch_semaphore_create(0);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [CATransaction flush];
+                dispatch_semaphore_signal(ready);
+            });
+            if (dispatch_semaphore_wait(ready,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC))) {
+                fprintf(stderr,"Metal view attachment timed out on the main thread\n");
+                closeView();
+                return false;
+            }
+        }
     }
     if (owner != hwnd) return false;
     return true;

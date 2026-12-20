@@ -1,10 +1,9 @@
-# Session 29
+# Session 30
 
-The [activation probe](compatibility.md#cross-process-activation) checks the foreground PID, both indexed surfaces, restoration with a locked back buffer and the next flip. An initial three-second helper startup deadline expired before the child showed its window. The probe now pumps Win32 messages and waits up to 30 seconds for that PID, stopping early on child exit.
+[Visible presentation retest](compatibility.md#visible-presentation-retest) passed twice in separate bottles on CrossOver x86 and x64. Both paths verified the Stage 0 pattern and DirectDraw fullscreen flips, cross-process activation and restoration. The asynchronous x86 probe completed 140 submissions and drained.
 
-- Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`. The two activation probes verified 79 private Metal targets each.
-- Two visible `make crossover` runs passed the builtin control and Metal clear, then failed the first x86 Stage 0 drawable timestamp. The macOS display reported awake and unlocked. WindowServer did not report the probe window on screen during diagnostic sampling. The cause remains unresolved. x64 Stage 0, both visible DirectDraw probes and visible asynchronous submission remain untested in this run. Next, retry with the test windows visible on the current desktop.
-- The last full visible pass was [Session 28](compatibility.md#fullscreen-flips). No changes to the bridge or renderer this session.
+- Early attempts missed the first timestamp on x86 DirectDraw, x64 DirectDraw and x86 Stage 0. A size flush alone still produced a nonpositive timestamp on repeat. The host now also flushes the main thread’s pending view attachment before requesting the first drawable. No timing thresholds or pixel checks changed. The intermittent failure’s cause remains unproven.
+- Passed `make test hosts test-ddraw`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. The independent offscreen and activation results are from Session 29. Next, test restoring a minimized exclusive window.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized, minimized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.

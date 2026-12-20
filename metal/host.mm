@@ -1,5 +1,6 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/CATransaction.h>
 #include <dlfcn.h>
 #include <dispatch/dispatch.h>
 #include "../bridge/protocol.h"
@@ -49,11 +50,20 @@ static bool check() {
     return true;
 }
 
+static void sizeDrawable(unsigned width, unsigned height) {
+    CGSize size = CGSizeMake(width,height);
+    if (CGSizeEqualToSize(size,layer.drawableSize)) return;
+    layer.drawableSize = size;
+    // The Wine submitting thread need not run a Core Animation event loop.
+    // Commit pending geometry before requesting the first drawable at this size.
+    [CATransaction flush];
+}
+
 static bool present(Request *r) {
     unsigned w = r->width, h = r->height;
     if (!queue || !r->hwnd || !w || !h || w>4096 || h>4096) return false;
     if (!attachView(r->hwnd,device)) return false;
-    layer.drawableSize = CGSizeMake(w,h);
+    sizeDrawable(w,h);
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width != w || drawable.texture.height != h) return false;
     // Stage 0 uses CPU expansion for exact integer texel selection.
@@ -85,9 +95,10 @@ static bool present(Request *r) {
     }];
     [cmd presentDrawable:drawable];
     if (!completed(cmd)) return false;
-    if (dispatch_semaphore_wait(shown, dispatch_time(DISPATCH_TIME_NOW, 2*NSEC_PER_SEC))
-        || timestamp <= 0) {
-        fprintf(stderr, "No drawable presentation timestamp\n");
+    long timeout = dispatch_semaphore_wait(shown, dispatch_time(DISPATCH_TIME_NOW, 2*NSEC_PER_SEC));
+    if (timeout || timestamp <= 0) {
+        fprintf(stderr, "No drawable presentation timestamp (%s, %ux%u)\n",
+                timeout ? "callback timeout" : "nonpositive time",w,h);
         return false;
     }
     auto actual = (const uint32_t *)readback.contents;

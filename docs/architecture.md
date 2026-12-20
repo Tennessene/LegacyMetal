@@ -132,3 +132,9 @@ RestoreDisplayMode, switching back to normal cooperation, replacing the cooperat
 The parent locks the indexed back buffer for reading and starts a second copy of its own executable. Both Win32 message loops keep running. The parent checks the PID of the foreground window before querying the chain, then asks only the helper popup to close. The helper has an independent exit timer. A successful cycle requires a clean helper exit and the original game window back in the foreground. Restore must reject the inactive window, then the outstanding lock. Unlocking permits restoration and a subsequent flip.
 
 The activation test uses the existing DirectDraw implementation. It exercises Win32 activation separately from drawable availability by selecting the private Metal test host. The full visible suite also requires these checks. A complete switch away and back between DirectDraw calls can still go unnoticed.
+
+### Drawable size changes
+
+After the Wine driver creates a view, the host flushes the AppKit thread's pending Core Animation transactions before acquiring the first drawable. A caller already on the main thread flushes directly. Other callers wait up to two seconds for a main queue block that holds only a semaphore. Failure closes the new view. This synchronization occurs once per attachment.
+
+Stage 0 and DirectDraw use the same size check before requesting a drawable. When the requested size changes, the host sets the CAMetalLayer drawable size and flushes pending Core Animation transactions on the submitting thread. The steady-size path skips the flush. Verification still requires a positive presentation timestamp, completion within the existing callback deadline and exact pixel comparisons. Failure messages distinguish a callback timeout from a nonpositive timestamp and include the dimensions.

@@ -1,0 +1,82 @@
+PE=32 wow64=1
+loaded Z:\private\tmp\LegacyMetal.SUqSXMdZ\i386\ddraw.dll
+PASS game-local export by name and ordinal
+PASS adapter enumeration ordinals 9-12 and callback device creation
+create(NULL, &dd, NULL) = 00000000
+PASS COM identity and references
+IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL) = 00000000
+modes 1470x956 60Hz count=42 matches=1 invalid=0
+PASS explicit current XRGB32 offscreen format
+PASS current mode, frequency, filters and callback cancellation
+PASS DirectDraw caps, legacy sizes, FourCC count and system memory status
+PASS visible and moved HWND clip filters
+PASS explicit and hidden HWND clip change polling
+PASS standalone clipper ordinal 7 and hidden HWND list
+IDirectDraw_CreateSurface(dd,&desc,&primary,NULL) = 00000000
+PASS COM identity and references
+IDirectDraw_CreateClipper(dd,0,&clipper,NULL) = 00000000
+PASS COM identity and references
+IDirectDrawClipper_SetHWnd(clipper,0,win) = 00000000
+IDirectDrawSurface_SetClipper(primary,clipper) = 00000000
+IDirectDraw_CreateSurface(dd,&desc,&source,NULL) = 00000000
+IDirectDrawSurface_Lock(source,NULL,&lock,DDLOCK_WAIT,NULL) = 00000000
+pitch=640 bits=32 masks=00ff0000/0000ff00/000000ff
+corner[0]=00ff0000
+corner[1]=0000ff00
+corner[2]=000000ff
+corner[3]=00ffff00
+IDirectDrawSurface_Unlock(source,lock.lpSurface) = 00000000
+LegacyMetal Apple M5 host=x86_64 verify=0
+Blt submissions=140 warmup=20 samples=120 median_ms=16.5911 p99_ms=17.6880
+PASS primary edges 652x476
+PASS primary offset stretch 652x476
+PASS primary fill 652x476
+PASS primary source key stretch 652x476
+PASS primary source override crop 652x476
+PASS primary destination key 652x476
+PASS primary combined key overrides 652x476
+PASS primary write-only lock 652x476
+PASS primary read-modify-write lock 652x476
+PASS primary sublock and busy state
+PASS primary resize 684x500
+PASS primary shrink 652x476
+PASS palette initial indices pitch=16
+PASS palette index key and fill
+PASS palette index stretch
+PASS palette RGB 65 pixels entries=021d1e,031d1e
+PASS palette RGB 65 pixels entries=f8630c,109ae8
+PASS palette unchanged indices pitch=16
+PASS indexed to XRGB32 keyed BltFast
+PASS palette snapshot after full stretch
+indexed DC 0 0 table=7,119,212 pixel=d47707
+indexed DC 0 1 table=7,119,212 pixel=d47707
+indexed DC 1 0 table=8,119,212 pixel=d47708
+indexed DC 1 1 table=8,119,212 pixel=d47708
+PASS palette unchanged indices pitch=16
+PASS shared palette, indexed DC refresh and native index writes
+PASS palette attachment and updates
+RGB555 pitch=40 bits=16 masks=7c00/03e0/001f
+RGB555 mismatches=0
+PASS 15-bit source key before conversion
+PASS 15-bit to XRGB32 conversion 85 pixels
+PASS RGB555 fill, key and stretch
+PASS 15-bit DC colors and last padded pixel
+RGB565 pitch=40 bits=16 masks=f800/07e0/001f
+RGB565 mismatches=0
+PASS 16-bit source key before conversion
+PASS 16-bit to XRGB32 conversion 85 pixels
+PASS RGB565 fill, key and stretch
+PASS 16-bit DC colors and last padded pixel
+BGR24 pitch=56 bits=24
+PASS 24-bit source key before conversion
+PASS 24-bit to XRGB32 conversion 85 pixels
+PASS BGR24 padded stretch and self-overlap
+PASS 24-bit DC colors and last padded pixel
+PASS BGR24 fill, keyed crop and 85 primary pixels
+PASS GDI offscreen DC, lock, fill and 18 primary pixels
+PASS primary DC screen coordinates, reacquisition and untouched pixels
+PASS chain 2 buffers, rotation, target and window pixels
+PASS chain 3 buffers, rotation, target and window pixels
+PASS repeated full draws and invalidation after fill, GDI, BltFast and Lock
+LegacyMetal drained=1
+PASS probe
