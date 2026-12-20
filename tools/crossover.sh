@@ -1,7 +1,13 @@
 #!/bin/bash
 set -eu
 offscreen=0
-if [[ ${1:-} == --offscreen ]]; then offscreen=1; fi
+hidden=0
+case ${1:-} in
+    --offscreen) offscreen=1; hidden=1 ;;
+    --activation) offscreen=1 ;;
+    "") ;;
+    *) echo "Unknown probe mode $1" >&2; exit 2 ;;
+esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 cx=/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin
 base=$(mktemp -d /private/tmp/LegacyMetal.XXXXXXXX)
@@ -24,13 +30,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-        test "$(grep -c '^offscreen ' "$base/$label.log")" = 76
+        local targets=79
+        if [[ $hidden == 1 ]]; then
+            grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
+            targets=76
+        fi
+        test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=52; fi
+        if [[ $label == ddraw-* ]]; then frames=53; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -40,7 +50,7 @@ run() {
             grep -q 'PASS explicit and hidden HWND clip change polling' "$base/$label.log"
         fi
         grep -q 'PASS standalone clipper ordinal 7 and hidden HWND list' "$base/$label.log"
-        if [[ $offscreen == 0 ]]; then grep -q 'PASS visible and moved HWND clip filters' "$base/$label.log"; fi
+        if [[ $hidden == 0 ]]; then grep -q 'PASS visible and moved HWND clip filters' "$base/$label.log"; fi
         grep -q 'PASS DirectDraw caps, legacy sizes' "$base/$label.log"
         grep -q 'PASS current mode, frequency, filters and callback cancellation' "$base/$label.log"
         grep -q 'PASS primary edges' "$base/$label.log"
@@ -90,15 +100,16 @@ run() {
         test "$(grep -c 'upload=0$' "$base/$label.log")" = 30
         test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
         local full=offscreen edits=2 count=9 restored="" delayed=""
-        if [[ $offscreen == 0 ]]; then
-            full=presented
-            edits=3
-            count=11
+        if [[ $hidden == 0 ]]; then
+            if [[ $offscreen == 0 ]]; then full=presented; fi
+            edits=4
+            count=12
             delayed=" first=ff215783"
             grep -q 'PASS delayed fullscreen and device release restoration' "$base/$label.log"
-            restored=" first=ff352c23"
+            restored=" first=ff352c23 first=ff352c23"
             grep -q 'PASS exclusive fullscreen flips and window restoration' "$base/$label.log"
-            awk '/^fullscreen client / {size=$3} /^presented / && size {if ($3!=size) exit 1; n++} END {if(n!=11) exit 1}' "$base/$label.log"
+            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=12) exit 1}' "$base/$label.log"
+            grep -q 'PASS cross-process loss, locked back buffer and foreground restoration' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi
         test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = "$edits"
@@ -166,10 +177,9 @@ marker x86_64 system32
 if [[ $offscreen == 0 ]]; then
     run metal32 "$base/probe32.exe" --metal
     run metal64 "$base/probe64.exe" --metal
-    mode=--ddraw
-else
-    mode=--offscreen
 fi
+mode=--ddraw
+if [[ $hidden == 1 ]]; then mode=--offscreen; fi
 for arch in i386 x86_64; do
     mkdir "$base/$arch"
     cp "$root/build/$arch/"{probe.exe,ddraw.dll} "$base/$arch/"
@@ -177,6 +187,7 @@ for arch in i386 x86_64; do
     run "$label" --dll ddraw=n "$base/$arch/probe.exe" "$mode"
 
 done
+if [[ $offscreen == 1 && $hidden == 0 ]]; then exit 0; fi
 if [[ $offscreen == 0 ]]; then
     run async --dll ddraw=n "$base/i386/probe.exe" --async
 else

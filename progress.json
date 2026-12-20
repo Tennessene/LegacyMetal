@@ -1,50 +1,54 @@
 {
   "schema": 1,
-  "session": "Session 28 verified monitor-sized exclusive DirectDraw flips and restoration on x86 and x64, including delayed window display and final device release. The desktop resolution stays unchanged.",
+  "session": "Session 29 verified cross-process foreground loss, busy restoration and retained pixels on x86 and x64 private Metal targets. Visible Stage 0 stopped on a missing x86 presentation timestamp. Later display checks await retest.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T20:50:25+00:00"
+      "recorded": "2026-12-20T20:58:57+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T20:50:05+00:00"
+      "recorded": "2026-12-20T20:53:37+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T20:50:25+00:00"
+      "recorded": "2026-12-20T20:53:37+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T20:51:14+00:00"
+      "recorded": "2026-12-20T21:00:57+00:00"
     },
     "metal32": {
-      "status": "pass",
-      "recorded": "2026-12-20T20:51:14+00:00"
+      "status": "fail",
+      "recorded": "2026-12-20T21:00:57+00:00"
     },
     "metal64": {
-      "status": "pass",
-      "recorded": "2026-12-20T20:51:14+00:00"
+      "status": "untested",
+      "recorded": "2026-12-20T21:00:57+00:00"
     },
     "ddraw-i386": {
-      "status": "pass",
-      "recorded": "2026-12-20T20:51:14+00:00"
+      "status": "untested",
+      "recorded": "2026-12-20T21:00:57+00:00"
     },
     "ddraw-x86_64": {
-      "status": "pass",
-      "recorded": "2026-12-20T20:51:14+00:00"
+      "status": "untested",
+      "recorded": "2026-12-20T21:00:57+00:00"
     },
     "async": {
-      "status": "pass",
-      "recorded": "2026-12-20T20:51:14+00:00"
+      "status": "untested",
+      "recorded": "2026-12-20T21:00:57+00:00"
     },
     "crossover": {
-      "status": "pass",
-      "recorded": "2026-12-20T20:51:14+00:00"
+      "status": "fail",
+      "recorded": "2026-12-20T21:00:57+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T20:50:45+00:00"
+      "recorded": "2026-12-20T21:03:47+00:00"
+    },
+    "crossover-activation": {
+      "status": "pass",
+      "recorded": "2026-12-20T21:03:12+00:00"
     }
   },
   "milestones": [
@@ -383,8 +387,8 @@
         {
           "name": "Focus loss and restoration test",
           "state": "done",
-          "evidence": "docs/logs/focus/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/process/ddraw-i386.log",
+          "check": "crossover-activation"
         },
         {
           "name": "GetDC",

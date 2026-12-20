@@ -6,6 +6,8 @@
 #define CHECK(e) do { if (!(e)) { printf("FAIL virtual %d %s\n",__LINE__,#e); return 0; } } while (0)
 #define OK(e) do { HRESULT hr=(e); if (hr!=DD_OK) { printf("FAIL virtual %s %08lx\n",#e,(unsigned long)hr); return 0; } } while (0)
 
+int test_process_activation(HWND,IDirectDrawSurface *,IDirectDrawSurface *);
+
 static int focus_cycle(HWND win,IDirectDrawSurface *front,IDirectDrawSurface *back) {
     HWND other=CreateWindowA("STATIC","",WS_POPUP,20,30,40,30,NULL,NULL,NULL,NULL);
     CHECK(other);
@@ -87,7 +89,10 @@ static int indexed(HWND win,IDirectDraw *dd) {
     OK(IDirectDrawSurface_Unlock(front,NULL));
     fx.dwFillColor=2;
     OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
-    if (IsWindowVisible(win)) CHECK(focus_cycle(win,front,back));
+    if (IsWindowVisible(win)) {
+        CHECK(focus_cycle(win,front,back));
+        CHECK(test_process_activation(win,front,back));
+    }
     OK(IDirectDrawSurface_Flip(front,back,DDFLIP_WAIT));
     OK(IDirectDrawSurface_Lock(back,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
     CHECK(*(BYTE *)l.lpSurface==2);

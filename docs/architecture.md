@@ -126,3 +126,9 @@ The logical primary tracks activation of the cooperative window on its owning Wi
 With DDSCL_EXCLUSIVE and DDSCL_FULLSCREEN, selecting a logical mode places a visible, restored top-level Win32 window over its nearest monitor. DirectDraw saves its original bounds and frame styles, removes the border and extends the client to the desktop pixel dimensions reported by Wine. A hidden window defers placement until a visible primary update. The module preserves z-order and activation and never requests a physical display mode change.
 
 RestoreDisplayMode, switching back to normal cooperation, replacing the cooperative window and final device teardown all request restoration. Only frame-related style bits are restored, leaving unrelated changes intact. The guard around Win32 frame changes rejects recursive mode changes and primary creation while the window procedure handles size messages. The Metal view and fixed-width bridge are unchanged.
+
+### Cross-process activation probe
+
+The parent locks the indexed back buffer for reading and starts a second copy of its own executable. Both Win32 message loops keep running. The parent checks the PID of the foreground window before querying the chain, then asks only the helper popup to close. The helper has an independent exit timer. A successful cycle requires a clean helper exit and the original game window back in the foreground. Restore must reject the inactive window, then the outstanding lock. Unlocking permits restoration and a subsequent flip.
+
+The activation test uses the existing DirectDraw implementation. It exercises Win32 activation separately from drawable availability by selecting the private Metal test host. The full visible suite also requires these checks. A complete switch away and back between DirectDraw calls can still go unnoticed.

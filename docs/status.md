@@ -1,9 +1,11 @@
-# Session 28
+# Session 29
 
-[Fullscreen flips](compatibility.md#fullscreen-flips) passed on CrossOver x86 and x64. Each guest verified 52 full presentations and 26 updates, including 11 monitor-sized frames. RestoreDisplayMode, normal cooperation and final release restored the initial window styles and bounds.
+The [activation probe](compatibility.md#cross-process-activation) checks the foreground PID, both indexed surfaces, restoration with a locked back buffer and the next flip. An initial three-second helper startup deadline expired before the child showed its window. The probe now pumps Win32 messages and waits up to 30 seconds for that PID, stopping early on child exit.
 
-- Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. No failing checks. Stage 0 passed both visible paths.
-- The exclusive slot is process-local. The DLL uses borderless Win32 placement at desktop resolution. Hidden windows defer placement. Initially maximized, minimized and child windows are unsupported for fullscreen. Multiple monitors, cross-process focus changes and physical mode switching remain unverified. Next, exercise focus loss with a second process.
+- Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`. The two activation probes verified 79 private Metal targets each.
+- Two visible `make crossover` runs passed the builtin control and Metal clear, then failed the first x86 Stage 0 drawable timestamp. The macOS display reported awake and unlocked. WindowServer did not report the probe window on screen during diagnostic sampling. The cause remains unresolved. x64 Stage 0, both visible DirectDraw probes and visible asynchronous submission remain untested in this run. Next, retry with the test windows visible on the current desktop.
+- The last full visible pass was [Session 28](compatibility.md#fullscreen-flips). No changes to the bridge or renderer this session.
+- The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized, minimized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.

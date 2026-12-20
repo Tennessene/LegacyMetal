@@ -348,7 +348,10 @@ static int show(HWND win) {
     return 1;
 }
 
+int activation_helper(void);
+
 int main(int argc, char **argv) {
+    if (argc==2 && !strcmp(argv[1],"--activation-helper")) return activation_helper();
     setvbuf(stdout,NULL,_IONBF,0);
     BOOL wow = FALSE;
     IsWow64Process(GetCurrentProcess(), &wow);

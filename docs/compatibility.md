@@ -163,3 +163,9 @@ The visible [x86](logs/focus/ddraw-i386.log) and [x64](logs/focus/ddraw-x86_64.l
 On the Apple M5 with CrossOver 26.3, the [x86](logs/fullscreen/ddraw-i386.log) and [x64](logs/fullscreen/ddraw-x86_64.log) project DLLs each presented eleven 1470×956 Metal drawables with exact readback. The tests covered 320×200 indexed flips, palette changes, same-thread activation loss, 640×480 RGB modes and a hidden 320×200 primary shown before its first fill. Window bounds and styles matched after mode restoration, normal cooperative level and final release. The [hidden x86](logs/fullscreen/hidden-i386.log) and [hidden x64](logs/fullscreen/hidden-x86_64.log) probes stayed hidden.
 
 Fullscreen here means the DirectDraw exclusive cooperative level and a client covering the Win32 monitor. No physical resolution change was requested. Readback verifies the drawable before macOS composition.
+
+### Cross-process activation
+
+CrossOver 26.3 on Apple M5 ran the [x86](logs/process/ddraw-i386.log) and [x64](logs/process/ddraw-x86_64.log) project probes with a private Metal host. Each process launched a separate helper, verified its foreground PID, observed DDERR_SURFACELOST on both buffers and DDERR_NOEXCLUSIVEMODE on an early restore. After the helper closed, a read lock blocked restoration until unlock. Both probes verified the retained front and the following flip, with 79 exact private targets each. The helper took 6,015 ms and 3,271 ms to acquire the foreground in this run.
+
+The [visible run](logs/process/process-visible.log) and [retry](logs/process/process-retry.log) both failed to obtain the first x86 Stage 0 presentation timestamp. These logs are independent of the activation result. The private targets do not verify presentation or switching to a native macOS application.
