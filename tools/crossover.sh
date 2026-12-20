@@ -53,6 +53,7 @@ run() {
         grep -q 'PASS chain 3 buffers' "$base/$label.log"
         grep -q 'PASS GDI offscreen DC, lock, fill and 18 primary pixels' "$base/$label.log"
         grep -q 'PASS BGR24 fill, keyed crop and 85 primary pixels' "$base/$label.log"
+        test "$(grep -c 'to XRGB32 conversion 85 pixels' "$base/$label.log")" = 3
         grep -q 'PASS RGB555 fill, key and stretch' "$base/$label.log"
         grep -q 'PASS RGB565 fill, key and stretch' "$base/$label.log"
         grep -q 'PASS palette index stretch' "$base/$label.log"
@@ -62,6 +63,8 @@ run() {
         grep -q 'PASS palette snapshot after full stretch' "$base/$label.log"
         grep -q 'PASS primary destination key' "$base/$label.log"
         grep -q 'PASS primary combined key overrides' "$base/$label.log"
+        test "$(grep -c 'source key before conversion' "$base/$label.log")" = 3
+        grep -q 'PASS indexed to XRGB32 keyed BltFast' "$base/$label.log"
         grep -q 'PASS primary sublock' "$base/$label.log"
         grep -q 'PASS primary resize' "$base/$label.log"
         grep -q 'PASS primary shrink' "$base/$label.log"

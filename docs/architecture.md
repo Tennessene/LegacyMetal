@@ -19,9 +19,9 @@ See [pinned sources](references.md).
 
 The game loads the ordinary PE ddraw.dll locally with a native-only override. IDirectDraw, IDirectDrawSurface and IDirectDrawClipper version 1 use the public SDK vtables. Reference counts are atomic. A surface holds its parent, and the primary retains its clipper. This first implementation assumes one submitting thread, one primary, one window and a trusted in-process caller. Concurrent devices and mixed diagnostic and application streams are unsupported.
 
-The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 100-byte version 4 header. Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
+The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 100-byte version 4 header. Offscreen Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
 
-The host caches one Metal pipeline and rotates through three shared upload buffers. Before overwriting a slot it checks completion of the previous command. A full-screen triangle samples integer source coordinates using nearest-neighbor scaling and forces opaque alpha. Normal full-client submission uses framebuffer-only drawables and returns after commit. Detach drains outstanding commands. Verification mode uses a readable drawable, waits for a presentation timestamp and checks every pixel against the submitted rows. Stage 0 retains its separate v1 CPU expansion and independent expected pattern.
+The host caches specialized Metal pipelines and rotates through three shared upload buffers. Before overwriting a slot it checks completion of the previous command. A full-screen triangle samples integer source coordinates using nearest-neighbor scaling and forces opaque alpha. Normal full-client submission uses framebuffer-only drawables and returns after commit. Detach drains outstanding commands. Verification mode uses a readable drawable, waits for a presentation timestamp and checks every pixel against the submitted rows. Stage 0 retains its separate v1 CPU expansion and independent expected pattern.
 
 ### Runner boundaries
 
@@ -53,7 +53,7 @@ The surface holds a reference to its palette. Offscreen fills, keyed copies and 
 
 ### Packed RGB offscreen surfaces
 
-Frame formats 2 and 3 carry X1R5G5B5 and R5G6B5 respectively. DirectDraw describes both with a 16-bit storage size. Each row rounds up to four pixels. Locks, fills, source keys and same-format copies use the original words. A copy between unlike offscreen layouts returns DDERR_UNSUPPORTED even when both have the same byte width.
+Frame formats 2 and 3 carry X1R5G5B5 and R5G6B5 respectively. DirectDraw describes both with a 16-bit storage size. Each row rounds up to four pixels. Locks, fills, source keys and same-format copies use the original words. An offscreen copy to XRGB32 can expand packed pixels or look up a palette after checking the original source key. Other mixed offscreen layouts return DDERR_UNSUPPORTED.
 
 The Metal upload omits row padding and keeps two bytes per pixel. Each format has a separate fragment function. The shader ignores the unused RGB555 high bit, normalizes channels by 31 or 63 and writes opaque color to the BGRA8 target. The verification path independently rounds with integer arithmetic. The host caches pipelines on first use and releases them at detach.
 

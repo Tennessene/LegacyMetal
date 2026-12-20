@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Verified DirectDraw capabilities and legacy structure sizes on x86 and x64. The visible presentation check still requires an awake screen.",
+  "session": "Verified keyed offscreen conversions to XRGB32 on x86 and x64. Visible presentation still needs an awake screen.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T15:54:20+00:00"
+      "recorded": "2026-12-20T15:56:19+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T15:54:20+00:00"
+      "recorded": "2026-12-20T15:56:18+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T15:54:20+00:00"
+      "recorded": "2026-12-20T15:56:19+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T15:54:36+00:00"
+      "recorded": "2026-12-20T15:56:38+00:00"
     }
   },
   "milestones": [
@@ -514,6 +514,12 @@
           "name": "DirectDraw 1 capability sizes, FourCC count and system-memory status",
           "state": "done",
           "evidence": "docs/logs/caps/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "Indexed, RGB555, RGB565 and BGR24 offscreen conversion to XRGB32",
+          "state": "done",
+          "evidence": "docs/logs/mixed/ddraw-i386.log",
           "check": "crossover-offscreen"
         }
       ]

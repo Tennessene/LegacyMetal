@@ -137,6 +137,23 @@ static int exercise(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirect
     CHECK(colors(primary,dst,table,baseline,project));
     CHECK(indices(a,0));
     if (project) {
+        DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,
+                         .dwWidth=W,.dwHeight=H};
+        d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+        IDirectDrawSurface *rgbSurface=NULL;
+        OK(IDirectDraw_CreateSurface(dd,&d,&rgbSurface,NULL));
+        fx.dwFillColor=0x987654;
+        OK(IDirectDrawSurface_Blt(rgbSurface,NULL,NULL,NULL,DDBLT_COLORFILL,&fx));
+        OK(IDirectDrawSurface_BltFast(rgbSurface,0,0,a,NULL,DDBLTFAST_SRCCOLORKEY|DDBLTFAST_WAIT));
+        DWORD result[W*H];
+        RECT area={0,0,W,H};
+        CHECK(read_colors(rgbSurface,area,result));
+        for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+            BYTE index=index_at(x,y);
+            CHECK(result[y*W+x]==(index==2 ? 0x987654 : rgb(table[index])));
+        }
+        IDirectDrawSurface_Release(rgbSurface);
+        puts("PASS indexed to XRGB32 keyed BltFast");
         RECT full;
         CHECK(GetClientRect(win,&full));
         OffsetRect(&full,origin.x,origin.y);

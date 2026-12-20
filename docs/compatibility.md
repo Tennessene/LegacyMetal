@@ -113,3 +113,7 @@ The [x86 control](logs/clipper/control.log) and [x86 project probe](logs/clipper
 ## Capability queries
 
 The [control](logs/caps/control.log), [x86](logs/caps/ddraw-i386.log) and [x64](logs/caps/ddraw-x86_64.log) probes checked four capability structure sizes and verified that bytes beyond each size stayed intact. They also checked repeated initialization, system-memory blit status and Restore on an intact surface. Project probes checked the reported masks, zero FourCC count and invalid sizes. A successful Restore on an intact surface does not demonstrate recovery from loss.
+
+## Offscreen conversion to XRGB32
+
+The [control](logs/mixed/control.log), [x86](logs/mixed/ddraw-i386.log) and [x64](logs/mixed/ddraw-x86_64.log) runs matched 85 full-copy samples each for RGB555, RGB565 and BGR24. Keyed stretches matched for BGR24. The control copied the four transparent samples in both 16-bit layouts. LegacyMetal compares the original source value before conversion, preserving the destination at those positions. Both project guests also checked indexed BltFast with a changed palette and source key. Native Windows comparison remains open.

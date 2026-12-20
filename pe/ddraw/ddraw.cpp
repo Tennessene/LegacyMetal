@@ -480,7 +480,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
-        if (frame->format!=src->frame->format) return DDERR_UNSUPPORTED;
+        if (frame->format!=src->frame->format) {
+            if (frame->format!=LM_XRGB32) return DDERR_UNSUPPORTED;
+            return convertToRGB(dst,src,from,srcKey,dstKey);
+        }
         if (frame->format==LM_BGR24) return copyPixels<BGR24>(dst,src,from,srcKey,dstKey);
         if (pixel_bytes(frame->format)==2) return copyPixels<WORD>(dst,src,from,srcKey,dstKey);
         return indexed() ? copyPixels<BYTE>(dst,src,from,srcKey,dstKey)
@@ -543,6 +546,55 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         uint32_t at(LONG index) const { return first + ((index*step)>>16); }
     };
+
+    // Only CPU-visible cross-format copies need expansion. Presentation stays packed.
+    template<class Pixel,class Convert>
+    HRESULT convertRows(RECT dst,Surface *src,RECT from,const DDCOLORKEY *srcKey,
+                        const DDCOLORKEY *dstKey,Convert convert) {
+        return visiblePieces(dst,[&](RECT visible) {
+            Axis sx(dst.left,dst.right,visible.left,visible.right,from.right-from.left);
+            Axis sy(dst.top,dst.bottom,visible.top,visible.bottom,from.bottom-from.top);
+            LONG width=visible.right-visible.left;
+            for (LONG y=visible.top;y<visible.bottom;y++) {
+                auto in=src->pixel<Pixel>(from.left,from.top+sy.at(y-visible.top));
+                auto out=pixel<DWORD>(visible.left,y);
+                if (!srcKey && !dstKey && sx.step==65536) {
+                    for (LONG x=0;x<width;x++) out[x]=convert(in[sx.first+x]);
+                    continue;
+                }
+                for (LONG x=0;x<width;x++) {
+                    DWORD raw=in[sx.at(x)];
+                    if (srcKey && match(raw,*srcKey)) continue;
+                    if (dstKey && !match(out[x],*dstKey)) continue;
+                    out[x]=convert(raw);
+                }
+            }
+        });
+    }
+    template<bool six>
+    static DWORD unpack(DWORD c) {
+        constexpr unsigned mask=six ? 63 : 31;
+        DWORD r=(c>>(10+six))&31, g=(c>>5)&mask, b=c&31;
+        return (((r*255+15)/31)<<16) | (((g*255+mask/2)/mask)<<8) | ((b*255+15)/31);
+    }
+    HRESULT convertToRGB(RECT dst,Surface *src,RECT from,const DDCOLORKEY *sk,const DDCOLORKEY *dk) {
+        switch (src->frame->format) {
+            case LM_RGB555: return convertRows<WORD>(dst,src,from,sk,dk,[](DWORD c){ return unpack<false>(c); });
+            case LM_RGB565: return convertRows<WORD>(dst,src,from,sk,dk,[](DWORD c){ return unpack<true>(c); });
+            case LM_BGR24: return convertRows<BGR24>(dst,src,from,sk,dk,[](DWORD c){ return c; });
+            case LM_INDEX8: {
+                if (!src->palette) return DDERR_NOPALETTEATTACHED;
+                PALETTEENTRY colors[256];
+                HRESULT hr=src->palette->GetEntries(0,0,256,colors);
+                if (FAILED(hr)) return hr;
+                return convertRows<BYTE>(dst,src,from,sk,dk,[&](DWORD i) {
+                    const auto &c=colors[i];
+                    return DWORD(c.peRed<<16 | c.peGreen<<8 | c.peBlue);
+                });
+            }
+            default: return DDERR_UNSUPPORTED;
+        }
+    }
 
     template<class Pixel>
     void stretch(RECT dst, RECT visible, const Pixel *src, DWORD stride, LONG sw, LONG sh,

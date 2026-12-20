@@ -12,6 +12,56 @@ static WORD sample(int i,int six) {
     return ((i&31)<<(10+six)) | ((i&(six?63:31))<<5) | (31-(i&31));
 }
 
+static DWORD expanded(int x,int y,int bits) {
+    if (bits==24) return ((200-x-y)<<16)|((32+y)<<8)|(x+1);
+    int i=y*W+x;
+    unsigned r=i&31,maxGreen=bits==16?63:31,g=i&maxGreen,b=31-r;
+    return (((r*255+15)/31)<<16) | (((g*255+maxGreen/2)/maxGreen)<<8) | ((b*255+15)/31);
+}
+
+static int mixed(IDirectDraw *dd,IDirectDrawSurface *src,int bits,int project) {
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=W,.dwHeight=H};
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    IDirectDrawSurface *dst=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&dst,NULL));
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    OK(IDirectDrawSurface_Blt(dst,NULL,src,NULL,DDBLT_WAIT,NULL));
+    OK(IDirectDrawSurface_Lock(dst,NULL,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        DWORD actual=((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]&0xffffff;
+        CHECK(actual==expanded(x,y,bits));
+    }
+    OK(IDirectDrawSurface_Unlock(dst,NULL));
+    RECT from={1,1,5,3},to={3,1,11,5};
+    DDBLTFX fx={.dwSize=sizeof fx};
+    DWORD key=bits==24?expanded(2,1,bits):sample(W+2,bits==16);
+    fx.ddckSrcColorkey=(DDCOLORKEY){key,key};
+    OK(IDirectDrawSurface_Blt(dst,&to,src,&from,DDBLT_WAIT|DDBLT_KEYSRCOVERRIDE,&fx));
+    OK(IDirectDrawSurface_Lock(dst,NULL,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    int mismatches=0;
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        DWORD actual=((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]&0xffffff;
+        DWORD expected=expanded(x,y,bits);
+        if (x>=3 && x<11 && y>=1) {
+            int u=1+(x-3)/2,v=1+(y-1)/2;
+            if (u!=2 || v!=1) expected=expanded(u,v,bits);
+        }
+        if (actual!=expected) {
+            CHECK(!project && bits!=24 && x>=5 && x<=6 && y>=1 && y<=2 &&
+                  actual==expanded(2,1,bits));
+            mismatches++;
+        }
+    }
+    OK(IDirectDrawSurface_Unlock(dst,NULL));
+    if (mismatches) {
+        CHECK(mismatches==4);
+        printf("DIVERGENCE builtin %d-bit key copied all four transparent samples\n",bits);
+    } else printf("PASS %d-bit source key before conversion\n",bits);
+    printf("PASS %d-bit to XRGB32 conversion 85 pixels\n",bits);
+    IDirectDrawSurface_Release(dst);
+    return 1;
+}
+
 static int test_format(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project,int six) {
     DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_PIXELFORMAT,
                      .dwWidth=W,.dwHeight=H};
@@ -47,16 +97,14 @@ static int test_format(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int 
     OK(IDirectDrawSurface_Lock(primary,&dst,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
     int errors=0;
     for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
-        int i=y*W+x;
-        unsigned r=i&31,g=i&(six?63:31),b=31-r;
-        unsigned maxGreen=six?63:31;
-        DWORD expected=(((r*255+15)/31)<<16) | (((g*255+maxGreen/2)/maxGreen)<<8) | ((b*255+15)/31);
+        DWORD expected=expanded(x,y,six?16:15);
         DWORD actual=((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]&0xffffff;
-        if (actual!=expected && errors++<3) printf("pixel %d %06lx expected %06lx\n",i,actual,expected);
+        if (actual!=expected && errors++<3) printf("pixel %d %06lx expected %06lx\n",y*W+x,actual,expected);
     }
     OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
     printf("RGB%d mismatches=%d\n",six?565:555,errors);
     CHECK(!errors);
+    CHECK(mixed(dd,a,six?16:15,project));
     IDirectDrawSurface *b=NULL;
     OK(IDirectDraw_CreateSurface(dd,&d,&b,NULL));
     DDBLTFX fill={.dwSize=sizeof fill};
@@ -91,7 +139,7 @@ static int test_format(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int 
     return 1;
 }
 
-static int test_bgr(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary) {
+static int test_bgr(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project) {
     DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_PIXELFORMAT,
                      .dwWidth=W,.dwHeight=H};
     d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
@@ -116,6 +164,7 @@ static int test_bgr(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary) {
         v[0]=x+1; v[1]=y+32; v[2]=200-x-y;
     }
     OK(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    CHECK(mixed(dd,a,24,project));
     RECT part={1,1,W,H};
     OK(IDirectDrawSurface_Lock(a,&part,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
     BYTE *v=l.lpSurface;
@@ -163,5 +212,5 @@ static int test_bgr(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary) {
 
 int test_packed(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project) {
     return test_format(win,dd,primary,project,0) && test_format(win,dd,primary,project,1)
-        && test_bgr(win,dd,primary);
+        && test_bgr(win,dd,primary,project);
 }

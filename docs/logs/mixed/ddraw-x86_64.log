@@ -1,0 +1,293 @@
+PE=64 wow64=0
+loaded Z:\private\tmp\LegacyMetal.FmJ5SEDk\x86_64\ddraw.dll
+PASS game-local export by name and ordinal
+create(NULL, &dd, NULL) = 00000000
+PASS COM identity and references
+IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL) = 00000000
+modes 1470x956 60Hz count=42 matches=1 invalid=0
+PASS explicit current XRGB32 offscreen format
+PASS current mode, frequency, filters and callback cancellation
+PASS DirectDraw caps, legacy sizes, FourCC count and system memory status
+PASS standalone clipper ordinal 7 and hidden HWND list
+IDirectDraw_CreateSurface(dd,&d,&a,NULL) = 00000000
+IDirectDraw_CreateSurface(dd,&d,&b,NULL) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(a,&dst,a,&src,DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(a,&dst,a,&src,DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+PASS horizontal and vertical overlap
+IDirectDrawSurface_Lock(a,&part,&l,DDLOCK_WAIT|DDLOCK_WRITEONLY,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx) = 00000000
+IDirectDrawSurface_Blt(b,&fill,NULL,NULL,DDBLT_COLORFILL,&fx) = 00000000
+IDirectDrawSurface_BltFast(b,1,0,a,&part,DDBLTFAST_WAIT) = 00000000
+IDirectDrawSurface_Lock(b,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL) = 00000000
+IDirectDrawSurface_Unlock(b,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,0,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT,&key) = 00000000
+IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result) = 00000000
+IDirectDrawSurface_GetSurfaceDesc(a,&d) = 00000000
+IDirectDrawSurface_SetColorKey(b,DDCKEY_DESTBLT,&key) = 00000000
+IDirectDrawSurface_GetColorKey(b,DDCKEY_DESTBLT,&result) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRC|DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000003 00000004 00000005 00000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYDEST|DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 ff000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,&key) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRC|DDBLT_KEYDEST,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 00000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_SRCCOLORKEY|DDBLTFAST_WAIT) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000003 00000004 00000005 00000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_DESTCOLORKEY|DDBLTFAST_WAIT) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 ff000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,&key) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 00000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRCOVERRIDE,&fx) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000005 00000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYDESTOVERRIDE,&fx) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 ff000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result) = 00000000
+IDirectDrawSurface_Blt(a,&to,a,&from,DDBLT_KEYSRC,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000001 00000003 00000003 00000004 00000005 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT,NULL) = 00000000
+IDirectDrawSurface_SetColorKey(b,DDCKEY_DESTBLT,NULL) = 00000000
+PASS sprite keys, overrides and removal
+PASS rectangular lock, color fill and BltFast
+PASS uneven stretch 63 pixels
+PASS offset stretch 63 pixels
+PASS triple stretch 63 pixels
+PASS shrink 63 pixels
+PASS keyed stretch 63 pixels
+PASS clipped fill 63 pixels
+PASS split clip 63 pixels
+PASS negative origin 63 pixels
+PASS clipped copy 63 pixels
+PASS clipped self-copy 63 pixels
+PASS nine clip rectangles 63 pixels
+PASS overlapping self-stretch 63 pixels
+IDirectDraw_CreateSurface(dd,&desc,&primary,NULL) = 00000000
+PASS COM identity and references
+IDirectDraw_CreateClipper(dd,0,&clipper,NULL) = 00000000
+PASS COM identity and references
+IDirectDrawClipper_SetHWnd(clipper,0,win) = 00000000
+IDirectDrawSurface_SetClipper(primary,clipper) = 00000000
+IDirectDraw_CreateSurface(dd,&desc,&source,NULL) = 00000000
+IDirectDrawSurface_Lock(source,NULL,&lock,DDLOCK_WAIT,NULL) = 00000000
+pitch=640 bits=32 masks=00ff0000/0000ff00/000000ff
+corner[0]=00ff0000
+corner[1]=0000ff00
+corner[2]=000000ff
+corner[3]=00ffff00
+IDirectDrawSurface_Unlock(source,lock.lpSurface) = 00000000
+IDirectDraw_CreateSurface(dd,&d,&sprite,NULL) = 00000000
+IDirectDrawSurface_Lock(sprite,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(sprite,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(sprite,DDCKEY_SRCBLT,&transparent) = 00000000
+IDirectDrawSurface_BltFast(source,X,Y,sprite,NULL,DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY) = 00000000
+IDirectDrawSurface_Lock(source,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL) = 00000000
+IDirectDrawSurface_Unlock(source,l.lpSurface) = 00000000
+PASS composited sprite 19200 pixels
+client 492x356 at 104,150
+LegacyMetal Apple M5 host=x86_64 verify=1
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 492x356 at 104,150
+offscreen 0.000000 492x356 exact=175152 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ffff0000 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=76800
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+offscreen 0.000000 652x476 exact=310352 first=ff173b58 upload=76800
+offscreen 0.000000 652x476 exact=310352 first=ff173b58 upload=100
+offscreen 0.000000 652x476 exact=310352 first=ff173b58 upload=60
+offscreen 0.000000 652x476 exact=310352 first=ff173b58 upload=112
+offscreen 0.000000 652x476 exact=310352 first=ff173b58 upload=56
+PASS primary edges 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=24
+PASS primary offset stretch 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=4
+PASS primary fill 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=32
+PASS primary source key stretch 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=24
+PASS primary source override crop 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=4
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=32
+PASS primary destination key 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=32
+PASS primary combined key overrides 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=132
+PASS primary write-only lock 652x476
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=132
+PASS primary read-modify-write lock 652x476
+PASS primary sublock and busy state
+offscreen 0.000000 684x500 exact=342000 first=ff000022 upload=24
+PASS primary resize 684x500
+offscreen 0.000000 652x476 exact=310352 first=ff000022 upload=4
+PASS primary shrink 652x476
+PASS palette initial indices pitch=16
+PASS palette index key and fill
+PASS palette index stretch
+offscreen 0.000000 652x476 exact=310352 first=ff001d1e upload=1089
+PASS palette RGB 65 pixels entries=021d1e,031d1e
+offscreen 0.000000 652x476 exact=310352 first=ff001d1e upload=1089
+PASS palette RGB 65 pixels entries=f8630c,109ae8
+PASS palette unchanged indices pitch=16
+PASS indexed to XRGB32 keyed BltFast
+offscreen 0.000000 652x476 exact=310352 first=ff001d1e upload=1089
+PASS palette snapshot after full stretch
+PASS palette attachment and updates
+RGB555 pitch=40 bits=16 masks=7c00/03e0/001f
+offscreen 0.000000 652x476 exact=310352 first=ff0000ff upload=170
+RGB555 mismatches=0
+PASS 15-bit source key before conversion
+PASS 15-bit to XRGB32 conversion 85 pixels
+PASS RGB555 fill, key and stretch
+RGB565 pitch=40 bits=16 masks=f800/07e0/001f
+offscreen 0.000000 652x476 exact=310352 first=ff0000ff upload=170
+RGB565 mismatches=0
+PASS 16-bit source key before conversion
+PASS 16-bit to XRGB32 conversion 85 pixels
+PASS RGB565 fill, key and stretch
+BGR24 pitch=56 bits=24
+PASS 24-bit source key before conversion
+PASS 24-bit to XRGB32 conversion 85 pixels
+offscreen 0.000000 652x476 exact=310352 first=ff123456 upload=255
+PASS BGR24 padded stretch and self-overlap
+PASS BGR24 fill, keyed crop and 85 primary pixels
+offscreen 0.000000 652x476 exact=310352 first=ff115dcd upload=72
+PASS GDI offscreen DC, lock, fill and 18 primary pixels
+offscreen 0.000000 652x476 exact=310352 first=ff115dcd upload=60
+offscreen 0.000000 652x476 exact=310352 first=ff115dcd upload=60
+PASS chain 2 buffers, rotation, target and window pixels
+offscreen 0.000000 652x476 exact=310352 first=ff115dcd upload=60
+offscreen 0.000000 652x476 exact=310352 first=ff115dcd upload=60
+offscreen 0.000000 652x476 exact=310352 first=ff115dcd upload=60
+PASS chain 3 buffers, rotation, target and window pixels
+LegacyMetal drained=1
+PASS probe
