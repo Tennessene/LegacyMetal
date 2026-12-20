@@ -218,6 +218,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             return;
         }
         p.dwFlags = DDPF_RGB;
+        if (frame && pixel_bytes(frame->format)==2) {
+            bool six = frame->format==LM_RGB565;
+            p.dwRGBBitCount = 16;
+            p.dwRBitMask = six ? 0xf800 : 0x7c00;
+            p.dwGBitMask = six ? 0x07e0 : 0x03e0;
+            p.dwBBitMask = 0x001f;
+            return;
+        }
         p.dwRGBBitCount = 32;
         p.dwRBitMask = 0xff0000;
         p.dwGBitMask = 0xff00;
@@ -263,8 +271,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!frame) return readPrimary(rect,out,flags);
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
         locked = frame+1;
-        if (rect) locked = indexed() ? (void *)pixel<BYTE>(rect->left,rect->top)
-                                    : (void *)pixel<DWORD>(rect->left,rect->top);
+        if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(frame->format),rect->top);
         out->lpSurface = locked;
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
@@ -366,7 +373,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
-        if (indexed()!=src->indexed()) return DDERR_UNSUPPORTED;
+        if (frame->format!=src->frame->format) return DDERR_UNSUPPORTED;
+        if (pixel_bytes(frame->format)==2) return copyPixels<WORD>(dst,src,from,srcKey,dstKey);
         return indexed() ? copyPixels<BYTE>(dst,src,from,srcKey,dstKey)
                          : copyPixels<DWORD>(dst,src,from,srcKey,dstKey);
     }
@@ -523,6 +531,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 for (LONG y=area.top;y<area.bottom;++y) {
                     LONG width=area.right-area.left;
                     if (indexed()) memset(pixel<BYTE>(area.left,y),fx->dwFillColor,width);
+                    else if (pixel_bytes(frame->format)==2)
+                        std::fill_n(pixel<WORD>(area.left,y),width,(WORD)fx->dwFillColor);
                     else std::fill_n(pixel<DWORD>(area.left,y),width,fx->dwFillColor);
                 }
             });
@@ -675,22 +685,27 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     } else {
         if ((caps & ~DDSCAPS_SYSTEMMEMORY) != DDSCAPS_OFFSCREENPLAIN ||
             (d->dwFlags & ~DDSD_PIXELFORMAT) != (DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT)) return DDERR_UNSUPPORTED;
-        const bool indexed = (d->dwFlags & DDSD_PIXELFORMAT)!=0;
-        if (indexed) {
+        DWORD format = LM_XRGB32;
+        if (d->dwFlags & DDSD_PIXELFORMAT) {
             const auto &p = d->ddpfPixelFormat;
             if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
-            if (p.dwRGBBitCount!=8 || (p.dwFlags & ~DDPF_RGB)!=DDPF_PALETTEINDEXED8)
-                return DDERR_INVALIDPIXELFORMAT;
+            if (p.dwRGBBitCount==8 && (p.dwFlags & ~DDPF_RGB)==DDPF_PALETTEINDEXED8)
+                format = LM_INDEX8;
+            else if (p.dwFlags==DDPF_RGB && p.dwRGBBitCount==16 && p.dwBBitMask==31) {
+                if (p.dwRBitMask==0x7c00 && p.dwGBitMask==0x03e0) format = LM_RGB555;
+                else if (p.dwRBitMask==0xf800 && p.dwGBitMask==0x07e0) format = LM_RGB565;
+                else return DDERR_INVALIDPIXELFORMAT;
+            } else return DDERR_INVALIDPIXELFORMAT;
         }
         w = d->dwWidth;
         h = d->dwHeight;
         if (!w || !h || w>LM_MAX_DIM || h>LM_MAX_DIM) return DDERR_INVALIDPARAMS;
-        DWORD pitch = indexed ? (w+3)&~3u : w*4;
-        DWORD bytes = sizeof(Frame)+pitch*h+(indexed ? LM_PALETTE_BYTES : 0);
+        DWORD pitch = row_pitch(format,w);
+        DWORD bytes = sizeof(Frame)+pitch*h+(format==LM_INDEX8 ? LM_PALETTE_BYTES : 0);
         storage = (Frame *)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,bytes);
         if (!storage) return DDERR_OUTOFMEMORY;
         *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),pitch,0,
-                    indexed ? LM_INDEX8 : LM_XRGB32,{},{}};
+                    format,{},{}};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
     *out = new(std::nothrow) Surface(this,caps,w,h,storage);

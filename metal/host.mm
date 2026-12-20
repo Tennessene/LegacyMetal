@@ -148,7 +148,7 @@ int main() {
                                  width:137 height:91 mipmapped:NO];
         desc.usage = MTLTextureUsageRenderTarget;
         auto target = [device newTextureWithDescriptor:desc];
-        if (!valid_frame(&test.header) || !createPipeline() || !target ||
+        if (!valid_frame(&test.header) || !createFrameLibrary() || !target ||
             !encodeFrame(&test.header,target,nil)) return 3;
         test.header.op=LM_PATCH;
         test.header.source={1,0,2,2};
@@ -189,12 +189,32 @@ int main() {
         f.pitch=3;
         if (valid_frame(&f)) return 14;
         f.pitch=4;
-        f.format=2;
+        f.format=LM_FORMAT_COUNT;
         if (valid_frame(&f)) return 15;
         f.format=LM_INDEX8;
         f.op=LM_READ;
         f.dest={0,0,3,2};
         if (valid_frame(&f)) return 16;
+
+        struct { Frame header; uint16_t pixels[8]; } rgb = {
+            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{}},
+            {0x8000,0x7c00,0xffff,0xdead,0x1234,0x07e0,0x001f,0xbeef}
+        };
+        auto &r16 = rgb.header;
+        for (auto format : {LM_RGB555,LM_RGB565}) {
+            r16.format=format;
+            r16.op=LM_BLIT;
+            if (!valid_frame(&r16) || !encodeFrame(&r16,target,nil)) return 17;
+            r16.op=LM_PATCH;
+            r16.source={1,0,2,2};
+            r16.dest={3,5,11,7};
+            if (!valid_frame(&r16) || !encodeFrame(&r16,target,nil)) return 18;
+            r16.pitch=6;
+            r16.size-=4;
+            if (valid_frame(&r16)) return 19;
+            r16.pitch=8;
+            r16.size+=4;
+        }
     }
     r.op = LM_CLOSE;
     return handle(&r);

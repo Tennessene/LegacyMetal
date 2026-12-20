@@ -34,6 +34,8 @@ run() {
         grep -q 'PASS palette attachment and updates' "$base/$label.log"
         grep -q 'PASS palette unchanged indices' "$base/$label.log"
         grep -q 'PASS palette index key and fill' "$base/$label.log"
+        grep -q 'PASS RGB555 fill, key and stretch' "$base/$label.log"
+        grep -q 'PASS RGB565 fill, key and stretch' "$base/$label.log"
         grep -q 'PASS palette index stretch' "$base/$label.log"
     fi
     if [[ $label == ddraw-* || $label == async ]]; then
@@ -52,7 +54,8 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
-        test "$(grep -c '^updated ' "$base/$label.log")" = 10
+        test "$(grep -c '^updated ' "$base/$label.log")" = 12
+        test "$(grep -c '^updated .*upload=170$' "$base/$label.log")" = 2
         test "$(grep -c '^.*upload=1089$' "$base/$label.log")" = 3
         test "$(grep -c '^presented .*first=ff173b58' "$base/$label.log")" = 1
         grep -q '^updated .*upload=4$' "$base/$label.log"

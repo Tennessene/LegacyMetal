@@ -2,7 +2,8 @@
 #include <algorithm>
 
 // Stage 1. One window and one submitting thread per process for now.
-static id<MTLRenderPipelineState> pipeline, indexedPipeline;
+static id<MTLLibrary> frameLibrary;
+static id<MTLRenderPipelineState> pipelines[LM_FORMAT_COUNT];
 struct Upload {
     id<MTLBuffer> buffer;
     id<MTLCommandBuffer> last;
@@ -18,7 +19,7 @@ struct Upload {
 static Upload uploads[3];
 static unsigned cursor;
 
-static bool createPipeline() {
+static bool createFrameLibrary() {
     NSString *source = @R"msl(
         #include <metal_stdlib>
         using namespace metal;
@@ -36,6 +37,16 @@ static bool createPipeline() {
             uchar i = indices[source_index(p,params)];
             return float4(float3(palette[i].rgb)/255.0f,1.0f);
         }
+        fragment float4 rgb555(float4 p [[position]], device const ushort *src [[buffer(0)]],
+                               constant uint4 *params [[buffer(1)]]) {
+            uint c = src[source_index(p,params)];
+            return float4(float3((c >> 10) & 31, (c >> 5) & 31, c & 31) / 31.0f, 1.0f);
+        }
+        fragment float4 rgb565(float4 p [[position]], device const ushort *src [[buffer(0)]],
+                               constant uint4 *params [[buffer(1)]]) {
+            uint c = src[source_index(p,params)];
+            return float4(float3(c >> 11, (c >> 5) & 63, c & 31) / float3(31,63,31), 1.0f);
+        }
         fragment float4 stretch(float4 p [[position]], device const uint *src [[buffer(0)]],
                                 constant uint4 *params [[buffer(1)]]) {
             uint c = src[source_index(p,params)];
@@ -43,18 +54,24 @@ static bool createPipeline() {
         }
     )msl";
     NSError *error = nil;
-    auto lib = [device newLibraryWithSource:source options:nil error:&error];
-    if (!lib) { NSLog(@"LegacyMetal %@",error); return false; }
+    frameLibrary = [device newLibraryWithSource:source options:nil error:&error];
+    if (!frameLibrary) NSLog(@"LegacyMetal %@",error);
+    return frameLibrary != nil;
+}
+
+// Only create pipelines for formats the application actually presents.
+static id<MTLRenderPipelineState> pipelineFor(uint32_t format) {
+    if (pipelines[format]) return pipelines[format];
+    static NSString *const names[] = {@"stretch",@"indexedStretch",@"rgb555",@"rgb565"};
+    static_assert(sizeof(names)/sizeof(names[0])==LM_FORMAT_COUNT);
     auto desc = [MTLRenderPipelineDescriptor new];
-    desc.vertexFunction = [lib newFunctionWithName:@"fullscreen"];
+    desc.vertexFunction = [frameLibrary newFunctionWithName:@"fullscreen"];
+    desc.fragmentFunction = [frameLibrary newFunctionWithName:names[format]];
     desc.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
-    desc.fragmentFunction = [lib newFunctionWithName:@"indexedStretch"];
-    indexedPipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
-    if (!indexedPipeline) { NSLog(@"LegacyMetal %@",error); return false; }
-    desc.fragmentFunction = [lib newFunctionWithName:@"stretch"];
-    pipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
-    if (!pipeline) NSLog(@"LegacyMetal %@",error);
-    return pipeline != nil;
+    NSError *error = nil;
+    pipelines[format] = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+    if (!pipelines[format]) NSLog(@"LegacyMetal %@",error);
+    return pipelines[format];
 }
 
 // A full draw keeps its last upload slot until another draw replaces it.
@@ -67,6 +84,8 @@ static unsigned refWidth, refHeight;
 
 static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> buffer,
                  const Frame &f, MTLLoadAction load) {
+    auto pipeline = pipelineFor(f.format);
+    if (!pipeline) return false;
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     auto color = pass.colorAttachments[0];
     color.texture = target;
@@ -81,7 +100,7 @@ static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> 
                         box.x,box.y,patch ? (f.source.width<<16)/box.width : 0,
                         patch ? (f.source.height<<16)/box.height : 0};
     bool indexed = f.format==LM_INDEX8;
-    [encoder setRenderPipelineState:(indexed ? indexedPipeline : pipeline)];
+    [encoder setRenderPipelineState:pipeline];
     [encoder setScissorRect:MTLScissorRect{box.x,box.y,
         std::min<NSUInteger>(box.width,target.width),std::min<NSUInteger>(box.height,target.height)}];
     [encoder setFragmentBuffer:buffer offset:(indexed ? LM_PALETTE_BYTES : 0) atIndex:0];
@@ -162,7 +181,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     const bool patch = f->op==LM_PATCH;
     Box src = patch ? f->source : Box{0,0,f->src_width,f->src_height};
     const bool indexed = f->format==LM_INDEX8;
-    unsigned bpp = indexed ? 1 : 4, prefix = indexed ? LM_PALETTE_BYTES : 0;
+    unsigned bpp = pixel_bytes(f->format), prefix = indexed ? LM_PALETTE_BYTES : 0;
     auto pixels = (const uint8_t *)f + f->offset + src.y*f->pitch + src.x*bpp;
     auto palette = (const uint8_t *)f + f->size - prefix;
     unsigned rowBytes = src.width*bpp, length = prefix+rowBytes*src.height;
@@ -241,6 +260,13 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
                 if (indexed) {
                     auto rgb = palette+4*row[u];
                     expected = 0xff000000u | (rgb[0]<<16) | (rgb[1]<<8) | rgb[2];
+                } else if (bpp==2) {
+                    uint16_t c = ((const uint16_t *)row)[u];
+                    bool six = f->format==LM_RGB565;
+                    unsigned mask = six ? 63 : 31;
+                    auto expand = [](unsigned n,unsigned max) { return (n*255+max/2)/max; };
+                    expected = 0xff000000u | (expand((c>>(10+six))&31,31)<<16)
+                               | (expand((c>>5)&mask,mask)<<8) | expand(c&31,31);
                 } else expected = ((const uint32_t *)row)[u] | 0xff000000;
             }
             if (actual[y*stride+x]!=expected) {
@@ -273,17 +299,17 @@ static bool submitFrame(Frame *f) {
         refWidth = refHeight = 0;
         std::vector<uint32_t>().swap(reference);
         closeView();
-        indexedPipeline = nil;
-        pipeline = nil;
+        for (auto &pipeline : pipelines) pipeline = nil;
+        frameLibrary = nil;
         queue = nil;
         device = nil;
         fprintf(stderr,"LegacyMetal drained=%d\n",ok);
         return ok;
     }
-    if (!pipeline) {
+    if (!frameLibrary) {
         device = MTLCreateSystemDefaultDevice();
         queue = [device newCommandQueue];
-        if (!queue || !createPipeline()) return false;
+        if (!queue || !createFrameLibrary()) return false;
         fprintf(stderr,"LegacyMetal %s host=%s verify=%u\n",device.name.UTF8String,
 #ifdef __x86_64__
                 "x86_64",

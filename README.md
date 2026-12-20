@@ -1,16 +1,16 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, read-only primary client locks, XRGB32 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies. Palette edits take effect on the next blit. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, read-only primary client locks, XRGB32, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies. Palette edits take effect on the next blit. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
 
-**10.57% weighted** · 32 of 257 required subtasks complete
+**11.29% weighted** · 34 of 257 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 12/28 | 42.9% |
-| 1. DirectDraw | 20% | 20/56 | 35.7% |
+| 1. DirectDraw | 20% | 22/56 | 39.3% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover
 
-CrossOver x86 and x64 verified 8-bit offscreen palette changes on the next Blt with unchanged indices.
+RGB555 and RGB565 offscreen surfaces matched all 85 test pixels per format on CrossOver x86 and x64.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

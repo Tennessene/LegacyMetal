@@ -69,3 +69,9 @@ The [previous DLL](logs/palette/before.log) rejected the 13×5 indexed surface. 
 The project [x86](logs/palette/ddraw-i386.log), [x64](logs/palette/ddraw-x86_64.log) and [asynchronous x86](logs/palette/async.log) probes compared 65 primary pixels before and after changing two palette entries and repeating Blt. All source indices stayed unchanged. A separate full stretch retained its original colors when the palette changed before primary readback. The verified runs each checked 32 full presentations and 10 partial updates. Each indexed upload used 65 index bytes and 1,024 palette bytes. See the [import audit](logs/palette/imports.log).
 
 The DLL rejects entry ranges exceeding 256. An exploratory builtin SetEntries accepted a two-entry write starting at 255. The regression probes only request that invalid write from the project DLL.
+
+## Packed RGB offscreen surfaces
+
+The [x86 control](logs/packed/control.log) reported 16 bits per pixel and 40 bytes per row for both 17×5 surfaces. The RGB555 masks were 7c00/03e0/001f and RGB565 used f800/07e0/001f. An initial comparison using bit replication differed at 10 and 25 pixels respectively. Rounding each normalized channel to the nearest byte matched all 85 samples per format.
+
+The [x86](logs/packed/ddraw-i386.log), [x64](logs/packed/ddraw-x86_64.log) and [asynchronous x86](logs/packed/async.log) probes passed the same color ramp, subrectangle lock, fill, keyed BltFast and stretch checks. The DLL rejected invalid green masks and copies between the two formats. Both verified runs checked 32 full presentations and 12 partial updates, with 170 bytes uploaded per packed update. The [native ARM64 test](logs/packed/native.log) covered full and cropped rendering, including the unused high bit in RGB555. See the [import audit](logs/packed/imports.log). Packed primary display modes and real games remain untested.

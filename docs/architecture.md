@@ -50,3 +50,9 @@ Explicit read-only client locks copy the selected region into a shared buffer, w
 The v3 format word uses zero for XRGB32 and one for 8-bit indices. Indexed rows have DWORD-aligned pitch and a trailing 256-entry palette in red, green, blue, flags order. Both architectures use the same inline layout. Indexed reads from the primary are unsupported.
 
 The surface holds a reference to its palette. Offscreen fills, keyed copies and stretching operate on indices. At each visible primary Blt the PE copies the current palette into the frame. The host packs the 1,024-byte table followed by the visible indices in one upload slot, omitting row padding. A dedicated Metal fragment shader looks up the sampled index and outputs opaque RGB. XRGB32 draws keep their own shader. Capturing both arrays together lets a later primary read reconstruct the original colors even after SetEntries.
+
+### Packed RGB offscreen surfaces
+
+Frame formats 2 and 3 carry X1R5G5B5 and R5G6B5 respectively. DirectDraw describes both with a 16-bit storage size. Each row rounds up to four pixels. Locks, fills, source keys and same-format copies use the original words. A copy between unlike offscreen layouts returns DDERR_UNSUPPORTED even when both have the same byte width.
+
+The Metal upload omits row padding and keeps two bytes per pixel. Each format has a separate fragment function. The shader ignores the unused RGB555 high bit, normalizes channels by 31 or 63 and writes opaque color to the BGRA8 target. The verification path independently rounds with integer arithmetic. The host caches pipelines on first use and releases them at detach.

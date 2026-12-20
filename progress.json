@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "CrossOver x86 and x64 verified 8-bit offscreen palette changes on the next Blt with unchanged indices.",
+  "session": "RGB555 and RGB565 offscreen surfaces matched all 85 test pixels per format on CrossOver x86 and x64.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T06:50:19+00:00"
+      "recorded": "2026-12-20T06:56:06+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T06:50:00+00:00"
+      "recorded": "2026-12-20T06:55:50+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T06:50:00+00:00"
+      "recorded": "2026-12-20T06:55:50+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T06:51:06+00:00"
+      "recorded": "2026-12-20T06:56:53+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T06:51:06+00:00"
+      "recorded": "2026-12-20T06:56:53+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:51:06+00:00"
+      "recorded": "2026-12-20T06:56:53+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T06:51:06+00:00"
+      "recorded": "2026-12-20T06:56:53+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:51:06+00:00"
+      "recorded": "2026-12-20T06:56:53+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T06:51:06+00:00"
+      "recorded": "2026-12-20T06:56:53+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T06:51:06+00:00"
+      "recorded": "2026-12-20T06:56:53+00:00"
     }
   },
   "milestones": [
@@ -336,11 +336,15 @@
         },
         {
           "name": "15-bit pixels",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/packed/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "16-bit pixels",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/packed/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "24-bit pixels",

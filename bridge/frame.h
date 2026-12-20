@@ -2,12 +2,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// XRGB32 or DWORD-aligned index rows follow the header.
+// XRGB32, padded RGB555/RGB565 or indexed rows follow the header.
 // Indexed frames end with 256 four-byte RGB and flag entries. All rectangles are half-open.
 // LM_BLIT scales the entire source to the client. LM_PATCH uses clipped boxes.
 // LM_READ returns the requested client box in tightly packed rows.
 enum { LM_FRAME_VERSION=3, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_MAX_DIM=4096 };
-enum { LM_XRGB32=0, LM_INDEX8=1, LM_PALETTE_BYTES=1024 };
+enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_FORMAT_COUNT=4, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
 } Box;
@@ -23,23 +23,31 @@ static_assert(sizeof(Frame)==80 && alignof(Frame)==4 && offsetof(Frame, source)=
 _Static_assert(sizeof(Frame)==80 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
 #endif
 
+static inline uint32_t pixel_bytes(uint32_t format) {
+    return format==LM_XRGB32 ? 4 : format==LM_INDEX8 ? 1 : 2;
+}
+
+static inline uint32_t row_pitch(uint32_t format,uint32_t width) {
+    return format==LM_XRGB32 ? width*4 : ((width+3u)&~3u)*pixel_bytes(format);
+}
+
 static inline int inside_box(Box b, uint32_t width, uint32_t height) {
     return b.width && b.height && b.x<width && b.y<height &&
            b.width<=width-b.x && b.height<=height-b.y;
 }
 
 static inline int valid_frame(const Frame *f) {
-    if (!f || f->version != LM_FRAME_VERSION || !f->hwnd || f->format>LM_INDEX8 || f->verify>1) return 0;
+    if (!f || f->version != LM_FRAME_VERSION || !f->hwnd || f->format>=LM_FORMAT_COUNT || f->verify>1) return 0;
     const int indexed = f->format==LM_INDEX8;
-    if (f->op == LM_DETACH) return !indexed && f->size == sizeof(Frame);
+    if (f->op == LM_DETACH) return f->format==LM_XRGB32 && f->size == sizeof(Frame);
     if (!f->width || !f->height || !f->src_width || !f->src_height ||
         f->width>LM_MAX_DIM || f->height>LM_MAX_DIM ||
         f->src_width>LM_MAX_DIM || f->src_height>LM_MAX_DIM ||
-        f->offset!=sizeof(Frame) || f->pitch!=(indexed ? ((f->src_width+3u)&~3u) : f->src_width*4) ||
+        f->offset!=sizeof(Frame) || f->pitch!=row_pitch(f->format,f->src_width) ||
         f->size!=f->offset+f->pitch*f->src_height+(indexed ? LM_PALETTE_BYTES : 0)) return 0;
     if (f->op==LM_BLIT) return 1;
     if (!inside_box(f->dest,f->width,f->height)) return 0;
     if (f->op==LM_READ)
-        return !indexed && f->dest.width==f->src_width && f->dest.height==f->src_height;
+        return f->format==LM_XRGB32 && f->dest.width==f->src_width && f->dest.height==f->src_height;
     return f->op==LM_PATCH && inside_box(f->source,f->src_width,f->src_height);
 }
