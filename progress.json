@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Palette-only updates sent 1,024 bytes instead of 65,024 in both hidden guests. Presentation still needs a screen-awake run.",
+  "session": "Both offscreen guests passed 76 frame comparisons. The visible test stopped at the x64 timestamp check when the display locked.",
   "tests": {
     "native": {
       "status": "pass",
@@ -213,20 +213,20 @@
         {
           "name": "Version 1 COM identity and reference counting",
           "state": "done",
-          "evidence": "docs/logs/stage1/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Normal cooperative level, primary and offscreen creation",
           "state": "done",
-          "evidence": "docs/logs/stage1/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Whole XRGB32 surface Lock and Unlock with busy checks",
           "state": "done",
-          "evidence": "docs/logs/stage1/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "HWND clipper and full-client Metal stretch",
@@ -297,8 +297,8 @@
         {
           "name": "Overlapping XRGB32 offscreen copies",
           "state": "done",
-          "evidence": "docs/logs/offscreen/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "BltFast",
@@ -319,8 +319,8 @@
         {
           "name": "Keyed sprite tests",
           "state": "done",
-          "evidence": "docs/logs/keys/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "8-bit indexed surfaces",
@@ -329,32 +329,32 @@
         {
           "name": "Palette creation and updates",
           "state": "done",
-          "evidence": "docs/logs/palette/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Animate palettes without pixel rewrites",
           "state": "done",
-          "evidence": "docs/logs/palette/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "15-bit pixels",
           "state": "done",
-          "evidence": "docs/logs/packed/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "16-bit pixels",
           "state": "done",
-          "evidence": "docs/logs/packed/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "24-bit pixels",
           "state": "done",
-          "evidence": "docs/logs/bgr/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Flip chains",
@@ -423,38 +423,38 @@
         {
           "name": "XRGB32 offscreen rectangular locks",
           "state": "done",
-          "evidence": "docs/logs/offscreen/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "XRGB32 full and rectangular offscreen fills",
           "state": "done",
-          "evidence": "docs/logs/offscreen/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Unkeyed XRGB32 offscreen BltFast",
           "state": "done",
-          "evidence": "docs/logs/offscreen/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "XRGB32 offscreen source and destination keys, overrides and removal",
           "state": "done",
-          "evidence": "docs/logs/keys/ddraw-x86_64.log",
-          "check": "ddraw-x86_64"
+          "evidence": "docs/logs/palette-reuse/ddraw-x86_64.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Offscreen XRGB32 stretch, shrink, color keys and self-overlap",
           "state": "done",
-          "evidence": "docs/logs/stretch/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Explicit clip lists for XRGB32 offscreen copies and fills",
           "state": "done",
-          "evidence": "docs/logs/stretch/ddraw-x86_64.log",
-          "check": "ddraw-x86_64"
+          "evidence": "docs/logs/palette-reuse/ddraw-x86_64.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Windowed XRGB32 primary subrectangles, clipping and fills",
@@ -483,8 +483,8 @@
         {
           "name": "XRGB32 offscreen GetDC, ReleaseDC and shared GDI pixels",
           "state": "done",
-          "evidence": "docs/logs/gdi/ddraw-i386.log",
-          "check": "ddraw-i386"
+          "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
         },
         {
           "name": "Windowed primary source and destination color keys with overrides",

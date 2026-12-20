@@ -1,9 +1,9 @@
-# Session 22
+# Session 23
 
 The [palette-only tests](compatibility.md#palette-only-upload-cost) verified indexed upload reuse and delayed reads. Visible version 5 presentation is unverified.
 
 - Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `tools/audit.sh` and `make progress check-progress`. The visible `make crossover` run passed the control and x86 Stage 0, then lost the x64 presentation timestamp when macOS locked the screen. Remaining visible checks are untested. Rerun with the display awake. The dashboard excludes tasks gated by those checks until they pass again.
-- Next, separate coverage that the unattended suite proves from checks that require a visible drawable.
+- The dashboard and README identify nine tasks withheld by the last interrupted display run. The offscreen suite directly checks the 17 earlier non-presentation tasks now tied to it. Next, test focus loss and restoration of logical surfaces.
 - The exclusive slot is process-local. The DLL leaves the OS mode and window geometry alone. Fullscreen window management, loss on focus changes and restoration remain open. Release the logical primary before changing modes.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks, IsClipListChanged and conversion to packed destinations remain open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.

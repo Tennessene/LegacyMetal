@@ -28,6 +28,7 @@ def report(data):
         if check["status"] not in ("pass", "fail", "untested"):
             raise ValueError(name)
     score = 0
+    withheld = {}
     for m in stages:
         names = set()
         done = total = 0
@@ -47,6 +48,9 @@ def report(data):
             if "check" in task:
                 status = result["tests"][task["check"]]["status"]
                 if status != "pass":
+                    check = task["check"]
+                    withheld[check] = withheld.get(check, 0) + 1
+                    task["needs_check"] = True
                     task["state"] = "failed" if status == "fail" else "untested"
                     continue
             done += 1
@@ -54,7 +58,7 @@ def report(data):
             raise ValueError(m["name"])
         m.update(done=done, total=total, percent=f"{100*done/total:.1f}")
         score += m["weight"] * done / total
-    result.update(overall=f"{score:.2f}", done=sum(m["done"] for m in stages),
+    result.update(withheld=withheld, overall=f"{score:.2f}", done=sum(m["done"] for m in stages),
                   total=sum(m["total"] for m in stages))
     return result
 
@@ -73,6 +77,11 @@ def render(info, text):
         checks = [key for key, value in info["tests"].items() if value["status"] == status]
         if checks:
             lines.append(f'- {label} · ' + ", ".join(checks))
+    if info["withheld"]:
+        count = sum(info["withheld"].values())
+        tasks = "task is" if count == 1 else "tasks are"
+        checks = ", ".join(f"{name} ({n})" for name, n in info["withheld"].items())
+        lines.extend(["", f"{count} previously verified {tasks} excluded pending passing checks for {checks}."])
     lines.extend(["", info["session"], "", "Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).", END])
     return text.split(BEGIN)[0] + "\n".join(lines) + text.split(END)[1]
 

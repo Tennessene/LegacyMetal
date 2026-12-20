@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**6.33% weighted** · 22 of 270 required subtasks complete
+**11.26% weighted** · 39 of 270 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 11/28 | 39.3% |
-| 1. DirectDraw | 20% | 11/69 | 15.9% |
+| 1. DirectDraw | 20% | 28/69 | 40.6% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -26,7 +26,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 - Failed · metal64, crossover
 - Untested · ddraw-i386, ddraw-x86_64, async
 
-Palette-only updates sent 1,024 bytes instead of 65,024 in both hidden guests. Presentation still needs a screen-awake run.
+9 previously verified tasks are excluded pending passing checks for metal64 (1), ddraw-i386 (4), ddraw-x86_64 (2), async (2).
+
+Both offscreen guests passed 76 frame comparisons. The visible test stopped at the x64 timestamp check when the display locked.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
@@ -58,4 +60,4 @@ The dashboard needs only Python 3 and Make. Run `make dashboard` and open [local
 
 Edit `progress.json` when scope or evidence changes. Each required task has the same value within its stage. Multiply each completed fraction by the stage weight and sum before rounding. Weights are planning estimates, independent of elapsed time. Select a stage for its complexity rationale.
 
-`make test`, `make hosts`, `make test-ddraw` and `make crossover` record exit results and regenerate this page. Results describe the last recorded runs. The CrossOver harness records each probe separately and leaves skipped probes untested. A successful suite can restore previously verified credit, but cannot mark a new task done. Only mark a task done after reviewing evidence. Use `make progress check-progress` to regenerate and validate manually. GitHub Actions also regenerates the section on relevant main branch pushes.
+`make test`, `make hosts`, `make test-ddraw`, `make crossover-offscreen` and `make crossover` record exit results and regenerate this page. Results describe the last recorded runs. The visible CrossOver harness records each probe separately and leaves skipped probes untested. The independent offscreen run checks both guest builds and asynchronous x86. The dashboard’s Needs retest filter identifies excluded tasks and the named check each requires. A successful suite can restore previously verified credit, but cannot mark a new task done. Only mark a task done after reviewing evidence. Use `make progress check-progress` to regenerate and validate manually. GitHub Actions also regenerates the section on relevant main branch pushes.

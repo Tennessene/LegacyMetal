@@ -19,6 +19,7 @@ small,.caption,label{color:var(--muted);font-size:13px}
 .hero .caption{color:#abdbd0}
 h1{font-size:clamp(40px,6vw,68px);letter-spacing:-3px;line-height:1.15;margin:4px 0 0}
 #session{color:#e1eeed;max-width:540px;margin:0}
+#withheld{color:#ffe3a7;font-size:14px;margin:5px 0 0}
 #counts{color:#abdbd0;font-size:14px;margin-top:10px}
 .track{display:flex;gap:4px;grid-column:1/-1;height:9px}
 .track div,.bar{background:#355158;border-radius:3px;overflow:hidden}
@@ -52,7 +53,7 @@ footer{font-size:13px;color:var(--muted);padding:20px 0 36px}
 <main>
 <div class="hero">
 <div><div class="caption">Weighted progress</div><h1 id="score">—</h1></div>
-<div><p id="session"></p><div id="counts"></div></div>
+<div><p id="session"></p><div id="counts"></div><div id="withheld"></div></div>
 <div class="track" id="track" aria-hidden="true"></div></div>
 <div class="checks" id="checks"></div>
 <div class="grid">
@@ -60,7 +61,7 @@ footer{font-size:13px;color:var(--muted);padding:20px 0 36px}
 <section>
 <div class="pad"><div class="line"><h2 id="title"></h2><select id="filter" aria-label="Filter tasks">
 <option value="all">All tasks</option><option value="open">Remaining</option><option value="done">Completed</option>
-<option value="partial">Partial</option><option value="untested">Untested</option><option value="optional">Optional</option></select></div>
+<option value="checks">Needs retest</option><option value="partial">Partial</option><option value="untested">Untested</option><option value="optional">Optional</option></select></div>
 <small id="why"></small></div><ul id="tasks"></ul>
 </section></div>
 <footer>Each stage counts completed required tasks equally. Segment widths reflect complexity weights. Partial work earns no credit. Optional work is excluded. Refreshes every 5 seconds.</footer>
@@ -90,9 +91,11 @@ function detail(){
   const list=el('tasks');
   list.replaceChildren();
   for(const t of stage.tasks){
-    if(filter==='open'?['done','optional'].includes(t.state):filter!=='all' && filter!==t.state)continue;
+    if(filter==='checks'?!t.needs_check:filter==='open'?['done','optional'].includes(t.state):filter!=='all' && filter!==t.state)continue;
     const li=node('li');
-    li.append(node('span',t.name),node('small',t.state==='done'?'✓ Done':t.state,t.state));
+    const title=node('span',t.name);
+    if(t.needs_check)title.append(node('br'),node('small','Requires '+t.check));
+    li.append(title,node('small',t.state==='done'?'✓ Done':t.state,t.state));
     if(t.evidence)li.title=t.evidence;
     list.append(li);
   }
@@ -103,6 +106,8 @@ function draw(){
   el('score').textContent=model.overall+'%';
   el('session').textContent=model.session;
   el('counts').textContent=model.done+' of '+model.total+' required tasks complete';
+  const waiting=Object.values(model.withheld || {}).reduce((n,t)=>n+t,0);
+  el('withheld').textContent=waiting?waiting+' previously verified '+(waiting===1?'task needs':'tasks need')+' a passing retest before counting.':'';
   el('checks').replaceChildren(node('span','Last tests','caption'));
   for(const [name,test] of Object.entries(model.tests)){
     const tag=node('span',({pass:'✓ ',fail:'✕ ',untested:'? '})[test.status]+name,'tag '+test.status);
@@ -118,6 +123,8 @@ function draw(){
     head.append(node('span',stage.id+'. '+stage.name),node('b',stage.percent+'%'));
     row.append(bar(stage),node('small',stage.done+'/'+stage.total+' · '+stage.weight+'% weight'));
     b.append(head,row);
+    const waiting=stage.tasks.filter(t=>t.needs_check).length;
+    if(waiting)b.append(node('small',waiting+' awaiting retest','partial'));
     el('stages').append(b);
     el('track').append(bar(stage));
   }

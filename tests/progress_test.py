@@ -39,6 +39,26 @@ class ProgressTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             count()
 
+    def test_retest_counts(self):
+        for stage in self.data["milestones"]:
+            stage["tasks"] = [{"name":"open","state":"pending"}]
+        tasks = self.data["milestones"][1]["tasks"]
+        for check in ("native", "hosts"):
+            tasks.append({"name":check,"state":"done","check":check,"evidence":"README.md"})
+        self.data["tests"]["native"]["status"] = "fail"
+        self.data["tests"]["hosts"]["status"] = "untested"
+        info = p.report(self.data)
+        self.assertEqual(info["withheld"], {"native":1,"hosts":1})
+        self.assertEqual(info["done"], 0)
+        self.assertTrue(info["milestones"][1]["tasks"][1]["needs_check"])
+        self.assertEqual(tasks[1]["state"], "done")
+        self.assertNotIn("needs_check", tasks[1])
+        for check in ("native", "hosts"):
+            self.data["tests"][check]["status"] = "pass"
+        info = p.report(self.data)
+        self.assertEqual(info["withheld"], {})
+        self.assertEqual(info["done"], 2)
+
     def test_interrupted_suite(self):
         script = """import os
 with open(os.environ['LM_RESULTS'], 'a') as stream:
