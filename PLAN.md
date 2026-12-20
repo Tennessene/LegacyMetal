@@ -118,3 +118,29 @@ Use reference implementations for behavior and test ideas. They are never a fall
 - Audit imports, loaded modules and a Metal frame capture to verify the actual rendering path. Check that no intermediate graphics API handles project draws. Exercise device teardown, repeated launches, fullscreen transitions, alt-tab, DPI changes and extended play. Track frame-time percentiles, pipeline compilation stalls, GPU waits and memory growth before optimizing.
 - Package matching x86/x64 DLLs and host components with per-game overrides, dry-run installation, backups and rollback. Avoid global Wine changes and system DLL replacement. Verify uninstall restores prior configuration. Smoke-test existing DXMT and D3DMetal games before and after installation.
 - End each coding session with the last passing command, current failure, relevant logs and next smallest test in docs/status.md. Keep this plan synchronized with actual results.
+
+## Real-game testing and performance against WineD3D
+
+Aim to beat WineD3D on comparable workloads while preserving rendering accuracy, game speed and stability. Treat that as a measurable goal. Start testing as each frontend becomes playable. Keep standalone Wine and CrossOver testing independent of Schnitzel integration.
+
+### When a game is ready to test
+
+The project owner can run games locally. At each milestone, list the next useful game test in docs/status.md. Supply the exact build, reversible setup and rollback commands, how to verify the active renderer, a repeatable scene and what results to return. Start with one available title per API family. Continue automated work while awaiting results.
+
+| Coverage | Candidate games or workloads | What to check |
+| --- | --- | --- |
+| DirectDraw | Original StarCraft or Age of Empires II | Palette changes, scrolling, menus, cursor and focus recovery |
+| Early Direct3D through 7 | Tomb Raider II or Gothic, plus execute-buffer probes | Texture seams, fog, depth, blending and mixed 2D/3D |
+| D3D8 | Morrowind or GTA III | Outdoor draw distance, water and state changes |
+| D3D9 and 9Ex | Half-Life 2 or original Skyrim, plus a dedicated 9Ex probe | Shader stutter, shadows, post-processing and device resets |
+| Glide | Unreal or Diablo II with a Glide renderer | Gamma, transparency, filtering and framebuffer effects |
+
+Verify the actual game edition, patch, renderer and loaded DLLs before crediting API coverage. Remasters, community patches and bundled wrappers can change the path. Fill gaps with targeted probes.
+
+### Repeatable comparison
+
+1. Compare LegacyMetal with the same runner's WineD3D where applicable. For DirectDraw identify the actual Wine presentation path. For Glide use a compatible wrapper as the control. Optionally compare working DXVK or D7VK configurations with MoltenVK, or dgVoodoo2 with DXMT. Keep all comparison stacks in separate controls.
+2. Match hardware, power mode, runner, CPU translator, game build, save or replay, resolution, quality, frame cap and VSync. Disable optional scaling for the baseline. Check screenshots, timing and gameplay first. Flag missing effects, crashes and visual regressions before interpreting speed.
+3. Record first-run shader stutter separately. After warm-up, alternate backends for at least three timed runs each over the same 60-second scene where practical. Use the same measurement method. Disable diagnostic readbacks, verbose tracing and frame captures during timing.
+4. Report median results and run-to-run spread for average FPS, 1% lows and p99 frame time in milliseconds. Include load time, CPU/GPU utilization, memory, power and stability where measurable. For capped games emphasize missed frames, pacing and resource use. Mark unavailable measurements explicitly.
+5. Link results from docs/compatibility.md with commit, settings, scene, measurement tool and sanitized evidence. Keep game files and saves local. Report wins, ties, regressions and unsupported cases separately. Treat differences within run variability as inconclusive. Turn reproducible failures into small regression tests before optimizing.
