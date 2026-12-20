@@ -153,3 +153,7 @@ The project probes looked up the four adapter enumeration exports by name and or
 ### Visible mode transitions
 
 The [first run](logs/visible-modes/before.log) failed on the first palette submission after releasing the windowed primary with the display awake. After retaining the view, the [x86](logs/visible-modes/ddraw-i386.log) and [x64](logs/visible-modes/ddraw-x86_64.log) runs verified 50 full drawable presentations and 26 partial updates each. Both rotated double and triple offscreen chains, copied the front into a visible window, then presented indexed flips, palette-only changes and RGB mode changes inside the same window. The [native test](logs/visible-modes/native.log) confirmed a malformed reset is rejected and a replacement primary reads black while keeping the command queue. Physical fullscreen remains untested.
+
+### Focus recovery
+
+The visible [x86](logs/focus/ddraw-i386.log) and [x64](logs/focus/ddraw-x86_64.log) probes transferred activation to a second Win32 window. They verified that both surfaces reported loss and rejected a flip, lock, fill and DC request. Restoration while inactive failed. After reactivation the implicit back buffer rejected independent restoration. Restoring the front presented the previous indexed color, and the next flip showed the expected alternate color. These tests exercise same-thread activation. Cross-process focus changes and physical fullscreen remain unverified.

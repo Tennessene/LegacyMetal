@@ -6,7 +6,38 @@
 #define CHECK(e) do { if (!(e)) { printf("FAIL virtual %d %s\n",__LINE__,#e); return 0; } } while (0)
 #define OK(e) do { HRESULT hr=(e); if (hr!=DD_OK) { printf("FAIL virtual %s %08lx\n",#e,(unsigned long)hr); return 0; } } while (0)
 
-static int indexed(IDirectDraw *dd) {
+static int focus_cycle(HWND win,IDirectDrawSurface *front,IDirectDrawSurface *back) {
+    HWND other=CreateWindowA("STATIC","",WS_POPUP,20,30,40,30,NULL,NULL,NULL,NULL);
+    CHECK(other);
+    SetActiveWindow(win);
+    CHECK(GetActiveWindow()==win);
+    OK(IDirectDrawSurface_IsLost(front));
+    ShowWindow(other,SW_SHOWNOACTIVATE);
+    SetActiveWindow(other);
+    CHECK(GetActiveWindow()==other);
+    CHECK(IDirectDrawSurface_IsLost(back)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Flip(front,NULL,DDFLIP_WAIT)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(front)==DDERR_NOEXCLUSIVEMODE);
+    DDSURFACEDESC lock={.dwSize=sizeof lock};
+    CHECK(IDirectDrawSurface_Lock(back,NULL,&lock,DDLOCK_WAIT,NULL)==DDERR_SURFACELOST);
+    DDBLTFX fill={.dwSize=sizeof fill,.dwFillColor=7};
+    CHECK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_COLORFILL,&fill)==DDERR_SURFACELOST);
+    HDC dc=NULL;
+    CHECK(IDirectDrawSurface_GetDC(front,&dc)==DDERR_SURFACELOST && !dc);
+    SetActiveWindow(win);
+    CHECK(GetActiveWindow()==win && DestroyWindow(other));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(back)==DDERR_IMPLICITLYCREATED);
+    OK(IDirectDrawSurface_Restore(front));
+    OK(IDirectDrawSurface_IsLost(back));
+    OK(IDirectDrawSurface_IsLost(front));
+    OK(IDirectDrawSurface_Restore(front));
+    puts("PASS focus loss, blocked writes and restored indexed chain");
+    return 1;
+}
+
+static int indexed(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_SetDisplayMode(dd,320,200,8));
     DDSURFACEDESC mode={.dwSize=sizeof mode};
     OK(IDirectDraw_GetDisplayMode(dd,&mode));
@@ -41,6 +72,7 @@ static int indexed(IDirectDraw *dd) {
     OK(IDirectDrawSurface_Unlock(front,NULL));
     fx.dwFillColor=2;
     OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    if (IsWindowVisible(win)) CHECK(focus_cycle(win,front,back));
     OK(IDirectDrawSurface_Flip(front,back,DDFLIP_WAIT));
     OK(IDirectDrawSurface_Lock(back,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
     CHECK(*(BYTE *)l.lpSurface==2);
@@ -60,7 +92,7 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE));
     CHECK(IDirectDraw_SetDisplayMode(dd,0,480,16)==DDERR_INVALIDMODE);
     CHECK(IDirectDraw_SetDisplayMode(dd,640,480,12)==DDERR_INVALIDMODE);
-    CHECK(indexed(dd));
+    CHECK(indexed(win,dd));
     for (int bits=16;bits<=32;bits+=8) {
         OK(IDirectDraw_SetDisplayMode(dd,640,480,bits));
         DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS};

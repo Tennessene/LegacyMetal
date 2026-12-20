@@ -492,6 +492,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         f->stampHi=uint32_t(value>>32);
     }
     HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override {
+        if (surfaceLost()) return DDERR_SURFACELOST;
         if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
             return DDERR_UNSUPPORTED;
         if (locked || dc) return DDERR_SURFACEBUSY;
@@ -796,11 +797,13 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             return DDERR_INVALIDOBJECT;
         auto source = static_cast<Surface *>(src);
         if (source->draw != draw || !source->frame) return DDERR_INVALIDPARAMS;
+        if (source->surfaceLost()) return DDERR_SURFACELOST;
         if (locked || dc || source->locked || source->dc) return DDERR_SURFACEBUSY;
         *out = source;
         return DD_OK;
     }
     HRESULT WINAPI BltFast(DWORD x,DWORD y,IDirectDrawSurface *src,RECT *rect,DWORD flags) override {
+        if (surfaceLost()) return DDERR_SURFACELOST;
         if (!frame || flags & ~(DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY)) return DDERR_UNSUPPORTED;
         if (clipper) return DDERR_BLTFASTCANTCLIP;
         Surface *source;
@@ -815,6 +818,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                     source,from,keys,nullptr));
     }
     HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
+        if (surfaceLost()) return DDERR_SURFACELOST;
         constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
         if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL|keys)) return DDERR_UNSUPPORTED;
         if ((flags & keys) && (flags & DDBLT_COLORFILL)) return DDERR_UNSUPPORTED;
@@ -913,6 +917,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     bool pendingPalette=false;
     HRESULT publish(HRESULT hr=DD_OK) {
         if (FAILED(hr) || draw->primary!=this || !frame) return hr;
+        if (surfaceLost()) return DDERR_SURFACELOST;
         if (locked || dc) {
             pendingPalette=true;
             return DD_OK;
@@ -979,7 +984,29 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         f->dest = localBox(visible,client);
         return submit(f,client);
     }
-    HRESULT WINAPI IsLost() override { return DD_OK; }
+    // Only the logical primary and its implicit buffers follow activation.
+    // Sample the owning thread. A loading thread can have no active window.
+    bool lost=false, observedActive=false;
+    DWORD windowThread=0;
+    bool inactive() {
+        if (GetCurrentThreadId()!=windowThread) {
+            GUITHREADINFO state{};
+            state.cbSize=sizeof state;
+            if (!GetGUIThreadInfo(windowThread,&state)) return true;
+            if (state.hwndActive==draw->hwnd) observedActive=true;
+            return observedActive && state.hwndActive!=draw->hwnd;
+        }
+        bool active=GetActiveWindow()==draw->hwnd;
+        observedActive |= active;
+        return observedActive && !active;
+    }
+    bool surfaceLost() {
+        Surface *front=root ? root : this;
+        if (!front->windowThread) return false;
+        if (!front->lost && front->inactive()) front->lost=true;
+        return front->lost;
+    }
+    HRESULT WINAPI IsLost() override { return surfaceLost() ? DDERR_SURFACELOST : DD_OK; }
     STUB(AddAttachedSurface,IDirectDrawSurface *)
     STUB(AddOverlayDirtyRect,RECT *)
     STUB(BltBatch,DDBLTBATCH *,DWORD,DWORD)
@@ -1005,10 +1032,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         do {
             if (member->locked || member->dc) return true;
             member=member->next;
-        } while (member!=this);
+        } while (member && member!=this);
         return false;
     }
     HRESULT WINAPI Flip(IDirectDrawSurface *target,DWORD flags) override {
+        if (surfaceLost()) return DDERR_SURFACELOST;
         if (root!=this) return DDERR_NOTFLIPPABLE;
         if (flags & ~DDFLIP_WAIT) return DDERR_UNSUPPORTED;
         if (chainBusy()) return DDERR_SURFACEBUSY;
@@ -1034,6 +1062,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     HRESULT WINAPI GetBltStatus(DWORD flags) override {
+        if (surfaceLost()) return DDERR_SURFACELOST;
         if (flags!=DDGBS_CANBLT && flags!=DDGBS_ISBLTDONE) return DDERR_INVALIDPARAMS;
         // System-memory copies finish before Blt returns. Primary submissions are asynchronous.
         return frame ? DD_OK : DDERR_UNSUPPORTED;
@@ -1141,6 +1170,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     HRESULT WINAPI GetDC(HDC *out) override {
+        if (surfaceLost()) return DDERR_SURFACELOST;
         if (!out) return DDERR_INVALIDPARAMS;
         if (dc) return DDERR_DCALREADYCREATED;
         if (locked) return DDERR_SURFACEBUSY;
@@ -1184,6 +1214,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return publish();
     }
     HRESULT WINAPI GetFlipStatus(DWORD flags) override {
+        if (surfaceLost()) return DDERR_SURFACELOST;
         if (root!=this) return DDERR_NOTFLIPPABLE;
         if (flags==DDGFS_ISFLIPDONE) return DD_OK;
         if (flags!=DDGFS_CANFLIP) return DDERR_INVALIDPARAMS;
@@ -1212,7 +1243,17 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI Initialize(IDirectDraw *,DDSURFACEDESC *) override {
         return DDERR_ALREADYINITIALIZED;
     }
-    HRESULT WINAPI Restore() override { return frame ? DD_OK : DDERR_UNSUPPORTED; }
+    HRESULT WINAPI Restore() override {
+        if (!frame) return DDERR_UNSUPPORTED;
+        if (!surfaceLost()) return DD_OK;
+        if (root && root!=this) return DDERR_IMPLICITLYCREATED;
+        if (inactive()) return DDERR_NOEXCLUSIVEMODE;
+        if (chainBusy()) return DDERR_SURFACEBUSY;
+        lost=false;
+        HRESULT hr=publish();
+        if (FAILED(hr)) lost=true;
+        return hr;
+    }
     STUB(SetOverlayPosition,LONG,LONG)
     STUB(UpdateOverlay,RECT *,IDirectDrawSurface *,RECT *,DWORD,DDOVERLAYFX *)
     STUB(UpdateOverlayDisplay,DWORD)
@@ -1248,6 +1289,8 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
             member=member->next;
         } while (member && member!=primary);
         primary->desc.ddsCaps.dwCaps |= DDSCAPS_PRIMARYSURFACE;
+        primary->windowThread=GetWindowThreadProcessId(hwnd,nullptr);
+        primary->inactive();
         return DD_OK;
     }
     if ((caps & DDSCAPS_PRIMARYSURFACE) && (caps & DDSCAPS_FLIP)) return DDERR_NOEXCLUSIVEMODE;

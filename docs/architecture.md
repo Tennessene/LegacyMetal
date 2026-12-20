@@ -107,7 +107,7 @@ For a windowed primary with an HWND clipper, GetDC reads the retained client int
 
 A DirectDraw 1 object can reserve the process-local exclusive slot and select a logical 8-, 16-, 24- or 32-bit mode. SetDisplayMode changes the surface layout seen by that object and the default layout of new offscreen surfaces. It leaves the OS mode and the application window bounds alone. The application must release its primary before selecting a different mode or restoring the desktop query.
 
-A logical primary stores native pixels. Writes, DC release and flips submit that storage to Metal at the current client size. Palette entries belong to the logical front across flips. SetEntries on the attached palette triggers a redraw, deferred through an outstanding lock or DC. The desktop primary still uses the retained client texture and explicit window clipper. Fullscreen window management and focus-loss recovery remain open.
+A logical primary stores native pixels. Writes, DC release and flips submit that storage to Metal at the current client size. Palette entries belong to the logical front across flips. SetEntries on the attached palette triggers a redraw, deferred through an outstanding lock or DC. The desktop primary still uses the retained client texture and explicit window clipper. Fullscreen window management remains open.
 
 IsClipListChanged records explicit list mutations until the next successful poll. For an HWND, polling compares the full system region with the last successful sample. Filtered GetClipList calls leave this state alone. Only games that poll window regions retain a GDI region for comparison.
 
@@ -116,3 +116,7 @@ DirectDrawEnumerateA/W and DirectDrawEnumerateExA/W expose one primary device wi
 ### Primary replacement
 
 The DirectDraw object keeps its bridge module and Metal view while the same HWND is in use. Releasing the primary sends the header-only v5 LM_RESET_PRIMARY operation. It forgets the last upload, retained texture and verification pixels. The existing queue, pipelines and upload slots survive. In-flight slots still wait before reuse. Changing HWND or releasing the device drains and detaches. An older v5 host that rejects reset falls back to detaching. Use matching builds to get the fix.
+
+### Logical primary activation
+
+The logical primary tracks activation of the cooperative window on its owning Win32 thread. A chain shares its front buffer’s loss state. Once the window has been active, observing another active window latches loss. Ordinary system-memory surfaces skip the window query. After reactivation, Restore on the front requires all locks and DCs to be released. It presents the retained front and restores the chain together. A failed presentation leaves the chain lost. This polling design can miss a transition between calls.

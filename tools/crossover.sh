@@ -29,7 +29,7 @@ run() {
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=50; fi
+        if [[ $label == ddraw-* ]]; then frames=51; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -88,15 +88,21 @@ run() {
     if [[ $label == ddraw-* ]]; then
         test "$(grep -c 'upload=0$' "$base/$label.log")" = 30
         test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
-        local full=presented
-        if [[ $offscreen == 1 ]]; then full=offscreen; fi
-        test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = 2
+        local full=offscreen edits=2 count=9 restored=""
+        if [[ $offscreen == 0 ]]; then
+            full=presented
+            edits=3
+            count=10
+            restored=" first=ff352c23"
+            grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
+        fi
+        test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = "$edits"
         test "$(grep -c "^$full .*upload=65024$" "$base/$label.log")" = 4
         grep -q 'PASS virtual indexed primary' "$base/$label.log"
         grep -q 'PASS virtual RGB modes' "$base/$label.log"
         local colors
-        colors=$(awk -v full="$full" '$1==full {print $5}'  "$base/$label.log" | tail -9 | paste -sd ' ' -)
-        test "$colors" = "first=ff08111a first=ff153d78 first=ff974d1c first=ffc94184 first=ff352c23 first=ff08111a first=ff00ff00 first=ff563412 first=ff563412"
+        colors=$(awk -v full="$full" '$1==full {print $5}' "$base/$label.log" | tail -n "$count" | paste -sd ' ' -)
+        test "$colors" = "first=ff08111a first=ff153d78 first=ff974d1c first=ffc94184 first=ff352c23$restored first=ff08111a first=ff00ff00 first=ff563412 first=ff563412"
         local update=updated
         if [[ $offscreen == 1 ]]; then
             update=offscreen
