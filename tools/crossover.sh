@@ -36,6 +36,7 @@ run() {
     if [[ $label == ddraw-* || $label == async || $label == control ]]; then
         grep -q 'PASS standalone clipper ordinal 7 and hidden HWND list' "$base/$label.log"
         if [[ $offscreen == 0 ]]; then grep -q 'PASS visible and moved HWND clip filters' "$base/$label.log"; fi
+        grep -q 'PASS DirectDraw caps, legacy sizes' "$base/$label.log"
         grep -q 'PASS current mode, frequency, filters and callback cancellation' "$base/$label.log"
         grep -q 'PASS primary edges' "$base/$label.log"
         grep -q 'PASS primary offset stretch' "$base/$label.log"

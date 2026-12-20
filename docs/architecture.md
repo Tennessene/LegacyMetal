@@ -84,3 +84,7 @@ GetDisplayMode and GetMonitorFrequency query the runner with EnumDisplaySettings
 ### Window clip queries
 
 The standalone DirectDrawCreateClipper export and the device method share the same implementation. GetClipList requests a screen-space system region from the runner for each window query, intersects an optional filter and returns the exact RGNDATA byte count. This does not change the Metal presentation path.
+
+### Capability queries
+
+GetCaps validates both destinations before writing. The DX3, DX5, DX6 and DX7 layouts receive only their declared byte counts. The two reports describe the same tested implementation. There is no separate video-memory allocator, FourCC codec, overlay or Direct3D support. Offscreen Blt completes its CPU work before returning. Primary submission status and lost-surface restoration remain open.

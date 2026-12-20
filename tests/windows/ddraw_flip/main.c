@@ -259,6 +259,7 @@ static int composite_sprite(void) {
 
 int test_palette(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_clipper(HMODULE dll,HWND win,int project);
+int test_caps(IDirectDraw *dd,int project);
 int test_modes(IDirectDraw *dd,int project);
 int test_chains(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_gdi(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *surface,int project);
@@ -275,6 +276,7 @@ static int control(HWND win) {
     if (project) CHECK(identity((IUnknown *)dd,&IID_IDirectDraw));
     HR(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
     CHECK(test_modes(dd,project));
+    CHECK(test_caps(dd,project));
     CHECK(test_clipper(dll,win,project));
     if (!stress) CHECK(offscreen() && test_stretch(dd,project));
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};

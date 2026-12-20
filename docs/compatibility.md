@@ -109,3 +109,7 @@ The [x86 control](logs/modes/control.log), [x86](logs/modes/ddraw-i386.log) and 
 ## Window clip queries
 
 The [x86 control](logs/clipper/control.log) and [x86 project probe](logs/clipper/moved.log) checked the standalone clipper export at ordinal 7, empty hidden regions, filtered window bounds, moving and hiding a popup, then removing the window. The latter used the offscreen Metal host with Win32 windows shown. The [hidden x86](logs/clipper/ddraw-i386.log) and [hidden x64](logs/clipper/ddraw-x86_64.log) runs also tested short buffers. IsClipListChanged remains open.
+
+## Capability queries
+
+The [control](logs/caps/control.log), [x86](logs/caps/ddraw-i386.log) and [x64](logs/caps/ddraw-x86_64.log) probes checked four capability structure sizes and verified that bytes beyond each size stayed intact. They also checked repeated initialization, system-memory blit status and Restore on an intact surface. Project probes checked the reported masks, zero FourCC count and invalid sizes. A successful Restore on an intact surface does not demonstrate recovery from loss.

@@ -210,7 +210,31 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     }
     STUB(EnumSurfaces,DWORD,DDSURFACEDESC *,void *,LPDDENUMSURFACESCALLBACK)
     STUB(FlipToGDISurface)
-    STUB(GetCaps,DDCAPS *,DDCAPS *)
+    HRESULT WINAPI GetCaps(DDCAPS *driver,DDCAPS *software) override {
+        auto valid=[](const DDCAPS *out) {
+            return !out || out->dwSize==sizeof(DDCAPS_DX3) || out->dwSize==sizeof(DDCAPS_DX5) ||
+                   out->dwSize==sizeof(DDCAPS_DX6) || out->dwSize==sizeof(DDCAPS_DX7);
+        };
+        if ((!driver && !software) || !valid(driver) || !valid(software)) return DDERR_INVALIDPARAMS;
+        // The legacy layouts are prefixes through the system-memory blit fields.
+        DDCAPS_DX7 caps{};
+        caps.dwCaps=DDCAPS_BLT|DDCAPS_BLTCOLORFILL|DDCAPS_BLTSTRETCH|DDCAPS_COLORKEY|
+                    DDCAPS_CANBLTSYSMEM|DDCAPS_PALETTE;
+        caps.dwCaps2=DDCAPS2_CANRENDERWINDOWED;
+        caps.dwCKeyCaps=DDCKEYCAPS_SRCBLT|DDCKEYCAPS_DESTBLT;
+        caps.dwFXCaps=DDFXCAPS_BLTSHRINKX|DDFXCAPS_BLTSHRINKY|DDFXCAPS_BLTSTRETCHX|DDFXCAPS_BLTSTRETCHY;
+        caps.dwPalCaps=DDPCAPS_8BIT|DDPCAPS_ALLOW256;
+        caps.dwSSBCaps=caps.dwCaps & ~DDCAPS_PALETTE;
+        caps.dwSSBCKeyCaps=caps.dwCKeyCaps;
+        caps.dwSSBFXCaps=caps.dwFXCaps;
+        caps.ddsOldCaps.dwCaps=caps.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE|DDSCAPS_SYSTEMMEMORY|
+            DDSCAPS_OFFSCREENPLAIN|DDSCAPS_COMPLEX|DDSCAPS_FLIP|DDSCAPS_FRONTBUFFER|DDSCAPS_BACKBUFFER;
+        for (auto out : {driver,software}) if (out) {
+            caps.dwSize=out->dwSize;
+            memcpy(out,&caps,caps.dwSize);
+        }
+        return DD_OK;
+    }
     HRESULT WINAPI GetDisplayMode(DDSURFACEDESC *out) override {
         if (!out || out->dwSize!=sizeof *out) return DDERR_INVALIDPARAMS;
         Mode current{};
@@ -219,7 +243,11 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
         *out=current.describe();
         return DD_OK;
     }
-    STUB(GetFourCCCodes,DWORD *,DWORD *)
+    HRESULT WINAPI GetFourCCCodes(DWORD *count,DWORD *) override {
+        if (!count) return DDERR_INVALIDPARAMS;
+        *count=0;
+        return DD_OK;
+    }
     STUB(GetGDISurface,IDirectDrawSurface **)
     HRESULT WINAPI GetMonitorFrequency(DWORD *out) override {
         if (!out) return DDERR_INVALIDPARAMS;
@@ -230,7 +258,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     }
     STUB(GetScanLine,DWORD *)
     STUB(GetVerticalBlankStatus,BOOL *)
-    STUB(Initialize,GUID *)
+    HRESULT WINAPI Initialize(GUID *) override { return DDERR_ALREADYINITIALIZED; }
     STUB(RestoreDisplayMode)
     STUB(SetDisplayMode,DWORD,DWORD,DWORD)
     STUB(WaitForVerticalBlank,DWORD,HANDLE)
@@ -803,7 +831,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         *out=next;
         return DD_OK;
     }
-    STUB(GetBltStatus,DWORD)
+    HRESULT WINAPI GetBltStatus(DWORD flags) override {
+        if (flags!=DDGBS_CANBLT && flags!=DDGBS_ISBLTDONE) return DDERR_INVALIDPARAMS;
+        // System-memory copies finish before Blt returns. Primary submissions are asynchronous.
+        return frame ? DD_OK : DDERR_UNSUPPORTED;
+    }
     // Migrate once on first GDI use. The DIB and the bridge share the same rows.
     HRESULT mapBitmap() {
         HANDLE section=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,frame->size,nullptr);
@@ -885,8 +917,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         palette=value;
         return DD_OK;
     }
-    STUB(Initialize,IDirectDraw *,DDSURFACEDESC *)
-    STUB(Restore)
+    HRESULT WINAPI Initialize(IDirectDraw *,DDSURFACEDESC *) override {
+        return DDERR_ALREADYINITIALIZED;
+    }
+    HRESULT WINAPI Restore() override { return frame ? DD_OK : DDERR_UNSUPPORTED; }
     STUB(SetOverlayPosition,LONG,LONG)
     STUB(UpdateOverlay,RECT *,IDirectDrawSurface *,RECT *,DWORD,DDOVERLAYFX *)
     STUB(UpdateOverlayDisplay,DWORD)
