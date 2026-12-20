@@ -2,7 +2,7 @@ name: Refresh progress
 on:
   push:
     branches: [main]
-    paths: [progress.json, tools/progress.py, README.md, .github/workflows/progress.yml]
+    paths: [progress.json, tools/progress.py, tests/progress_test.py, README.md, .github/workflows/progress.yml]
 permissions:
   contents: write
 concurrency:
@@ -12,7 +12,7 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
       - run: make progress check-progress

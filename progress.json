@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 27 verified focus loss and restoration across two probe windows on x86 and x64, including blocked writes, retained pixels and the next flip. Cross-process activation and fullscreen remain unverified.",
+  "session": "Session 27 verified focus loss and restoration across two probe windows on x86 and x64, including blocked writes, retained pixels and the next flip. Cross-process activation and fullscreen remain unverified. Updated the README workflow to use Node 24.",
   "tests": {
     "native": {
       "status": "pass",

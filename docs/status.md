@@ -6,6 +6,7 @@
 
 [Adapter enumeration and visible retest](compatibility.md#visible-bridge-v5-retest) passed on x86 and x64. The earlier screen lock interrupted the x64 Stage 0 timestamp check. The complete rerun passed with the display awake, including visible clip polling and asynchronous x86 submission. No tests remain withheld.
 
+- The README workflow passed with a deprecated Node 20 checkout warning. The workflow now pins checkout v7.0.1 and runs when the progress tests change.
 - Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. The initial adapter probe build hit a Winsock name collision and a missing outer argument. The corrected callback builds on both architectures.
 - Only the default adapter is exposed. Secondary devices are unimplemented. Next, investigate fullscreen window placement and cross-process activation.
 - The exclusive slot is process-local. The DLL leaves the OS mode and window geometry alone. Fullscreen window management remains open. Release the logical primary before changing modes.

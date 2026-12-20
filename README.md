@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen
 
-Session 27 verified focus loss and restoration across two probe windows on x86 and x64, including blocked writes, retained pixels and the next flip. Cross-process activation and fullscreen remain unverified.
+Session 27 verified focus loss and restoration across two probe windows on x86 and x64, including blocked writes, retained pixels and the next flip. Cross-process activation and fullscreen remain unverified. Updated the README workflow to use Node 24.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
