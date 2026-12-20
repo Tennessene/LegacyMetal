@@ -170,6 +170,31 @@ int main() {
         test.header.offset--;
         test.header.size--;
         if (valid_frame(&test.header)) return 5;
+
+        struct { Frame header; uint8_t indices[8], palette[256][4]; } indexed = {
+            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{}},
+            {0,1,255,239,2,0,1,239}, {{1,2,3,0},{50,60,70,0},{100,110,120,0}}
+        };
+        indexed.palette[255][0]=237;
+        auto &f = indexed.header;
+        if (!valid_frame(&f) || !encodeFrame(&f,target,nil)) return 11;
+        f.op=LM_PATCH;
+        f.source={1,0,2,2};
+        f.dest={2,3,7,5};
+        indexed.palette[1][2]=201;
+        if (!valid_frame(&f) || !encodeFrame(&f,target,nil)) return 12;
+        f.size--;
+        if (valid_frame(&f)) return 13;
+        f.size++;
+        f.pitch=3;
+        if (valid_frame(&f)) return 14;
+        f.pitch=4;
+        f.format=2;
+        if (valid_frame(&f)) return 15;
+        f.format=LM_INDEX8;
+        f.op=LM_READ;
+        f.dest={0,0,3,2};
+        if (valid_frame(&f)) return 16;
     }
     r.op = LM_CLOSE;
     return handle(&r);

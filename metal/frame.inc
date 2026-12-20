@@ -2,7 +2,7 @@
 #include <algorithm>
 
 // Stage 1. One window and one submitting thread per process for now.
-static id<MTLRenderPipelineState> pipeline;
+static id<MTLRenderPipelineState> pipeline, indexedPipeline;
 struct Upload {
     id<MTLBuffer> buffer;
     id<MTLCommandBuffer> last;
@@ -25,12 +25,20 @@ static bool createPipeline() {
         vertex float4 fullscreen(uint i [[vertex_id]]) {
             return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1);
         }
-        fragment float4 stretch(float4 p [[position]], device const uint *src [[buffer(0)]],
-                                constant uint4 *params [[buffer(1)]]) {
+        uint source_index(float4 p, constant uint4 *params) {
             uint4 size = params[0], box = params[1];
             uint2 xy = box.z ? ((uint2(p.xy) - box.xy) * box.zw) >> 16
                              : uint2(p.xy) * size.zw / size.xy;
-            uint c = src[xy.y * size.z + xy.x];
+            return xy.y * size.z + xy.x;
+        }
+        fragment float4 indexedStretch(float4 p [[position]], device const uchar *indices [[buffer(0)]],
+                                       constant uint4 *params [[buffer(1)]], device const uchar4 *palette [[buffer(2)]]) {
+            uchar i = indices[source_index(p,params)];
+            return float4(float3(palette[i].rgb)/255.0f,1.0f);
+        }
+        fragment float4 stretch(float4 p [[position]], device const uint *src [[buffer(0)]],
+                                constant uint4 *params [[buffer(1)]]) {
+            uint c = src[source_index(p,params)];
             return float4((c >> 16) & 255, (c >> 8) & 255, c & 255, 255) / 255.0f;
         }
     )msl";
@@ -39,8 +47,11 @@ static bool createPipeline() {
     if (!lib) { NSLog(@"LegacyMetal %@",error); return false; }
     auto desc = [MTLRenderPipelineDescriptor new];
     desc.vertexFunction = [lib newFunctionWithName:@"fullscreen"];
-    desc.fragmentFunction = [lib newFunctionWithName:@"stretch"];
     desc.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+    desc.fragmentFunction = [lib newFunctionWithName:@"indexedStretch"];
+    indexedPipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+    if (!indexedPipeline) { NSLog(@"LegacyMetal %@",error); return false; }
+    desc.fragmentFunction = [lib newFunctionWithName:@"stretch"];
     pipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
     if (!pipeline) NSLog(@"LegacyMetal %@",error);
     return pipeline != nil;
@@ -69,10 +80,12 @@ static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> 
     uint32_t sizes[] = {box.width,box.height,f.src_width,f.src_height,
                         box.x,box.y,patch ? (f.source.width<<16)/box.width : 0,
                         patch ? (f.source.height<<16)/box.height : 0};
-    [encoder setRenderPipelineState:pipeline];
+    bool indexed = f.format==LM_INDEX8;
+    [encoder setRenderPipelineState:(indexed ? indexedPipeline : pipeline)];
     [encoder setScissorRect:MTLScissorRect{box.x,box.y,
         std::min<NSUInteger>(box.width,target.width),std::min<NSUInteger>(box.height,target.height)}];
-    [encoder setFragmentBuffer:buffer offset:0 atIndex:0];
+    [encoder setFragmentBuffer:buffer offset:(indexed ? LM_PALETTE_BYTES : 0) atIndex:0];
+    if (indexed) [encoder setFragmentBuffer:buffer offset:0 atIndex:2];
     [encoder setFragmentBytes:sizes length:sizeof sizes atIndex:1];
     [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [encoder endEncoding];
@@ -148,14 +161,21 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     if (!slot.finish()) return false;
     const bool patch = f->op==LM_PATCH;
     Box src = patch ? f->source : Box{0,0,f->src_width,f->src_height};
-    auto pixels = (const uint8_t *)f + f->offset + src.y*f->pitch + src.x*4;
-    unsigned length = src.width*src.height*4;
+    const bool indexed = f->format==LM_INDEX8;
+    unsigned bpp = indexed ? 1 : 4, prefix = indexed ? LM_PALETTE_BYTES : 0;
+    auto pixels = (const uint8_t *)f + f->offset + src.y*f->pitch + src.x*bpp;
+    auto palette = (const uint8_t *)f + f->size - prefix;
+    unsigned rowBytes = src.width*bpp, length = prefix+rowBytes*src.height;
     if (slot.buffer.length < length)
         slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
     if (!slot.buffer) return false;
-    if (src.width*4==f->pitch) memcpy(slot.buffer.contents,pixels,length);
+    // Keep the palette and its indices together through deferred primary reads.
+    auto data = (uint8_t *)slot.buffer.contents;
+    if (indexed) memcpy(data,palette,prefix);
+    data += prefix;
+    if (rowBytes==f->pitch) memcpy(data,pixels,length-prefix);
     else for (unsigned y=0;y<src.height;y++)
-        memcpy((uint8_t *)slot.buffer.contents+y*src.width*4,pixels+y*f->pitch,src.width*4);
+        memcpy(data+y*rowBytes,pixels+y*f->pitch,rowBytes);
     auto cmd = [queue commandBuffer];
     auto renderTarget = patch ? materialize(cmd,*f) : target;
     if (!renderTarget) return false;
@@ -217,7 +237,11 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
             if (x>=box.x && x-box.x<box.width && y>=box.y && y-box.y<box.height) {
                 unsigned u=patch ? ((x-box.x)*stepX)>>16 : x*src.width/box.width;
                 unsigned v=patch ? ((y-box.y)*stepY)>>16 : y*src.height/box.height;
-                expected = ((const uint32_t *)(pixels+v*f->pitch))[u] | 0xff000000;
+                auto row = pixels+v*f->pitch;
+                if (indexed) {
+                    auto rgb = palette+4*row[u];
+                    expected = 0xff000000u | (rgb[0]<<16) | (rgb[1]<<8) | rgb[2];
+                } else expected = ((const uint32_t *)row)[u] | 0xff000000;
             }
             if (actual[y*stride+x]!=expected) {
                 fprintf(stderr,"Mismatched pixel %u,%u: %08x expected %08x\n",x,y,actual[y*stride+x],expected);
@@ -249,6 +273,7 @@ static bool submitFrame(Frame *f) {
         refWidth = refHeight = 0;
         std::vector<uint32_t>().swap(reference);
         closeView();
+        indexedPipeline = nil;
         pipeline = nil;
         queue = nil;
         device = nil;

@@ -110,6 +110,36 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
     STUB(IsClipListChanged,BOOL *)
 };
 
+struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette> {
+    DWORD flags;
+    PALETTEENTRY colors[256]{};
+
+    explicit Palette(DWORD caps) : flags(caps) {}
+    HRESULT WINAPI GetCaps(DWORD *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        *out = flags;
+        return DD_OK;
+    }
+    HRESULT WINAPI GetEntries(DWORD options,DWORD first,DWORD count,PALETTEENTRY *out) override {
+        if (options || !out || first>=256 || count>256-first) return DDERR_INVALIDPARAMS;
+        memcpy(out,colors+first,count*sizeof(*out));
+        return DD_OK;
+    }
+    HRESULT WINAPI SetEntries(DWORD options,DWORD first,DWORD count,PALETTEENTRY *entries) override {
+        if (options || !entries || first>=256 || count>256-first) return DDERR_INVALIDPARAMS;
+        memcpy(colors+first,entries,count*sizeof(*entries));
+        if (!(flags & DDPCAPS_ALLOW256)) {
+            colors[0]={0,0,0,0};
+            colors[255]={255,255,255,0};
+        }
+        return DD_OK;
+    }
+    HRESULT WINAPI Initialize(IDirectDraw *,DWORD,PALETTEENTRY *) override {
+        return DDERR_ALREADYINITIALIZED;
+    }
+};
+static_assert(sizeof(PALETTEENTRY)*256==LM_PALETTE_BYTES);
+
 struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     HWND hwnd = nullptr;
     bool primary = false;
@@ -130,7 +160,19 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     }
     HRESULT WINAPI CreateSurface(DDSURFACEDESC *, IDirectDrawSurface **, IUnknown *) override;
     STUB(Compact)
-    STUB(CreatePalette,DWORD,PALETTEENTRY *,IDirectDrawPalette **,IUnknown *)
+    HRESULT WINAPI CreatePalette(DWORD flags,PALETTEENTRY *entries,IDirectDrawPalette **out,
+                                 IUnknown *outer) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        *out=nullptr;
+        if (outer) return CLASS_E_NOAGGREGATION;
+        if (!entries) return DDERR_INVALIDPARAMS;
+        if ((flags & ~DDPCAPS_ALLOW256)!=DDPCAPS_8BIT) return DDERR_UNSUPPORTED;
+        auto palette=new(std::nothrow) Palette(flags);
+        if (!palette) return DDERR_OUTOFMEMORY;
+        palette->SetEntries(0,0,256,entries);
+        *out=palette;
+        return DD_OK;
+    }
     STUB(DuplicateSurface,IDirectDrawSurface *,IDirectDrawSurface **)
     STUB(EnumDisplayModes,DWORD,DDSURFACEDESC *,void *,LPDDENUMMODESCALLBACK)
     STUB(EnumSurfaces,DWORD,DDSURFACEDESC *,void *,LPDDENUMSURFACESCALLBACK)
@@ -152,6 +194,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     Draw *draw;
     DDSURFACEDESC desc{};
     IDirectDrawClipper *clipper = nullptr;
+    IDirectDrawPalette *palette = nullptr;
     Frame *frame = nullptr; // Null only on the primary.
     void *locked = nullptr;
     HMODULE module = nullptr;
@@ -166,9 +209,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         desc.ddsCaps.dwCaps = caps;
         desc.dwWidth = w;
         desc.dwHeight = h;
-        desc.lPitch = w*4;
+        desc.lPitch = frame ? frame->pitch : w*4;
         auto &p = desc.ddpfPixelFormat;
         p.dwSize = sizeof p;
+        if (indexed()) {
+            p.dwFlags = DDPF_RGB | DDPF_PALETTEINDEXED8;
+            p.dwRGBBitCount = 8;
+            return;
+        }
         p.dwFlags = DDPF_RGB;
         p.dwRGBBitCount = 32;
         p.dwRBitMask = 0xff0000;
@@ -184,6 +232,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             close.hwnd = (uint32_t)(uintptr_t)draw->hwnd;
             if (call(&close)) std::fprintf(stderr,"LegacyMetal detach failed\n");
         }
+        if (palette) palette->Release();
         if (module) FreeLibrary(module);
         if (clipper) clipper->Release();
         if (frame) HeapFree(GetProcessHeap(),0,frame);
@@ -213,7 +262,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!frame) return readPrimary(rect,out,flags);
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
-        locked = rect ? pixel(rect->left,rect->top) : pixel(0,0);
+        locked = frame+1;
+        if (rect) locked = indexed() ? (void *)pixel<BYTE>(rect->left,rect->top)
+                                    : (void *)pixel<DWORD>(rect->left,rect->top);
         out->lpSurface = locked;
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
@@ -245,8 +296,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return r.left >= 0 && r.top >= 0 && r.left < r.right && r.top < r.bottom &&
                r.right <= (LONG)desc.dwWidth && r.bottom <= (LONG)desc.dwHeight;
     }
-    DWORD *pixel(LONG x, LONG y) const {
-        return reinterpret_cast<DWORD *>(frame+1) + y*desc.dwWidth + x;
+    template<class Pixel>
+    Pixel *pixel(LONG x, LONG y) const {
+        return reinterpret_cast<Pixel *>(reinterpret_cast<BYTE *>(frame+1)+y*frame->pitch)+x;
     }
     HRESULT WINAPI SetColorKey(DWORD flags, DDCOLORKEY *key) override {
         const DWORD type = flags & ~DDCKEY_COLORSPACE;
@@ -280,8 +332,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         const DWORD rgb = pixel & 0xffffffu;
         return rgb >= key.dwColorSpaceLowValue && rgb <= key.dwColorSpaceHighValue;
     }
-    template<bool useSrc, bool useDest>
-    static void keyedRow(DWORD *out, const DWORD *in, LONG width, bool backwards,
+    template<bool useSrc, bool useDest, class Pixel>
+    static void keyedRow(Pixel *out, const Pixel *in, LONG width, bool backwards,
                          const DDCOLORKEY *src, const DDCOLORKEY *dst) {
         for (LONG i=0; i<width; ++i) {
             const LONG x = backwards ? width-1-i : i;
@@ -314,21 +366,28 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
+        if (indexed()!=src->indexed()) return DDERR_UNSUPPORTED;
+        return indexed() ? copyPixels<BYTE>(dst,src,from,srcKey,dstKey)
+                         : copyPixels<DWORD>(dst,src,from,srcKey,dstKey);
+    }
+    template<class Pixel>
+    HRESULT copyPixels(RECT dst, Surface *src, RECT from,
+                       const DDCOLORKEY *srcKey, const DDCOLORKEY *dstKey) {
         const LONG sw = from.right-from.left, sh = from.bottom-from.top;
         if (!clipper && dst.right-dst.left==sw && dst.bottom-dst.top==sh) {
-            copyRows(dst,src,from,srcKey,dstKey);
+            copyRows<Pixel>(dst,src,from,srcKey,dstKey);
             return DD_OK;
         }
-        const DWORD *input = src->pixel(from.left,from.top);
-        DWORD stride = src->desc.dwWidth;
-        std::unique_ptr<DWORD[]> snapshot;
+        const Pixel *input = src->pixel<Pixel>(from.left,from.top);
+        DWORD stride = src->frame->pitch/sizeof(Pixel);
+        std::unique_ptr<Pixel[]> snapshot;
         RECT overlap;
         if (src==this && IntersectRect(&overlap,&from,&dst)) {
             // One snapshot for the whole operation, including all clip rectangles.
-            snapshot.reset(new(std::nothrow) DWORD[sw*sh]);
+            snapshot.reset(new(std::nothrow) Pixel[sw*sh]);
             if (!snapshot) return DDERR_OUTOFMEMORY;
             for (LONG y=0;y<sh;++y)
-                memcpy(snapshot.get()+y*sw,input+y*stride,sw*sizeof(DWORD));
+                memcpy(snapshot.get()+y*sw,input+y*stride,sw*sizeof(Pixel));
             input = snapshot.get();
             stride = sw;
         }
@@ -338,6 +397,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
 
     // Keep the common unscaled operation allocation-free, including overlapping rows.
+    template<class Pixel>
     void copyRows(RECT dst, Surface *src, RECT from, const DDCOLORKEY *srcKey,
                   const DDCOLORKEY *dstKey) {
         const LONG width = dst.right-dst.left, height = dst.bottom-dst.top;
@@ -345,9 +405,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         const bool backwards = src==this && dst.top==from.top && dst.left>from.left;
         for (LONG i=0;i<height;++i) {
             LONG y = reverse ? height-1-i : i;
-            DWORD *out = pixel(dst.left,dst.top+y);
-            const DWORD *in = src->pixel(from.left,from.top+y);
-            if (!srcKey && !dstKey) memmove(out,in,width*sizeof(DWORD));
+            Pixel *out = pixel<Pixel>(dst.left,dst.top+y);
+            const Pixel *in = src->pixel<Pixel>(from.left,from.top+y);
+            if (!srcKey && !dstKey) memmove(out,in,width*sizeof(Pixel));
             else if (!dstKey) keyedRow<true,false>(out,in,width,backwards,srcKey,nullptr);
             else if (!srcKey) keyedRow<false,true>(out,in,width,backwards,nullptr,dstKey);
             else keyedRow<true,true>(out,in,width,backwards,srcKey,dstKey);
@@ -368,16 +428,17 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         uint32_t at(LONG index) const { return first + ((index*step)>>16); }
     };
 
-    void stretch(RECT dst, RECT visible, const DWORD *src, DWORD stride, LONG sw, LONG sh,
+    template<class Pixel>
+    void stretch(RECT dst, RECT visible, const Pixel *src, DWORD stride, LONG sw, LONG sh,
                  const DDCOLORKEY *srcKey, const DDCOLORKEY *dstKey) {
         Axis sx(dst.left,dst.right,visible.left,visible.right,sw);
         Axis sy(dst.top,dst.bottom,visible.top,visible.bottom,sh);
         const LONG width = visible.right-visible.left;
         for (LONG y=visible.top; y<visible.bottom; ++y) {
-            const DWORD *in = src + stride*sy.at(y-visible.top);
-            DWORD *out = pixel(visible.left,y);
+            const Pixel *in = src + stride*sy.at(y-visible.top);
+            Pixel *out = pixel<Pixel>(visible.left,y);
             if (!srcKey && !dstKey) {
-                if (sx.step==65536) memcpy(out,in+sx.first,width*sizeof(DWORD));
+                if (sx.step==65536) memcpy(out,in+sx.first,width*sizeof(Pixel));
                 else for (LONG i=0;i<width;i++) out[i] = in[sx.at(i)];
             } else {
                 for (LONG i=0;i<width;i++) {
@@ -459,8 +520,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (locked) return DDERR_SURFACEBUSY;
             if (!frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
             return visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
-                for (LONG y=area.top;y<area.bottom;++y)
-                    std::fill_n(pixel(area.left,y),area.right-area.left,fx->dwFillColor);
+                for (LONG y=area.top;y<area.bottom;++y) {
+                    LONG width=area.right-area.left;
+                    if (indexed()) memset(pixel<BYTE>(area.left,y),fx->dwFillColor,width);
+                    else std::fill_n(pixel<DWORD>(area.left,y),width,fx->dwFillColor);
+                }
             });
         }
         Surface *source;
@@ -533,6 +597,13 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{}},fillColor
         };
         Frame *f = src ? src->frame : &fill.header;
+        if (src && src->indexed()) {
+            if (!src->palette) return DDERR_NOPALETTEATTACHED;
+            auto entries = reinterpret_cast<PALETTEENTRY *>(
+                reinterpret_cast<BYTE *>(f)+f->size-LM_PALETTE_BYTES);
+            hr = src->palette->GetEntries(0,0,256,entries);
+            if (FAILED(hr)) return hr;
+        }
         if (!crop && EqualRect(dst,&client)) {
             f->op = LM_BLIT;
             return submit(f,client);
@@ -558,12 +629,29 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(GetDC,HDC *)
     STUB(GetFlipStatus,DWORD)
     STUB(GetOverlayPosition,LONG *,LONG *)
-    STUB(GetPalette,IDirectDrawPalette **)
+    bool indexed() const { return frame && frame->format==LM_INDEX8; }
+    HRESULT WINAPI GetPalette(IDirectDrawPalette **out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        *out=palette;
+        if (!palette) return DDERR_NOPALETTEATTACHED;
+        palette->AddRef();
+        return DD_OK;
+    }
+    HRESULT WINAPI SetPalette(IDirectDrawPalette *value) override {
+        if (!indexed()) return DDERR_INVALIDPIXELFORMAT;
+        if (value) {
+            DWORD caps=0;
+            if (FAILED(value->GetCaps(&caps)) || !(caps & DDPCAPS_8BIT)) return DDERR_INVALIDPARAMS;
+            value->AddRef();
+        }
+        if (palette) palette->Release();
+        palette=value;
+        return DD_OK;
+    }
     STUB(Initialize,IDirectDraw *,DDSURFACEDESC *)
     STUB(ReleaseDC,HDC)
     STUB(Restore)
     STUB(SetOverlayPosition,LONG,LONG)
-    STUB(SetPalette,IDirectDrawPalette *)
     STUB(UpdateOverlay,RECT *,IDirectDrawSurface *,RECT *,DWORD,DDOVERLAYFX *)
     STUB(UpdateOverlayDisplay,DWORD)
     STUB(UpdateOverlayZOrder,DWORD,IDirectDrawSurface *)
@@ -586,14 +674,23 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         h = GetSystemMetrics(SM_CYSCREEN);
     } else {
         if ((caps & ~DDSCAPS_SYSTEMMEMORY) != DDSCAPS_OFFSCREENPLAIN ||
-            d->dwFlags != (DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT)) return DDERR_UNSUPPORTED;
+            (d->dwFlags & ~DDSD_PIXELFORMAT) != (DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT)) return DDERR_UNSUPPORTED;
+        const bool indexed = (d->dwFlags & DDSD_PIXELFORMAT)!=0;
+        if (indexed) {
+            const auto &p = d->ddpfPixelFormat;
+            if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
+            if (p.dwRGBBitCount!=8 || (p.dwFlags & ~DDPF_RGB)!=DDPF_PALETTEINDEXED8)
+                return DDERR_INVALIDPIXELFORMAT;
+        }
         w = d->dwWidth;
         h = d->dwHeight;
         if (!w || !h || w>LM_MAX_DIM || h>LM_MAX_DIM) return DDERR_INVALIDPARAMS;
-        DWORD bytes = sizeof(Frame)+w*h*4;
+        DWORD pitch = indexed ? (w+3)&~3u : w*4;
+        DWORD bytes = sizeof(Frame)+pitch*h+(indexed ? LM_PALETTE_BYTES : 0);
         storage = (Frame *)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,bytes);
         if (!storage) return DDERR_OUTOFMEMORY;
-        *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),w*4,0,0,{},{}};
+        *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),pitch,0,
+                    indexed ? LM_INDEX8 : LM_XRGB32,{},{}};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
     *out = new(std::nothrow) Surface(this,caps,w,h,storage);

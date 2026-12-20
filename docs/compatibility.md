@@ -61,3 +61,11 @@ The project [x86](logs/primary/ddraw-i386.log) and [x64](logs/primary/ddraw-x86_
 The probe checked full-client pixels through a read-only lock, then checked a 3×2 sublock, a busy error and rejection of an out-of-client read. The project retained the common top-left area through a resize from 652×476 to 684×500 and back. New pixels were cleared to black. This resize policy is a project choice. No native Windows comparison or game test was run.
 
 The [x86 asynchronous probe](logs/primary/async.log) ran the primary checks after the timed 140 submissions with diagnostic verification disabled. Explicit read locks still synchronize. Both original bridge regressions passed on [x86](logs/primary/metal32.log) and [x64](logs/primary/metal64.log). See [imports](logs/primary/imports.log).
+
+## Indexed offscreen palettes
+
+The [previous DLL](logs/palette/before.log) rejected the 13×5 indexed surface. The [x86 builtin control](logs/palette/control.log) returned a pitch of 16 bytes and passed index copies, keys, fill, stretching and palette attachment. Both indexed blits to the RGB primary returned success but left the sampled region unchanged. Windows behavior remains unverified.
+
+The project [x86](logs/palette/ddraw-i386.log), [x64](logs/palette/ddraw-x86_64.log) and [asynchronous x86](logs/palette/async.log) probes compared 65 primary pixels before and after changing two palette entries and repeating Blt. All source indices stayed unchanged. A separate full stretch retained its original colors when the palette changed before primary readback. The verified runs each checked 32 full presentations and 10 partial updates. Each indexed upload used 65 index bytes and 1,024 palette bytes. See the [import audit](logs/palette/imports.log).
+
+The DLL rejects entry ranges exceeding 256. An exploratory builtin SetEntries accepted a two-entry write starting at 255. The regression probes only request that invalid write from the project DLL.

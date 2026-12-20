@@ -44,3 +44,9 @@ The PE intersects screen-space destinations with the window client, maps the cli
 Full-client draws retain the last upload slot and dimensions. The first partial draw or primary read reconstructs that image in a private texture and extends the slot's lifetime through reconstruction. Further partial draws load the texture, apply a scissored update and blit the complete result into the drawable. This still incurs a full-size GPU copy per partial presentation. On resize the texture preserves the top-left intersection and clears newly exposed pixels to opaque black. A full replacement discards this texture.
 
 Explicit read-only client locks copy the selected region into a shared buffer, wait for GPU completion and return tightly packed XRGB rows to the PE. Unlock releases those rows. Debug verification maintains a separate CPU reference image and compares every drawable pixel. Normal presentation skips that diagnostic work.
+
+### Indexed offscreen surfaces
+
+The v3 format word uses zero for XRGB32 and one for 8-bit indices. Indexed rows have DWORD-aligned pitch and a trailing 256-entry palette in red, green, blue, flags order. Both architectures use the same inline layout. Indexed reads from the primary are unsupported.
+
+The surface holds a reference to its palette. Offscreen fills, keyed copies and stretching operate on indices. At each visible primary Blt the PE copies the current palette into the frame. The host packs the 1,024-byte table followed by the visible indices in one upload slot, omitting row padding. A dedicated Metal fragment shader looks up the sampled index and outputs opaque RGB. XRGB32 draws keep their own shader. Capturing both arrays together lets a later primary read reconstruct the original colors even after SetEntries.

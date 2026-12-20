@@ -23,7 +23,7 @@ run() {
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=31; fi
+        if [[ $label == ddraw-* ]]; then frames=32; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -31,8 +31,14 @@ run() {
         grep -q 'PASS primary edges' "$base/$label.log"
         grep -q 'PASS primary offset stretch' "$base/$label.log"
         grep -q 'PASS primary fill' "$base/$label.log"
+        grep -q 'PASS palette attachment and updates' "$base/$label.log"
+        grep -q 'PASS palette unchanged indices' "$base/$label.log"
+        grep -q 'PASS palette index key and fill' "$base/$label.log"
+        grep -q 'PASS palette index stretch' "$base/$label.log"
     fi
     if [[ $label == ddraw-* || $label == async ]]; then
+        test "$(grep -c 'PASS palette RGB 65 pixels' "$base/$label.log")" = 2
+        grep -q 'PASS palette snapshot after full stretch' "$base/$label.log"
         grep -q 'PASS primary sublock' "$base/$label.log"
         grep -q 'PASS primary resize' "$base/$label.log"
         grep -q 'PASS primary shrink' "$base/$label.log"
@@ -46,7 +52,8 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
-        test "$(grep -c '^updated ' "$base/$label.log")" = 8
+        test "$(grep -c '^updated ' "$base/$label.log")" = 10
+        test "$(grep -c '^.*upload=1089$' "$base/$label.log")" = 3
         test "$(grep -c '^presented .*first=ff173b58' "$base/$label.log")" = 1
         grep -q '^updated .*upload=4$' "$base/$label.log"
         grep -q 'PASS clipped self-copy 63 pixels' "$base/$label.log"

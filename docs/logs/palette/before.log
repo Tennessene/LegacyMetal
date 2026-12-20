@@ -1,0 +1,12 @@
+updated 38881.135281 652x476 exact=310352 first=ff000022 upload=24
+PASS primary offset stretch 652x476
+updated 38881.168614 652x476 exact=310352 first=ff000022 upload=4
+PASS primary fill 652x476
+PASS primary sublock and busy state
+updated 38881.218614 684x500 exact=342000 first=ff000022 upload=24
+PASS primary resize 684x500
+updated 38881.251947 652x476 exact=310352 first=ff000022 upload=4
+PASS primary shrink 652x476
+FAIL palette IDirectDraw_CreateSurface(dd,&d,&a,NULL) 80004001
+LegacyMetal drained=1
+FAIL probe

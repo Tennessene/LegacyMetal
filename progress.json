@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "Verified partial DirectDraw primary updates, client readback and resize preservation on CrossOver.",
+  "session": "CrossOver x86 and x64 verified 8-bit offscreen palette changes on the next Blt with unchanged indices.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:04+00:00"
+      "recorded": "2026-12-20T06:50:19+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:01+00:00"
+      "recorded": "2026-12-20T06:50:00+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:01+00:00"
+      "recorded": "2026-12-20T06:50:00+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:50+00:00"
+      "recorded": "2026-12-20T06:51:06+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:50+00:00"
+      "recorded": "2026-12-20T06:51:06+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:50+00:00"
+      "recorded": "2026-12-20T06:51:06+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:50+00:00"
+      "recorded": "2026-12-20T06:51:06+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:50+00:00"
+      "recorded": "2026-12-20T06:51:06+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:50+00:00"
+      "recorded": "2026-12-20T06:51:06+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T06:42:50+00:00"
+      "recorded": "2026-12-20T06:51:06+00:00"
     }
   },
   "milestones": [
@@ -320,15 +320,19 @@
         },
         {
           "name": "8-bit indexed surfaces",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Palette creation and updates",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/palette/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Animate palettes without pixel rewrites",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/palette/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "15-bit pixels",
