@@ -16,6 +16,7 @@ cp "$root"/build/x86_64/probe.exe probe64.exe
 run() {
     local label=$1
     shift
+    if [[ -n ${LM_RESULTS:-} ]]; then echo "$label fail" >>"$LM_RESULTS"; fi
     "$cx/wine" --bottle "$name" "$@" > "$base/$label.log" 2>&1 || { tail -25 "$base/$label.log"; return 1; }
     head -8 "$base/$label.log"
     tail -4 "$base/$label.log"
@@ -24,6 +25,22 @@ run() {
         test "$(grep -c '^presented ' "$base/$label.log")" = 30
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
+    if [[ $label == control || $label == ddraw-* ]]; then
+        grep -q 'PASS horizontal and vertical overlap' "$base/$label.log"
+        grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
+    fi
+    if [[ $label == ddraw-* ]]; then
+        grep -q 'PASS game-local export' "$base/$label.log"
+        test "$(grep -c 'PASS COM' "$base/$label.log")" = 3
+        test "$(grep -c '^presented .*first=ffff0000' "$base/$label.log")" = 15
+        test "$(grep -c '^presented .*first=ff123456' "$base/$label.log")" = 15
+        grep -q 'drained=1' "$base/$label.log"
+    elif [[ $label == async ]]; then
+        grep -q 'verify=0' "$base/$label.log"
+        grep -q 'drained=1' "$base/$label.log"
+        grep -q 'Blt submissions=140' "$base/$label.log"
+    fi
+    if [[ -n ${LM_RESULTS:-} ]]; then echo "$label pass" >>"$LM_RESULTS"; fi
 }
 run control --dll ddraw=b "$base/probe32.exe"
 # Ship only the verified host slice for this runner.
@@ -50,13 +67,6 @@ for arch in i386 x86_64; do
     cp "$root/build/$arch/"{probe.exe,ddraw.dll} "$base/$arch/"
     label=ddraw-$arch
     run "$label" --dll ddraw=n "$base/$arch/probe.exe" --ddraw
-    grep -q 'PASS game-local export' "$base/$label.log"
-    test "$(grep -c 'PASS COM' "$base/$label.log")" = 3
-    test "$(grep -c '^presented .*first=ffff0000' "$base/$label.log")" = 15
-    test "$(grep -c '^presented .*first=ff123456' "$base/$label.log")" = 15
-    grep -q 'drained=1' "$base/$label.log"
+
 done
 run async --dll ddraw=n "$base/i386/probe.exe" --async
-grep -q 'verify=0' "$base/async.log"
-grep -q 'drained=1' "$base/async.log"
-grep -q 'Blt submissions=140' "$base/async.log"

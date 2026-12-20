@@ -1,0 +1,13 @@
+PE=32 wow64=1
+loaded Z:\private\tmp\LegacyMetal.Vo6otJeV\i386\ddraw.dll
+PASS game-local export by name and ordinal
+create(NULL, &dd, NULL) = 00000000
+PASS COM identity and references
+IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL) = 00000000
+IDirectDraw_CreateSurface(dd,&d,&a,NULL) = 00000000
+IDirectDraw_CreateSurface(dd,&d,&b,NULL) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(a,&dst,a,&src,DDBLT_WAIT,NULL) = 80004001
+FAIL offscreen()
+FAIL probe

@@ -64,6 +64,74 @@ static int local_dll(HMODULE dll) {
     return 1;
 }
 
+static int offscreen(void) {
+    DDSURFACEDESC d = {.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,
+                       .dwWidth=7,.dwHeight=3};
+    d.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    IDirectDrawSurface *a = NULL, *b = NULL;
+    HR(IDirectDraw_CreateSurface(dd,&d,&a,NULL));
+    HR(IDirectDraw_CreateSurface(dd,&d,&b,NULL));
+    DDSURFACEDESC l = {.dwSize=sizeof l};
+    HR(IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL));
+    CHECK(l.ddpfPixelFormat.dwRGBBitCount==32);
+    for (int y=0;y<3;y++) {
+        DWORD *row=(DWORD *)((char *)l.lpSurface+y*l.lPitch);
+        for (int x=0;x<7;x++) row[x]=10*y+x+1;
+    }
+    HR(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    RECT src={0,0,6,3}, dst={1,0,7,3};
+    HR(IDirectDrawSurface_Blt(a,&dst,a,&src,DDBLT_WAIT,NULL));
+    HR(IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL));
+    for (int y=0;y<3;y++) {
+        DWORD *row=(DWORD *)((char *)l.lpSurface+y*l.lPitch);
+        for (int x=0;x<7;x++) CHECK(row[x]==(DWORD)(10*y+(x?x:1)));
+    }
+    HR(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    src=(RECT){0,0,7,2};
+    dst=(RECT){0,1,7,3};
+    HR(IDirectDrawSurface_Blt(a,&dst,a,&src,DDBLT_WAIT,NULL));
+    HR(IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL));
+    for (int y=0;y<3;y++) {
+        DWORD *row=(DWORD *)((char *)l.lpSurface+y*l.lPitch);
+        for (int x=0;x<7;x++) CHECK(row[x]==(DWORD)((y==2?10:0)+(x?x:1)));
+    }
+    HR(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    puts("PASS horizontal and vertical overlap");
+    RECT part={2,1,5,3};
+    HR(IDirectDrawSurface_Lock(a,&part,&l,DDLOCK_WAIT|DDLOCK_WRITEONLY,NULL));
+    *(DWORD *)l.lpSurface=0x123456;
+    *(DWORD *)((char *)l.lpSurface+l.lPitch)=0x789abc;
+    HR(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    DDBLTFX fx={.dwSize=sizeof fx};
+    fx.dwFillColor=0x112233;
+    HR(IDirectDrawSurface_Blt(b,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    RECT fill={4,2,7,3};
+    fx.dwFillColor=0x56789a;
+    HR(IDirectDrawSurface_Blt(b,&fill,NULL,NULL,DDBLT_COLORFILL,&fx));
+    HR(IDirectDrawSurface_BltFast(b,1,0,a,&part,DDBLTFAST_WAIT));
+    HR(IDirectDrawSurface_Lock(b,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    const DWORD expected[3][7]={
+        {0x112233,0x123456,3,4,0x112233,0x112233,0x112233},
+        {0x112233,0x789abc,13,14,0x112233,0x112233,0x112233},
+        {0x112233,0x112233,0x112233,0x112233,0x56789a,0x56789a,0x56789a}
+    };
+    for (int y=0;y<3;y++)
+        CHECK(!memcmp((char *)l.lpSurface+y*l.lPitch,expected[y],sizeof expected[y]));
+    HR(IDirectDrawSurface_Unlock(b,l.lpSurface));
+    if (project) {
+        RECT outside={0,0,8,1};
+        CHECK(IDirectDrawSurface_Lock(a,&outside,&l,0,NULL)==DDERR_INVALIDRECT);
+        CHECK(IDirectDrawSurface_BltFast(b,0xffffffff,1,a,&part,0)==DDERR_INVALIDRECT);
+        HR(IDirectDrawSurface_Lock(a,NULL,&l,0,NULL));
+        CHECK(IDirectDrawSurface_Blt(b,NULL,a,NULL,0,NULL)==DDERR_SURFACEBUSY);
+        HR(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    }
+    CHECK(IDirectDrawSurface_Release(a)==0);
+    CHECK(IDirectDrawSurface_Release(b)==0);
+    puts("PASS rectangular lock, color fill and BltFast");
+    return 1;
+}
+
 static int control(HWND win) {
     HMODULE dll = load("ddraw.dll");
     CreateDD create = dll ? (CreateDD)(void *)GetProcAddress(dll,"DirectDrawCreate") : NULL;
@@ -72,6 +140,7 @@ static int control(HWND win) {
     HR(create(NULL, &dd, NULL));
     if (project) CHECK(identity((IUnknown *)dd,&IID_IDirectDraw));
     HR(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
+    if (!stress) CHECK(offscreen());
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};
     desc.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
     HR(IDirectDraw_CreateSurface(dd,&desc,&primary,NULL));

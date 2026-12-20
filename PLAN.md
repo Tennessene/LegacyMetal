@@ -2,7 +2,7 @@
 
 ## Handoff to the main coding chat
 
-Build a direct Metal graphics runtime for Windows games from the DirectX 1–9 era and Windows 3dfx Glide games running through Wine or CrossOver on macOS. Start with the first session below. Make working code and tests in small increments. Update this file as milestones pass. Session 1 built the stage 0 probe and verified direct Metal drawable presentation on CrossOver x86 and x64. See [session status](docs/status.md) and [compatibility logs](docs/compatibility.md). Session 2 verified the first project DirectDraw 1 windowed path on CrossOver x86 and x64. Stage 1 remains in progress.
+Build a direct Metal graphics runtime for Windows games from the DirectX 1–9 era and Windows 3dfx Glide games running through Wine or CrossOver on macOS. Start with the first session below. Make working code and tests in small increments. Update this file as milestones pass. Session 1 built the stage 0 probe and verified direct Metal drawable presentation on CrossOver x86 and x64. See [session status](docs/status.md) and [compatibility logs](docs/compatibility.md). Session 2 verified the first project DirectDraw 1 windowed path on CrossOver x86 and x64. Session 3 added XRGB32 offscreen copies, rectangular locks, fills and unkeyed BltFast. Stage 1 remains in progress. Update [progress.json](progress.json) each coding session and regenerate the README with `make progress check-progress`.
 
 **Hard constraint** — Every supported graphics entry point must reach Metal directly through our own implementation. No runtime forwarding to a newer Direct3D version, DXGI, Vulkan, OpenGL, WineD3D, DXVK, MoltenVK, DXMT or D3DMetal for rendering. A Wine host bridge, shared internal state, shader compiler and Metal command encoder are necessary implementation details. They must never require another graphics API. CPU operations for surface access and exact legacy behavior are fine.
 
@@ -48,7 +48,7 @@ CPU translation is the runner's responsibility. LegacyMetal translates graphics 
     x86 game → x86 PE DLL → WoW64 dispatch ─┐
     x64 game → x64 PE DLL → x64 dispatch ───┴→ x86_64 Mach-O host → Metal → Apple GPU
 
-On Apple silicon, Rosetta runs the Intel host code. [Stage 0](docs/compatibility.md) verified both diagnostic paths on CrossOver 26.3 using legacymetal.dll. The game's DirectDraw DLL still needs its own tests. Preserve the [working bridge](docs/architecture.md) and isolate its private Wine loader and macdrv assumptions behind small adapters.
+On Apple silicon, Rosetta runs the Intel host code. [Stage 0](docs/compatibility.md) verified both diagnostic paths on CrossOver 26.3 using legacymetal.dll. Game-local DirectDraw probes now pass on both paths. Real game testing remains open. Preserve the [working bridge](docs/architecture.md) and isolate its private Wine loader and macdrv assumptions behind small adapters.
 
 ### Target path — native ARM64 Wine or CrossOver
 

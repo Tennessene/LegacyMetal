@@ -29,3 +29,9 @@ Same M5 and CrossOver version, new disposable win10_64 bottle. The earlier table
 Both verified DirectDraw runs changed the first pixel after frame 15. The harness checked 15 red samples and 15 updated samples, two client sizes and a clean drain. Each presentation compared all GPU output pixels with the submitted XRGB rows using integer nearest-neighbor mapping. An initial Stage 0 attempt lacked a timestamp. Keeping the probe topmost and pumping startup messages resolved it in the final run. The exact cause remains unknown.
 
 The async measurement covers client rectangle lookup and Blt wall time including drawable backpressure. After 20 warmup submissions, 120 samples at 652×476 gave 16.5478 ms median and 16.8811 ms p99. This is one local observation, with one bridge submission per frame. It does not measure CPU time or prove a speedup. See [direct dependencies](logs/stage1/imports.log). No game, post-composition screenshot, driver trace or Metal capture was tested.
+
+## Offscreen copies
+
+CrossOver 26.3 on the same M5, win10_64 disposable bottle. The original x86 DLL [returned 80004001](logs/offscreen/before.log) for a same-surface copy. The [builtin x86 control](logs/offscreen/control.log), [project x86](logs/offscreen/ddraw-i386.log) and [project x64](logs/offscreen/ddraw-x86_64.log) now pass the same exact 7×3 XRGB32 tests. They cover horizontal and vertical overlap, lock offsets across two pitched rows, full and partial fills and unkeyed BltFast. The project probes also check oversized rectangles, coordinate overflow and locked sources. The [x86 stress run](logs/offscreen/async.log) completed 140 submissions and drained successfully.
+
+System-memory operations use the authoritative CPU surface. The existing presentation path still uploads to Metal. Primary subrectangles, keyed copies, arbitrary clipping, additional formats and game behavior remain unverified.

@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <ddraw.h>
 #include <new>
+#include <algorithm>
 #include <cstdio>
 #include "../../bridge/frame.h"
 
@@ -90,7 +91,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     DDSURFACEDESC desc{};
     IDirectDrawClipper *clipper = nullptr;
     Frame *frame = nullptr; // Null only on the primary.
-    bool locked = false;
+    void *locked = nullptr;
     HMODULE module = nullptr;
     LONG (WINAPI *call)(Frame *) = nullptr;
     bool verify = false;
@@ -143,20 +144,21 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override {
-        if (!frame || rect || event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
+        if (!frame || event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
             return DDERR_UNSUPPORTED;
         if (locked) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
-        locked = true;
-        out->lpSurface = frame+1;
+        if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
+        locked = rect ? pixel(rect->left,rect->top) : pixel(0,0);
+        out->lpSurface = locked;
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
     }
     HRESULT WINAPI Unlock(void *ptr) override {
         if (!locked) return DDERR_NOTLOCKED;
-        if (ptr && ptr != frame+1) return DDERR_INVALIDPARAMS;
-        locked = false;
+        if (ptr && ptr != locked) return DDERR_INVALIDPARAMS;
+        locked = nullptr;
         return DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
@@ -172,9 +174,69 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         clipper->AddRef();
         return DD_OK;
     }
-    HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *) override {
-        if (!src || !dst) return DDERR_INVALIDPARAMS;
-        if (frame || rect || (flags & ~DDBLT_WAIT)) return DDERR_UNSUPPORTED;
+    RECT bounds() const {
+        return {0,0,(LONG)desc.dwWidth,(LONG)desc.dwHeight};
+    }
+    bool contains(const RECT &r) const {
+        return r.left >= 0 && r.top >= 0 && r.left < r.right && r.top < r.bottom &&
+               r.right <= (LONG)desc.dwWidth && r.bottom <= (LONG)desc.dwHeight;
+    }
+    DWORD *pixel(LONG x, LONG y) const {
+        return reinterpret_cast<DWORD *>(frame+1) + y*desc.dwWidth + x;
+    }
+    HRESULT copy(RECT dst, Surface *src, RECT from) {
+        if (!contains(dst) || !src->contains(from)) return DDERR_INVALIDRECT;
+        const LONG width = dst.right-dst.left, height = dst.bottom-dst.top;
+        if (width != from.right-from.left || height != from.bottom-from.top)
+            return DDERR_UNSUPPORTED;
+        // For a downward self-copy preserve unread rows. memmove covers shared rows.
+        const bool reverse = src==this && dst.top>from.top && dst.top<from.bottom;
+        for (LONG i=0;i<height;++i) {
+            LONG y = reverse ? height-1-i : i;
+            memmove(pixel(dst.left,dst.top+y),src->pixel(from.left,from.top+y),width*sizeof(DWORD));
+        }
+        return DD_OK;
+    }
+    HRESULT validateSource(IDirectDrawSurface *src, Surface **out) {
+        if (!src) return DDERR_INVALIDPARAMS;
+        // Reject foreign COM implementations before accessing private fields.
+        if (memcmp(static_cast<IDirectDrawSurface *>(this),src,sizeof(void *)) != 0)
+            return DDERR_INVALIDOBJECT;
+        auto source = static_cast<Surface *>(src);
+        if (source->draw != draw || !source->frame) return DDERR_INVALIDPARAMS;
+        if (locked || source->locked) return DDERR_SURFACEBUSY;
+        *out = source;
+        return DD_OK;
+    }
+    HRESULT WINAPI BltFast(DWORD x,DWORD y,IDirectDrawSurface *src,RECT *rect,DWORD flags) override {
+        if (!frame || flags & ~DDBLTFAST_WAIT) return DDERR_UNSUPPORTED;
+        if (clipper) return DDERR_BLTFASTCANTCLIP;
+        Surface *source;
+        HRESULT hr = validateSource(src,&source);
+        if (FAILED(hr)) return hr;
+        RECT from = rect ? *rect : source->bounds();
+        if (!source->contains(from) || x>=desc.dwWidth || y>=desc.dwHeight) return DDERR_INVALIDRECT;
+        return copy({(LONG)x,(LONG)y,(LONG)x+from.right-from.left,(LONG)y+from.bottom-from.top},
+                    source,from);
+    }
+    HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
+        if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL)) return DDERR_UNSUPPORTED;
+        if (frame && clipper) return DDERR_UNSUPPORTED;
+        if (flags & DDBLT_COLORFILL) {
+            if (!frame) return DDERR_UNSUPPORTED;
+            if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
+            if (locked) return DDERR_SURFACEBUSY;
+            RECT area = dst ? *dst : bounds();
+            if (!contains(area)) return DDERR_INVALIDRECT;
+            for (LONG y=area.top;y<area.bottom;++y)
+                std::fill_n(pixel(area.left,y),area.right-area.left,fx->dwFillColor);
+            return DD_OK;
+        }
+        Surface *source;
+        HRESULT hr = validateSource(src,&source);
+        if (FAILED(hr)) return hr;
+        if (frame) return copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds());
+        if (!dst || rect) return DDERR_UNSUPPORTED;
         HWND window = nullptr;
         if (!clipper || FAILED(clipper->GetHWnd(&window)) || window != draw->hwnd)
             return DDERR_NOCLIPPERATTACHED;
@@ -183,12 +245,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!GetClientRect(window,&client) || !ClientToScreen(window,&origin)) return DDERR_INVALIDPARAMS;
         OffsetRect(&client,origin.x,origin.y);
         if (!EqualRect(dst,&client)) return DDERR_UNSUPPORTED;
-        // Reject foreign COM implementations before accessing private fields.
-        if (memcmp(static_cast<IDirectDrawSurface *>(this),src,sizeof(void *)) != 0)
-            return DDERR_INVALIDOBJECT;
-        auto source = static_cast<Surface *>(src);
-        if (source->draw != draw || !source->frame) return DDERR_INVALIDPARAMS;
-        if (source->locked) return DDERR_SURFACEBUSY;
         if (!call) {
             if (!module) module = LoadLibraryA("legacymetal.dll");
             if (!module) return DDERR_GENERIC;
@@ -208,7 +264,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(AddAttachedSurface,IDirectDrawSurface *)
     STUB(AddOverlayDirtyRect,RECT *)
     STUB(BltBatch,DDBLTBATCH *,DWORD,DWORD)
-    STUB(BltFast,DWORD,DWORD,IDirectDrawSurface *,RECT *,DWORD)
     STUB(DeleteAttachedSurface,DWORD,IDirectDrawSurface *)
     STUB(EnumAttachedSurfaces,void *,LPDDENUMSURFACESCALLBACK)
     STUB(EnumOverlayZOrders,DWORD,void *,LPDDENUMSURFACESCALLBACK)

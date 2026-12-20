@@ -1,42 +1,46 @@
 {
   "schema": 1,
-  "session": "Added evidence-based progress tracking and automated test recording.",
+  "session": "Verified overlapping copies, rectangular locks, fills and unkeyed BltFast on XRGB32 offscreen surfaces in CrossOver.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T06:10:02+00:00"
+      "recorded": "2026-12-20T06:13:04+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T06:10:02+00:00"
+      "recorded": "2026-12-20T06:13:04+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T06:10:02+00:00"
+      "recorded": "2026-12-20T06:13:04+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "Session 2"
+      "recorded": "2026-12-20T06:13:46+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "Session 2"
+      "recorded": "2026-12-20T06:13:46+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "Session 2"
+      "recorded": "2026-12-20T06:13:46+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "Session 2"
+      "recorded": "2026-12-20T06:13:46+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "Session 2"
+      "recorded": "2026-12-20T06:13:46+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "Session 2"
+      "recorded": "2026-12-20T06:13:46+00:00"
+    },
+    "crossover": {
+      "status": "pass",
+      "recorded": "2026-12-20T06:13:46+00:00"
     }
   },
   "milestones": [
@@ -284,19 +288,21 @@
         },
         {
           "name": "Rectangular locks and lock modes",
-          "state": "pending"
+          "state": "partial"
         },
         {
-          "name": "Overlapping offscreen copies",
-          "state": "pending"
+          "name": "Overlapping XRGB32 offscreen copies",
+          "state": "done",
+          "evidence": "docs/logs/offscreen/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "BltFast",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Color fills",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Region and destination clipping",
@@ -397,6 +403,24 @@
         {
           "name": "Schnitzel engine exit tests",
           "state": "untested"
+        },
+        {
+          "name": "XRGB32 offscreen rectangular locks",
+          "state": "done",
+          "evidence": "docs/logs/offscreen/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "XRGB32 full and rectangular offscreen fills",
+          "state": "done",
+          "evidence": "docs/logs/offscreen/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Unkeyed XRGB32 offscreen BltFast",
+          "state": "done",
+          "evidence": "docs/logs/offscreen/ddraw-i386.log",
+          "check": "ddraw-i386"
         }
       ]
     },

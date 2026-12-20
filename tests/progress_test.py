@@ -1,6 +1,7 @@
 import json
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
@@ -37,6 +38,19 @@ class ProgressTests(unittest.TestCase):
         task["evidence"] = "missing-file"
         with self.assertRaises(ValueError):
             count()
+
+    def test_interrupted_suite(self):
+        script = """import os
+with open(os.environ['LM_RESULTS'], 'a') as stream:
+    print('control fail', 'control pass', 'metal32 fail', sep=chr(10), file=stream)
+"""
+        with patch.object(p,"update") as save:
+            self.assertNotEqual(p.record("crossover",[sys.executable,"-c",script]),0)
+        tests = save.call_args.args[0]
+        self.assertEqual(tests["control"]["status"],"pass")
+        self.assertEqual(tests["metal32"]["status"],"fail")
+        self.assertEqual(tests["metal64"]["status"],"untested")
+        self.assertEqual(tests["crossover"]["status"],"fail")
 
     def test_idempotent(self):
         info = p.report(self.data)

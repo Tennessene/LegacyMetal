@@ -1,16 +1,16 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports a windowed, full-client stretch from a 32-bit system-memory surface. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports a windowed, full-client stretch plus XRGB32 offscreen copies, rectangular locks, fills and unkeyed BltFast. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
 
-**6.41% weighted** · 19 of 239 required subtasks complete
+**7.83% weighted** · 23 of 242 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 12/28 | 42.9% |
-| 1. DirectDraw | 20% | 7/47 | 14.9% |
+| 1. DirectDraw | 20% | 11/50 | 22.0% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -22,9 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover
 
-Added evidence-based progress tracking and automated test recording.
+Verified overlapping copies, rectangular locks, fills and unkeyed BltFast on XRGB32 offscreen surfaces in CrossOver.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
@@ -54,4 +54,4 @@ The dashboard needs only Python 3 and Make. Run `make dashboard` and open [local
 
 Edit `progress.json` when scope or evidence changes. Each required task has the same value within its stage. Multiply each completed fraction by the stage weight and sum before rounding. Weights are planning estimates, independent of elapsed time. Select a stage for its complexity rationale.
 
-`make test`, `make hosts`, `make test-ddraw` and `make crossover` record exit results and regenerate this page. Results describe the last recorded runs. A failed CrossOver suite clears its individual pass claims until the suite passes again. A successful suite can restore previously verified credit, but cannot mark a new task done. Only mark a task done after reviewing evidence. Use `make progress check-progress` to regenerate and validate manually. GitHub Actions also regenerates the section on relevant main branch pushes.
+`make test`, `make hosts`, `make test-ddraw` and `make crossover` record exit results and regenerate this page. Results describe the last recorded runs. The CrossOver harness records each probe separately and leaves skipped probes untested. A successful suite can restore previously verified credit, but cannot mark a new task done. Only mark a task done after reviewing evidence. Use `make progress check-progress` to regenerate and validate manually. GitHub Actions also regenerates the section on relevant main branch pushes.

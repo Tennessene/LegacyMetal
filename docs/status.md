@@ -1,12 +1,8 @@
-# Session 2
+# Session 3
 
-The original [missing export](logs/next.log) is resolved. The first DirectDraw 1 windowed path passes on CrossOver x86 WoW64 and x64. See [compatibility and logs](compatibility.md#stage-1-session). No installation into an existing bottle or runner was required.
+The [overlap failure](logs/offscreen/before.log) is resolved. CrossOver's builtin x86 control and the game-local x86 and x64 DLLs passed the [offscreen tests](compatibility.md#offscreen-copies). Both Stage 0 probes and the asynchronous x86 run passed. Temporary bottles were removed.
 
-- Passing commands were `make -j4 hosts all test-ddraw`, `make crossover`, `make test` and `tools/audit.sh`.
-- Supported scope is DirectDrawCreate by name and ordinal 6, IUnknown identity, normal cooperative level, one primary, HWND clipper, whole-surface XRGB32 system-memory locks and a full-client Blt. The normal path uses asynchronous Metal submissions. The diagnostic path checks every drawable pixel.
-- Remaining gap — offscreen destination Blt and rectangular locks return DDERR_UNSUPPORTED. The next x86 test should lock a 7×3 surface, write distinct columns, copy six columns one pixel right on the same surface, then verify the original six values and untouched left edge. Run it against the builtin control and the project DLL. Follow with source rectangles, destination clipping and BltFast.
-- Other formats, additional interfaces, loss/restore, exclusive Flip, GDI, games and non-CrossOver runners remain open. ARM64 Wine presentation needs a verified driver adapter. See [runner boundaries](architecture.md#runner-boundaries).
-
-## Progress tracking
-
-The tracking baseline passed `make progress check-progress`, `make test hosts test-ddraw` and a localhost browser preview. Implementation work continues with the overlapping copy test above.
+- Last successful integration command was `make hosts test-ddraw crossover`. The progress checks passed with `make progress check-progress`.
+- The [live dashboard](http://127.0.0.1:8765/) runs with `make dashboard`. Update [progress.json](../progress.json) each session. The weighted percentages describe implementation scope, with no credit for partial features.
+- Current gap — surface SetColorKey and GetColorKey, keyed Blt and keyed BltFast are unsupported. Next, use the x86 control to compare a two-color sprite copied over a contrasting fill. Test the key boundaries and verify that transparent pixels preserve the destination.
+- Remaining work includes general clipping and stretch, formats, other COM revisions, loss and restore, exclusive Flip, GDI, games, and other runners. Native ARM64 Wine needs a verified window adapter. See [runner boundaries](architecture.md#runner-boundaries).

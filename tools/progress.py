@@ -110,13 +110,25 @@ def update(changes=None, check=False):
 
 def record(name, command):
     # Record actual process exit codes. Passing tests cannot promote pending tasks.
-    code = subprocess.run(command, cwd=ROOT, close_fds=False).returncode
-    stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    changes = {name: dict(status="fail" if code else "pass", recorded=stamp)}
-    if name == "crossover":
-        # The harness fails fast. Never infer which individual test failed.
-        for probe in PROBES:
-            changes[probe] = dict(status="untested" if code else "pass", recorded=stamp)
+    # Recursive Make recipes are invoked even in dry-run, query and touch modes.
+    flags = os.environ.get("MAKEFLAGS", "").partition(" ")[0]
+    if not flags.startswith("--") and "=" not in flags and any(c in flags for c in "nqt"):
+        return subprocess.run(command, cwd=ROOT, close_fds=False).returncode
+    with tempfile.NamedTemporaryFile() as results:
+        env = dict(os.environ, LM_RESULTS=results.name)
+        code = subprocess.run(command, cwd=ROOT, env=env, close_fds=False).returncode
+        stamp = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        changes = {}
+        if name == "crossover":
+            states = dict.fromkeys(PROBES, "untested")
+            for line in results.read().decode().splitlines():
+                probe, state = line.split()
+                if probe in states and state in ("pass", "fail"):
+                    states[probe] = state
+            if not all(state == "pass" for state in states.values()):
+                code = code or 1
+            changes.update({key: dict(status=value, recorded=stamp) for key,value in states.items()})
+        changes[name] = dict(status="fail" if code else "pass", recorded=stamp)
     update(changes)
     return code
 
