@@ -143,3 +143,9 @@ The [x86](logs/palette-reuse/ddraw-i386.log) and [x64](logs/palette-reuse/ddraw-
 ### Clip change polling
 
 The [x86](logs/clip-change/ddraw-i386.log) and [x64](logs/clip-change/ddraw-x86_64.log) probes checked first and repeated polls, duplicate and malformed lists, replacement and removal, hidden HWND attachment and detachment. These are project behavior tests. Visible moves and hiding still need a display run.
+
+### Visible bridge v5 retest
+
+The [control](logs/adapters/control.log) and Stage 0 [x86](logs/adapters/metal32.log) and [x64](logs/adapters/metal64.log) probes passed with an awake display. The [x86](logs/adapters/ddraw-i386.log) and [x64](logs/adapters/ddraw-x86_64.log) project probes each verified 41 full presentations and 26 updates. Both polled clip changes while showing, moving, resizing and hiding a window. The [x86 asynchronous probe](logs/adapters/async.log) submitted 140 blits and drained.
+
+The project probes looked up the four adapter enumeration exports by name and ordinal 9 through 12. They exercised both callback return values, device creation from the returned GUID, invalid flags and null callbacks. No secondary displays were enumerated.

@@ -1,16 +1,16 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Games can query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. All five offscreen formats and the windowed primary client support GDI drawing. Logical display modes render into the application client. Indexed primaries redraw on palette edits. Windowed RGB blits retain their original colors. This is an early development build. Games, fullscreen window management, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Games can enumerate the primary adapter, query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. All five offscreen formats and the windowed primary client support GDI drawing. Logical display modes render into the application client. Indexed primaries redraw on palette edits. Windowed RGB blits retain their original colors. This is an early development build. Games, fullscreen window management, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
 
-**11.26% weighted** · 39 of 270 required subtasks complete
+**13.86% weighted** · 48 of 270 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
-| 0. Host | 8% | 11/28 | 39.3% |
-| 1. DirectDraw | 20% | 28/69 | 40.6% |
+| 0. Host | 8% | 12/28 | 42.9% |
+| 1. DirectDraw | 20% | 36/69 | 52.2% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -22,13 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, crossover-offscreen
-- Failed · metal64, crossover
-- Untested · ddraw-i386, ddraw-x86_64, async
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen
 
-9 previously verified tasks are excluded pending passing checks for metal64 (1), ddraw-i386 (4), ddraw-x86_64 (2), async (2).
-
-Session 24 verified clip change polling for explicit and hidden HWND regions on both guest widths. Visible changes await an awake desktop.
+Session 25 verified all four adapter enumeration exports, visible clip change polling and bridge v5 presentation on x86 and x64. All nine withheld tasks now count again.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

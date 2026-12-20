@@ -110,3 +110,5 @@ A DirectDraw 1 object can reserve the process-local exclusive slot and select a 
 A logical primary stores native pixels. Writes, DC release and flips submit that storage to Metal at the current client size. Palette entries belong to the logical front across flips. SetEntries on the attached palette triggers a redraw, deferred through an outstanding lock or DC. The desktop primary still uses the retained client texture and explicit window clipper. Fullscreen window management and focus-loss recovery remain open.
 
 IsClipListChanged records explicit list mutations until the next successful poll. For an HWND, polling compares the full system region with the last successful sample. Filtered GetClipList calls leave this state alone. Only games that poll window regions retain a GDI region for comparison.
+
+DirectDrawEnumerateA/W and DirectDrawEnumerateExA/W expose one primary device with a null GUID. Extended callbacks receive a null monitor. Each call owns its writable strings and forwards the caller context. Callbacks can create a DirectDraw object without holding an enumeration lock.

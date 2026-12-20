@@ -258,6 +258,7 @@ static int composite_sprite(void) {
 }
 
 int test_palette(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
+int test_adapters(HMODULE dll);
 int test_clipper(HMODULE dll,HWND win,int project);
 int test_caps(IDirectDraw *dd,int project);
 int test_virtual(HWND win,IDirectDraw *dd);
@@ -273,7 +274,7 @@ static int control(HWND win) {
     HMODULE dll = load("ddraw.dll");
     CreateDD create = dll ? (CreateDD)(void *)GetProcAddress(dll,"DirectDrawCreate") : NULL;
     if (!create) return 0;
-    if (project) CHECK(local_dll(dll));
+    if (project) CHECK(local_dll(dll) && test_adapters(dll));
     HR(create(NULL, &dd, NULL));
     if (project) CHECK(identity((IUnknown *)dd,&IID_IDirectDraw));
     HR(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));

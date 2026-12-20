@@ -1320,3 +1320,32 @@ extern "C" HRESULT WINAPI DirectDrawCreate(GUID *guid, IDirectDraw **out, IUnkno
     *out = new(std::nothrow) Draw;
     return *out ? DD_OK : DDERR_OUTOFMEMORY;
 }
+
+// The default device uses a null GUID and monitor. There are no secondary
+// devices to visit after this callback, even when it requests continuation.
+template<class Callback, class Char, class... Extra>
+static HRESULT enumeratePrimary(Callback callback, void *context, DWORD flags,
+                                Char *description, Char *name, Extra... extra) {
+    constexpr DWORD supported = DDENUM_ATTACHEDSECONDARYDEVICES |
+        DDENUM_DETACHEDSECONDARYDEVICES | DDENUM_NONDISPLAYDEVICES;
+    if (!callback || (flags & ~supported)) return DDERR_INVALIDPARAMS;
+    callback(nullptr,description,name,context,extra...);
+    return DD_OK;
+}
+
+extern "C" HRESULT WINAPI DirectDrawEnumerateA(LPDDENUMCALLBACKA callback, void *context) {
+    char description[]="Primary Display Driver", name[]="display";
+    return enumeratePrimary(callback,context,0,description,name);
+}
+extern "C" HRESULT WINAPI DirectDrawEnumerateW(LPDDENUMCALLBACKW callback, void *context) {
+    wchar_t description[]=L"Primary Display Driver", name[]=L"display";
+    return enumeratePrimary(callback,context,0,description,name);
+}
+extern "C" HRESULT WINAPI DirectDrawEnumerateExA(LPDDENUMCALLBACKEXA callback, void *context, DWORD flags) {
+    char description[]="Primary Display Driver", name[]="display";
+    return enumeratePrimary(callback,context,flags,description,name,nullptr);
+}
+extern "C" HRESULT WINAPI DirectDrawEnumerateExW(LPDDENUMCALLBACKEXW callback, void *context, DWORD flags) {
+    wchar_t description[]=L"Primary Display Driver", name[]=L"display";
+    return enumeratePrimary(callback,context,flags,description,name,nullptr);
+}

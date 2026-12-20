@@ -1,50 +1,50 @@
 {
   "schema": 1,
-  "session": "Session 24 verified clip change polling for explicit and hidden HWND regions on both guest widths. Visible changes await an awake desktop.",
+  "session": "Session 25 verified all four adapter enumeration exports, visible clip change polling and bridge v5 presentation on x86 and x64. All nine withheld tasks now count again.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T16:11:00+00:00"
+      "recorded": "2026-12-20T20:39:44+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T16:11:00+00:00"
+      "recorded": "2026-12-20T16:12:32+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T16:11:01+00:00"
+      "recorded": "2026-12-20T16:12:32+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T15:46:10+00:00"
+      "recorded": "2026-12-20T20:40:34+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T15:46:10+00:00"
+      "recorded": "2026-12-20T20:40:34+00:00"
     },
     "metal64": {
-      "status": "fail",
-      "recorded": "2026-12-20T15:46:10+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T20:40:34+00:00"
     },
     "ddraw-i386": {
-      "status": "untested",
-      "recorded": "2026-12-20T15:46:10+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T20:40:34+00:00"
     },
     "ddraw-x86_64": {
-      "status": "untested",
-      "recorded": "2026-12-20T15:46:10+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T20:40:34+00:00"
     },
     "async": {
-      "status": "untested",
-      "recorded": "2026-12-20T15:46:10+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T20:40:34+00:00"
     },
     "crossover": {
-      "status": "fail",
-      "recorded": "2026-12-20T15:46:10+00:00"
+      "status": "pass",
+      "recorded": "2026-12-20T20:40:34+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T16:11:23+00:00"
+      "recorded": "2026-12-20T16:12:54+00:00"
     }
   },
   "milestones": [
