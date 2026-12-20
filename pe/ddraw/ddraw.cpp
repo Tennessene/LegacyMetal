@@ -79,9 +79,34 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         hasList = true;
         return DD_OK;
     }
+    HRESULT windowList(RECT *filter,RGNDATA *out,DWORD *bytes) {
+        if (!IsWindow(hwnd)) return DDERR_INVALIDPARAMS;
+        HDC dc=GetDCEx(hwnd,nullptr,DCX_CACHE|DCX_CLIPSIBLINGS|DCX_CLIPCHILDREN);
+        if (!dc) return DDERR_GENERIC;
+        HRGN region=CreateRectRgn(0,0,0,0);
+        bool ok=region && GetRandomRgn(dc,region,SYSRGN)==1;
+        ReleaseDC(hwnd,dc);
+        if (!region) return DDERR_OUTOFMEMORY;
+        if (ok && filter) {
+            HRGN limit=IsRectEmpty(filter) ? CreateRectRgn(0,0,0,0) : CreateRectRgnIndirect(filter);
+            ok=limit && CombineRgn(region,region,limit,RGN_AND)!=ERROR;
+            if (limit) DeleteObject(limit);
+        }
+        DWORD size=ok ? GetRegionData(region,0,nullptr) : 0;
+        HRESULT hr=DD_OK;
+        if (!size) hr=DDERR_GENERIC;
+        else {
+            DWORD capacity=out ? *bytes : 0;
+            *bytes=size;
+            if (out && capacity<size) hr=DDERR_REGIONTOOSMALL;
+            else if (out && GetRegionData(region,size,out)!=size) hr=DDERR_GENERIC;
+        }
+        DeleteObject(region);
+        return hr;
+    }
     HRESULT WINAPI GetClipList(RECT *filter, RGNDATA *out, DWORD *bytes) override {
         if (!bytes) return DDERR_INVALIDPARAMS;
-        if (hwnd) return DDERR_UNSUPPORTED;
+        if (hwnd) return windowList(filter,out,bytes);
         if (!hasList) return DDERR_NOCLIPLIST;
         RGNDATAHEADER header{};
         header.dwSize = sizeof header;
@@ -110,6 +135,15 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
     STUB(Initialize,IDirectDraw *,DWORD)
     STUB(IsClipListChanged,BOOL *)
 };
+
+extern "C" HRESULT WINAPI DirectDrawCreateClipper(DWORD flags, IDirectDrawClipper **out, IUnknown *outer) {
+    if (!out) return DDERR_INVALIDPARAMS;
+    *out = nullptr;
+    if (outer) return CLASS_E_NOAGGREGATION;
+    if (flags) return DDERR_INVALIDPARAMS;
+    *out = new(std::nothrow) Clipper;
+    return *out ? DD_OK : DDERR_OUTOFMEMORY;
+}
 
 struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette> {
     DWORD flags;
@@ -152,12 +186,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
         return DD_OK;
     }
     HRESULT WINAPI CreateClipper(DWORD flags, IDirectDrawClipper **out, IUnknown *outer) override {
-        if (!out) return DDERR_INVALIDPARAMS;
-        *out = nullptr;
-        if (outer) return CLASS_E_NOAGGREGATION;
-        if (flags) return DDERR_INVALIDPARAMS;
-        *out = new(std::nothrow) Clipper;
-        return *out ? DD_OK : DDERR_OUTOFMEMORY;
+        return DirectDrawCreateClipper(flags,out,outer);
     }
     HRESULT WINAPI CreateSurface(DDSURFACEDESC *, IDirectDrawSurface **, IUnknown *) override;
     STUB(Compact)

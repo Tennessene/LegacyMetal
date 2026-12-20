@@ -105,3 +105,7 @@ The display turned off during the [x64 Stage 0 run](logs/chains/metal64.log), wh
 ## Display mode queries
 
 The [x86 control](logs/modes/control.log), [x86](logs/modes/ddraw-i386.log) and [x64](logs/modes/ddraw-x86_64.log) probes reported 42 modes and a 1470×956 XRGB32 desktop at 60 Hz on this machine. They checked current-mode matching, refresh filtering, an impossible width, callback cancellation and creating an offscreen surface with the current pixel format. These values depend on the runner and monitor. No display settings changed.
+
+## Window clip queries
+
+The [x86 control](logs/clipper/control.log) and [x86 project probe](logs/clipper/moved.log) checked the standalone clipper export at ordinal 7, empty hidden regions, filtered window bounds, moving and hiding a popup, then removing the window. The latter used the offscreen Metal host with Win32 windows shown. The [hidden x86](logs/clipper/ddraw-i386.log) and [hidden x64](logs/clipper/ddraw-x86_64.log) runs also tested short buffers. IsClipListChanged remains open.

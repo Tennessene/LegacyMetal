@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Verified display mode queries and filters in the x86 control and both offscreen guests. Visible presentation still needs a screen-awake rerun.",
+  "session": "Verified standalone clipper creation and HWND clip queries. Visible Metal presentation remains untested since display lock.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T15:50:25+00:00"
+      "recorded": "2026-12-20T15:52:30+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T15:50:25+00:00"
+      "recorded": "2026-12-20T15:52:30+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T15:50:26+00:00"
+      "recorded": "2026-12-20T15:52:30+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T15:50:44+00:00"
+      "recorded": "2026-12-20T15:52:46+00:00"
     }
   },
   "milestones": [
@@ -502,6 +502,12 @@
           "name": "DirectDraw display mode and refresh queries, filters and callback cancellation",
           "state": "done",
           "evidence": "docs/logs/modes/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "DirectDrawCreateClipper by name and ordinal 7 and HWND clip region queries",
+          "state": "done",
+          "evidence": "docs/logs/clipper/ddraw-i386.log",
           "check": "crossover-offscreen"
         }
       ]

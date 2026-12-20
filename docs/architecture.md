@@ -33,7 +33,7 @@ The host caches one Metal pipeline and rotates through three shared upload buffe
 
 The CPU owns system-memory surfaces. Unclipped copies of equal size retain the row-copy path. Stretching uses a truncated 16.16 increment per axis, matching the observed CrossOver control on the tested ratios. For each destination clip rectangle the code rounds its source footprint outward and recomputes the increment. Source and destination keys are applied to individual samples. The presentation shader remains unchanged.
 
-A scaled or clipped self-copy snapshots the overlapping operation's source rectangle once, before any visible region writes. Explicit clip lists are copied at SetClipList and must contain sorted, non-overlapping horizontal bands. Up to eight returned rectangles fit inline. HWND clip-list enumeration remains open.
+A scaled or clipped self-copy snapshots the overlapping operation's source rectangle once, before any visible region writes. Explicit clip lists are copied at SetClipList and must contain sorted, non-overlapping horizontal bands. Up to eight returned rectangles fit inline.
 
 ### Partial primary updates
 
@@ -80,3 +80,7 @@ A double or triple buffer chain has a ring of stable surface interfaces. Each Ge
 ### Display queries
 
 GetDisplayMode and GetMonitorFrequency query the runner with EnumDisplaySettingsW. EnumDisplayModes snapshots its filter and deduplicates width, height, format and requested refresh rate. It stops immediately when the caller cancels. The mode list describes the runner. Changing display modes remains unsupported.
+
+### Window clip queries
+
+The standalone DirectDrawCreateClipper export and the device method share the same implementation. GetClipList requests a screen-space system region from the runner for each window query, intersects an optional filter and returns the exact RGNDATA byte count. This does not change the Metal presentation path.

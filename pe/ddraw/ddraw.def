@@ -1,3 +1,4 @@
 LIBRARY ddraw
 EXPORTS
     DirectDrawCreate @6
+    DirectDrawCreateClipper @7

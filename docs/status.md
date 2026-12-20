@@ -1,11 +1,11 @@
-# Session 14
+# Session 15
 
-The [display mode probes](compatibility.md#display-mode-queries) matched the CrossOver x86 control in both offscreen guest runs.
+The [window clip probes](compatibility.md#window-clip-queries) verified the standalone export, filtered window bounds and hidden windows.
 
 - Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `tools/audit.sh` and `make progress check-progress`. The visible `make crossover` run passed the control and x86 Stage 0, then lost the x64 presentation timestamp when macOS locked the screen. Remaining visible checks are untested. Rerun with the display awake. The dashboard excludes tasks gated by those checks until they pass again.
-- Next, verify HWND clip lists for hidden, visible and moved windows against the builtin x86 control. Primary flip chains require exclusive mode. No desktop mode changes have been attempted.
+- Next, report only tested DirectDraw capabilities and check legacy structure sizes. Primary flip chains require exclusive mode. No desktop mode changes have been attempted.
 - Palette edits apply on the next Blt to the RGB primary. Indexed primary modes, automatic recoloring on SetEntries and mixed-format offscreen copies remain open.
-- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, HWND clip-list queries, display mode changes and exclusive flips remain open.
+- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, IsClipListChanged, display mode changes and exclusive flips remain open.
 - GetDC and ReleaseDC work only on XRGB32 offscreen surfaces. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
 - Rebuild the PE and host for bridge v4. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
 
