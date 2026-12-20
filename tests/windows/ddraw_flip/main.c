@@ -264,6 +264,7 @@ int test_modes(IDirectDraw *dd,int project);
 int test_chains(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_gdi(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *surface,int project);
 int test_packed(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
+int test_reuse(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectDrawSurface *source);
 int test_primary(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *src,int project);
 int test_stretch(IDirectDraw *dd,int project);
 
@@ -350,8 +351,9 @@ int main(int argc, char **argv) {
     IsWow64Process(GetCurrentProcess(), &wow);
     printf("PE=%u wow64=%d\n",(unsigned)(8*sizeof(void *)),wow);
     int metal = argc==2 && !strcmp(argv[1],"--metal");
-    stress = argc==2 && !strcmp(argv[1],"--async");
-    int hidden = argc==2 && !strcmp(argv[1],"--offscreen");
+    int hiddenStress = argc==2 && !strcmp(argv[1],"--offscreen-async");
+    stress = hiddenStress || (argc==2 && !strcmp(argv[1],"--async"));
+    int hidden = hiddenStress || (argc==2 && !strcmp(argv[1],"--offscreen"));
     project = hidden || stress || (argc==2 && !strcmp(argv[1],"--ddraw"));
     if (argc!=1 && !metal && !project) return 2;
     if (project) SetEnvironmentVariableA("LEGACYMETAL_VERIFY",stress?"0":"1");
@@ -412,6 +414,7 @@ int main(int argc, char **argv) {
     if (ok && !metal) ok=test_packed(win,dd,primary,project);
     if (ok && !metal) ok=test_gdi(win,primary,source,project);
     if (ok && !metal) ok=test_chains(win,dd,primary,project);
+    if (ok && project) ok=test_reuse(win,dd,primary,source);
     if (call && !send_request(LM_CLOSE)) ok = 0;
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);

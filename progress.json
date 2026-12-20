@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Verified keyed offscreen conversions to XRGB32 on x86 and x64. Visible presentation still needs an awake screen.",
+  "session": "Repeated full draws uploaded two source frames in a 30-draw probe. Both offscreen guests and asynchronous x86 passed. The visible suite still requires an awake screen.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T15:56:19+00:00"
+      "recorded": "2026-12-20T15:58:29+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T15:56:18+00:00"
+      "recorded": "2026-12-20T15:58:29+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T15:56:19+00:00"
+      "recorded": "2026-12-20T15:58:29+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T15:56:38+00:00"
+      "recorded": "2026-12-20T15:58:49+00:00"
     }
   },
   "milestones": [
@@ -394,7 +394,7 @@
         },
         {
           "name": "CPU and GPU content versions",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Dirty rectangles and staging readback",
@@ -520,6 +520,12 @@
           "name": "Indexed, RGB555, RGB565 and BGR24 offscreen conversion to XRGB32",
           "state": "done",
           "evidence": "docs/logs/mixed/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "Versioned upload reuse for repeated full-client Blt calls",
+          "state": "done",
+          "evidence": "docs/logs/reuse/ddraw-i386.log",
           "check": "crossover-offscreen"
         }
       ]

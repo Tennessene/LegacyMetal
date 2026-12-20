@@ -360,6 +360,17 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         *out = desc.ddsCaps;
         return DD_OK;
     }
+    void dirty() {
+        frame->stampLo=frame->stampHi=0;
+    }
+    static void stamp(Frame *f) {
+        if (f->stampLo || f->stampHi) return;
+        // Allocate a unique version only when changed storage is actually presented.
+        alignas(8) static LONG64 serial=0;
+        uint64_t value=InterlockedIncrement64(&serial);
+        f->stampLo=uint32_t(value);
+        f->stampHi=uint32_t(value>>32);
+    }
     HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override {
         if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
             return DDERR_UNSUPPORTED;
@@ -368,6 +379,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!frame) return lockPrimary(rect,out,flags);
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
+        if (!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY)) dirty();
         locked = frame+1;
         if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(frame->format),rect->top);
         out->lpSurface = locked;
@@ -480,6 +492,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
+        dirty();
         if (frame->format!=src->frame->format) {
             if (frame->format!=LM_XRGB32) return DDERR_UNSUPPORTED;
             return convertToRGB(dst,src,from,srcKey,dstKey);
@@ -688,6 +701,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
             if (locked || dc) return DDERR_SURFACEBUSY;
             if (!frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
+            dirty();
             return visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
                 for (LONG y=area.top;y<area.bottom;++y) {
                     LONG width=area.right-area.left;
@@ -759,7 +773,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             capacity = bytes;
         }
         auto f = new(staging.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
-                                          sizeof(Frame),box.width*4,0,0,{},box,{}};
+                                          sizeof(Frame),box.width*4,0,0,{},box,{},0,0};
         if (!(flags&DDLOCK_WRITEONLY)) {
             hr = submit(f,client);
             if (FAILED(hr)) return hr;
@@ -797,7 +811,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
 
         // A solid fill has a single source texel, independent of its output size.
         struct { Frame header; DWORD color; } fill = {
-            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{}},fillColor
+            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{},0,0},fillColor
         };
         Frame *f = src ? src->frame : &fill.header;
         if (src && src->indexed()) {
@@ -810,6 +824,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         f->keys={};
         if (!key && !destKey && !crop && EqualRect(dst,&client)) {
             f->op = LM_BLIT;
+            if (src) stamp(f);
             return submit(f,client);
         }
         RECT from = crop ? *crop : (src ? src->bounds() : RECT{0,0,1,1});
@@ -939,6 +954,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!dc) return DDERR_NODC;
         if (dc!=value) return DDERR_INVALIDPARAMS;
         GdiFlush();
+        dirty();
         DeleteDC(dc);
         dc=nullptr;
         return DD_OK;
@@ -1053,7 +1069,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         storage = (Frame *)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,bytes);
         if (!storage) return DDERR_OUTOFMEMORY;
         *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),pitch,0,
-                    format,{},{},{}};
+                    format,{},{},{},0,0};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
     *out = new(std::nothrow) Surface(this,caps,w,h,storage);

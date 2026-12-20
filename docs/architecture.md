@@ -19,14 +19,14 @@ See [pinned sources](references.md).
 
 The game loads the ordinary PE ddraw.dll locally with a native-only override. IDirectDraw, IDirectDrawSurface and IDirectDrawClipper version 1 use the public SDK vtables. Reference counts are atomic. A surface holds its parent, and the primary retains its clipper. This first implementation assumes one submitting thread, one primary, one window and a trusted in-process caller. Concurrent devices and mixed diagnostic and application streams are unsupported.
 
-The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 100-byte version 4 header. Offscreen Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
+The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 108-byte version 5 header. Offscreen Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
 
 The host caches specialized Metal pipelines and rotates through three shared upload buffers. Before overwriting a slot it checks completion of the previous command. A full-screen triangle samples integer source coordinates using nearest-neighbor scaling and forces opaque alpha. Normal full-client submission uses framebuffer-only drawables and returns after commit. Detach drains outstanding commands. Verification mode uses a readable drawable, waits for a presentation timestamp and checks every pixel against the submitted rows. Stage 0 retains its separate v1 CPU expansion and independent expected pattern.
 
 ### Runner boundaries
 
 - bridge/pe.c owns discovery of the Wine Unix dispatcher, with one-time initialization per module. The table still uses index zero. bridge/macdrv.h owns the private x86_64 view layout and lifetime. The host builds for both architectures from the same sources with `make hosts`. The CrossOver harness checks the Intel runner binary and stages only the Intel host.
-- The arm64 artifact is a compile check. Its window adapter fails closed pending ABI inspection on an actual native Wine runner. Confirm module discovery, guest call ABI, both dispatch tables, client view and teardown independently for each translator and guest architecture. Run the v1 probe before v2. FEX and CrossArch selection belongs to the runner.
+- The arm64 artifact is a compile check. Its window adapter fails closed pending ABI inspection on an actual native Wine runner. Confirm module discovery, guest call ABI, both dispatch tables, client view and teardown independently for each translator and guest architecture. Run the v1 probe before the current Stage 1 probe. FEX and CrossArch selection belongs to the runner.
 - Keep the x86 and ordinary x64 DLLs. Consider ARM64EC for x64 only after compatible runner and toolchain tests and matched profiles show appreciable frontend cost. Current timings do not isolate CPU translation overhead.
 
 ### Offscreen stretch and clipping
@@ -88,3 +88,9 @@ The standalone DirectDrawCreateClipper export and the device method share the sa
 ### Capability queries
 
 GetCaps validates both destinations before writing. The DX3, DX5, DX6 and DX7 layouts receive only their declared byte counts. The two reports describe the same tested implementation. There is no separate video-memory allocator, FourCC codec, overlay or Direct3D support. Offscreen Blt completes its CPU work before returning. Primary submission status and lost-surface restoration remain open.
+
+### Full-client upload reuse
+
+Version 5 adds a 64-bit content identifier as two 32-bit words. The PE resets it before any writable offscreen lock, copy or fill and on ReleaseDC. Flip rotates the stamp with the storage. The first full presentation after a write assigns a new identifier. A zero stamp prevents reuse.
+
+The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Indexed uploads additionally compare the saved palette. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A primary read or partial update materializes history and ends this reuse opportunity. Source writes still invalidate the whole upload.

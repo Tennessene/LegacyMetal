@@ -141,7 +141,7 @@ int main() {
     if (handle(&r) || r.reply != ~r.nonce) return 2;
     @autoreleasepool {
         struct { Frame header; uint32_t pixels[6]; } test = {
-            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{},{}},
+            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{},{},0,0},
             {0x123456,0xabcdef,0xff,0x102030,0xabcdef00,0}
         };
         auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -150,6 +150,12 @@ int main() {
         auto target = [device newTextureWithDescriptor:desc];
         if (!valid_frame(&test.header) || !createFrameLibrary() || !target ||
             !encodeFrame(&test.header,target,nil)) return 3;
+        test.header.stampLo=1;
+        if (!encodeFrame(&test.header,target,nil)) return 28;
+        auto saved=cursor;
+        if (!encodeFrame(&test.header,target,nil) || cursor!=saved) return 29;
+        test.header.stampHi=1;
+        if (!encodeFrame(&test.header,target,nil) || cursor==saved) return 30;
         test.header.op=LM_PATCH;
         test.header.source={1,0,2,2};
         test.header.dest={132,88,5,3};
@@ -183,12 +189,17 @@ int main() {
         if (valid_frame(&test.header)) return 5;
 
         struct { Frame header; uint8_t indices[8], palette[256][4]; } indexed = {
-            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{},{}},
+            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{},{},0,0},
             {0,1,255,239,2,0,1,239}, {{1,2,3,0},{50,60,70,0},{100,110,120,0}}
         };
         indexed.palette[255][0]=237;
         auto &f = indexed.header;
+        f.stampLo=2;
         if (!valid_frame(&f) || !encodeFrame(&f,target,nil)) return 11;
+        saved=cursor;
+        if (!encodeFrame(&f,target,nil) || cursor!=saved) return 31;
+        indexed.palette[1][0]=238;
+        if (!encodeFrame(&f,target,nil) || cursor==saved) return 32;
         f.op=LM_PATCH;
         f.source={1,0,2,2};
         f.dest={2,3,7,5};
@@ -212,7 +223,7 @@ int main() {
         if (valid_frame(&f)) return 16;
 
         struct { Frame header; uint16_t pixels[8]; } rgb = {
-            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{},{}},
+            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{},{},0,0},
             {0x8000,0x7c00,0xffff,0xdead,0x1234,0x07e0,0x001f,0xbeef}
         };
         auto &r16 = rgb.header;
@@ -236,7 +247,7 @@ int main() {
             r16.size+=4;
         }
         struct { Frame header; uint8_t pixels[32]; } bgr = {
-            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{},{}},{}
+            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{},{},0,0},{}
         };
         for (unsigned i=0;i<sizeof bgr.pixels;i++) bgr.pixels[i]=i*7;
         auto &f24=bgr.header;

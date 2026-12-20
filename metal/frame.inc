@@ -207,8 +207,6 @@ static bool readPrimary(Frame *f) {
 }
 
 static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> drawable) {
-    auto &slot = uploads[cursor % 3];
-    if (!slot.finish()) return false;
     const bool patch = f->op==LM_PATCH;
     Box src = patch ? f->source : Box{0,0,f->src_width,f->src_height};
     const bool indexed = f->format==LM_INDEX8;
@@ -216,16 +214,26 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     auto pixels = (const uint8_t *)f + f->offset + src.y*f->pitch + src.x*bpp;
     auto palette = (const uint8_t *)f + f->size - prefix;
     unsigned rowBytes = src.width*bpp, length = prefix+rowBytes*src.height;
-    if (slot.buffer.length < length)
-        slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
-    if (!slot.buffer) return false;
-    // Keep the palette and its indices together through deferred primary reads.
-    auto data = (uint8_t *)slot.buffer.contents;
-    if (indexed) memcpy(data,palette,prefix);
-    data += prefix;
-    if (rowBytes==f->pitch) memcpy(data,pixels,length-prefix);
-    else for (unsigned y=0;y<src.height;y++)
-        memcpy(data+y*rowBytes,pixels+y*f->pitch,rowBytes);
+    // An immutable upload can be read repeatedly on the same queue. Only writers wait.
+    bool reuse = !patch && lastFull && (f->stampLo || f->stampHi) &&
+                 f->stampLo==lastLayout.stampLo && f->stampHi==lastLayout.stampHi &&
+                 f->format==lastLayout.format && f->src_width==lastLayout.src_width &&
+                 f->src_height==lastLayout.src_height;
+    if (reuse && indexed) reuse = !memcmp(lastFull->buffer.contents,palette,prefix);
+    auto &slot = reuse ? *lastFull : uploads[cursor];
+    if (!reuse) {
+        if (!slot.finish()) return false;
+        if (slot.buffer.length < length)
+            slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
+        if (!slot.buffer) return false;
+        // Keep the palette and its indices together through deferred primary reads.
+        auto data = (uint8_t *)slot.buffer.contents;
+        if (indexed) memcpy(data,palette,prefix);
+        data += prefix;
+        if (rowBytes==f->pitch) memcpy(data,pixels,length-prefix);
+        else for (unsigned y=0;y<src.height;y++)
+            memcpy(data+y*rowBytes,pixels+y*f->pitch,rowBytes);
+    }
     auto cmd = [queue commandBuffer];
     auto renderTarget = patch ? materialize(cmd,*f) : target;
     if (!renderTarget) return false;
@@ -237,7 +245,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     if (patch && !transfer(cmd,renderTarget,target)) return false;
 
     auto submitted = [&] {
-        cursor = (cursor+1)%3;
+        if (!reuse) cursor = (cursor+1)%3;
         if (patch) remember(renderTarget,cmd);
         else {
             history = nil;
@@ -247,7 +255,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     };
     if (!f->verify) {
         slot.last = cmd;
-        [cmd presentDrawable:drawable];
+        if (drawable) [cmd presentDrawable:drawable];
         [cmd commit];
         submitted();
         return true;
@@ -327,7 +335,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         memcpy(reference.data()+y*refWidth,actual+y*stride,refWidth*4);
     fprintf(stderr,"%s %.6f %ux%u exact=%u first=%08x upload=%u\n",
             !drawable?"offscreen":patch?"updated":"presented",
-            time,f->width,f->height,f->width*f->height,actual[0],length);
+            time,f->width,f->height,f->width*f->height,actual[0],reuse ? 0 : length);
     return true;
 }
 
@@ -365,7 +373,6 @@ static bool submitFrame(Frame *f) {
     }
 #ifdef LM_OFFSCREEN_TEST
     // Test-only host. Never request a drawable or report a presentation timestamp.
-    if (!f->verify) return false;
     if (f->op==LM_READ) return readPrimary(f);
     auto desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
                         width:f->width height:f->height mipmapped:NO];

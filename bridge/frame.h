@@ -6,7 +6,7 @@
 // Indexed frames end with 256 four-byte RGB and flag entries. All rectangles are half-open.
 // LM_BLIT scales the entire source to the client. LM_PATCH uses clipped boxes.
 // LM_READ returns the requested client box in tightly packed rows.
-enum { LM_FRAME_VERSION=4, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_MAX_DIM=4096 };
+enum { LM_FRAME_VERSION=5, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_MAX_DIM=4096 };
 enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
@@ -21,11 +21,13 @@ typedef struct {
     uint32_t offset, pitch, verify, format;
     Box source, dest;
     FrameKeys keys;
+    // A zero stamp disables upload reuse. Two words preserve four-byte ABI alignment.
+    uint32_t stampLo, stampHi;
 } Frame;
 #ifdef __cplusplus
-static_assert(sizeof(Frame)==100 && alignof(Frame)==4 && offsetof(Frame, source)==48);
+static_assert(sizeof(Frame)==108 && alignof(Frame)==4 && offsetof(Frame, source)==48);
 #else
-_Static_assert(sizeof(Frame)==100 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
+_Static_assert(sizeof(Frame)==108 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
 #endif
 
 static inline uint32_t pixel_bytes(uint32_t format) {

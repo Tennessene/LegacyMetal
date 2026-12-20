@@ -23,13 +23,13 @@ run() {
     head -8 "$base/$label.log"
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
-    if [[ $offscreen == 1 ]]; then
-        test "$(grep -c '^offscreen ' "$base/$label.log")" = 58
+    if [[ $offscreen == 1 && $label == ddraw-* ]]; then
+        test "$(grep -c '^offscreen ' "$base/$label.log")" = 65
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=32; fi
+        if [[ $label == ddraw-* ]]; then frames=39; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -65,6 +65,7 @@ run() {
         grep -q 'PASS primary combined key overrides' "$base/$label.log"
         test "$(grep -c 'source key before conversion' "$base/$label.log")" = 3
         grep -q 'PASS indexed to XRGB32 keyed BltFast' "$base/$label.log"
+        grep -q 'PASS repeated full draws and invalidation' "$base/$label.log"
         grep -q 'PASS primary sublock' "$base/$label.log"
         grep -q 'PASS primary resize' "$base/$label.log"
         grep -q 'PASS primary shrink' "$base/$label.log"
@@ -78,6 +79,8 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
+        test "$(grep -c 'upload=0$' "$base/$label.log")" = 30
+        test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
         local update=updated
         if [[ $offscreen == 1 ]]; then
             update=offscreen
@@ -147,4 +150,8 @@ for arch in i386 x86_64; do
     run "$label" --dll ddraw=n "$base/$arch/probe.exe" "$mode"
 
 done
-if [[ $offscreen == 0 ]]; then run async --dll ddraw=n "$base/i386/probe.exe" --async; fi
+if [[ $offscreen == 0 ]]; then
+    run async --dll ddraw=n "$base/i386/probe.exe" --async
+else
+    run async --dll ddraw=n "$base/i386/probe.exe" --offscreen-async
+fi

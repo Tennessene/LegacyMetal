@@ -210,3 +210,43 @@ int test_primary(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *src,in
     free(expected);
     return ok;
 }
+
+// Each draw is compared with the live source by the verification host.
+// The last lock also exercises deferred reads with asynchronous submission.
+int test_reuse(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectDrawSurface *source) {
+    RECT client;
+    CHECK(client_rect(win,&client));
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=3,.dwHeight=2};
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    IDirectDrawSurface *s=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&s,NULL));
+    DDBLTFX fx={.dwSize=sizeof fx};
+    for (int step=0;step<7;step++) {
+        if (step==0 || step==2) {
+            fx.dwFillColor=0x593102+step;
+            OK(IDirectDrawSurface_Blt(s,NULL,NULL,NULL,DDBLT_COLORFILL,&fx));
+        } else if (step==1 || step==5) {
+            DDSURFACEDESC l={.dwSize=sizeof l};
+            OK(IDirectDrawSurface_Lock(s,NULL,&l,step==1?DDLOCK_READONLY:DDLOCK_WAIT,NULL));
+            if (step==5) *(DWORD *)l.lpSurface=0x123457;
+            OK(IDirectDrawSurface_Unlock(s,NULL));
+        } else if (step==3) {
+            HDC dc;
+            OK(IDirectDrawSurface_GetDC(s,&dc));
+            CHECK(SetPixelV(dc,0,0,RGB(234,120,78)));
+            OK(IDirectDrawSurface_ReleaseDC(s,dc));
+        } else if (step==4) {
+            RECT crop={1,1,4,3};
+            OK(IDirectDrawSurface_BltFast(s,0,0,source,&crop,DDBLTFAST_WAIT));
+        }
+        OK(IDirectDrawSurface_Blt(primary,&client,s,NULL,DDBLT_WAIT,NULL));
+    }
+    IDirectDrawSurface_Release(s);
+    RECT one={client.left,client.top,client.left+1,client.top+1};
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    OK(IDirectDrawSurface_Lock(primary,&one,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    CHECK((*(DWORD *)l.lpSurface&0xffffff)==0x123457);
+    OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
+    puts("PASS repeated full draws and invalidation after fill, GDI, BltFast and Lock");
+    return 1;
+}

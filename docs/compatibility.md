@@ -117,3 +117,9 @@ The [control](logs/caps/control.log), [x86](logs/caps/ddraw-i386.log) and [x64](
 ## Offscreen conversion to XRGB32
 
 The [control](logs/mixed/control.log), [x86](logs/mixed/ddraw-i386.log) and [x64](logs/mixed/ddraw-x86_64.log) runs matched 85 full-copy samples each for RGB555, RGB565 and BGR24. Keyed stretches matched for BGR24. The control copied the four transparent samples in both 16-bit layouts. LegacyMetal compares the original source value before conversion, preserving the destination at those positions. Both project guests also checked indexed BltFast with a changed palette and source key. Native Windows comparison remains open.
+
+## Full-client upload reuse
+
+In the first 30 draws of the 160×120 probe the source changes once, halfway through. The [previous x86](logs/mixed/ddraw-i386.log) and [previous x64](logs/mixed/ddraw-x86_64.log) runs each copied 2,304,000 bytes to Metal. The [new x86](logs/reuse/ddraw-i386.log) and [new x64](logs/reuse/ddraw-x86_64.log) runs each copied 153,600 bytes. All 30 draws were still rendered and compared, including a resize. This measures transfer bytes for a specific workload. It gives no game frame-rate estimate.
+
+The same probes checked invalidation after fills, writable locks, GDI changes and BltFast. The [native probe](logs/reuse/native.log) additionally changed only the high word of a content identifier and only the palette of an indexed frame. The [offscreen asynchronous x86 run](logs/reuse/async.log) exercised slot reuse and readback after releasing the source. Visible version 5 presentation still needs verification.
