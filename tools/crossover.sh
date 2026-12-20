@@ -26,6 +26,8 @@ run() {
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
     if [[ $label == control || $label == ddraw-* ]]; then
+        grep -q 'PASS sprite keys, overrides and removal' "$base/$label.log"
+        grep -q 'PASS composited sprite 19200 pixels' "$base/$label.log"
         grep -q 'PASS horizontal and vertical overlap' "$base/$label.log"
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi

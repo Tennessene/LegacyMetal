@@ -64,6 +64,96 @@ static int local_dll(HMODULE dll) {
     return 1;
 }
 
+// Seven pixels exercise both range endpoints and the unused XRGB byte.
+static int sprite_row(IDirectDrawSurface *surface, const DWORD *values, int write) {
+    RECT line={0,0,7,1};
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    DWORD mode=write ? DDLOCK_WRITEONLY : DDLOCK_READONLY;
+    HR(IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL));
+    DWORD *pixels=l.lpSurface;
+    if (write) memcpy(pixels,values,7*sizeof(DWORD));
+    int match=!memcmp(pixels,values,7*sizeof(DWORD));
+    if (!write) {
+        printf("sprite");
+        for (int i=0;i<7;i++) printf(" %08lx",pixels[i]);
+        puts("");
+    }
+    HR(IDirectDrawSurface_Unlock(surface,l.lpSurface));
+    return match;
+}
+
+static int color_keys(IDirectDrawSurface *a,IDirectDrawSurface *b) {
+    const DWORD input[]={1,2,3,4,5,0xff000002,6};
+    const DWORD background[]={2,9,8,7,1,2,4};
+    const DWORD keyed[]={1,9,3,4,5,2,6};
+    const DWORD ranged[]={1,9,8,7,5,2,6};
+    const DWORD dest[]={1,9,8,7,1,0xff000002,4};
+    const DWORD both[]={1,9,8,7,1,2,4};
+    const DWORD override[]={1,9,8,7,1,0xff000002,6};
+    DDCOLORKEY key={2,4}, result={0};
+    RECT line={0,0,7,1};
+    CHECK(sprite_row(a,input,1));
+    CHECK(IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result)==DDERR_NOCOLORKEY);
+    CHECK(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRC,NULL)==DDERR_INVALIDPARAMS);
+    CHECK(IDirectDrawSurface_SetColorKey(a,0,&key)==DDERR_INVALIDPARAMS);
+    CHECK(IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT|DDCKEY_DESTBLT,&key)==DDERR_INVALIDPARAMS);
+    HR(IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT,&key));
+    CHECK(IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT|DDCKEY_COLORSPACE,&key)==DDERR_NOCOLORKEYHW);
+    HR(IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result));
+    CHECK(result.dwColorSpaceLowValue==2 && result.dwColorSpaceHighValue==2);
+    DDSURFACEDESC d={.dwSize=sizeof d};
+    HR(IDirectDrawSurface_GetSurfaceDesc(a,&d));
+    CHECK((d.dwFlags&DDSD_CKSRCBLT) && d.ddckCKSrcBlt.dwColorSpaceHighValue==2);
+    HR(IDirectDrawSurface_SetColorKey(b,DDCKEY_DESTBLT,&key));
+    HR(IDirectDrawSurface_GetColorKey(b,DDCKEY_DESTBLT,&result));
+    CHECK(result.dwColorSpaceLowValue==2 && result.dwColorSpaceHighValue==2);
+    DDBLTFX fx={.dwSize=sizeof fx};
+    fx.ddckSrcColorkey=fx.ddckDestColorkey=key;
+    CHECK(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRCOVERRIDE,NULL)==DDERR_INVALIDPARAMS);
+    CHECK(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRCOVERRIDE|DDBLT_KEYSRC,&fx)==DDERR_INVALIDPARAMS);
+    for (int fast=0;fast<2;fast++) {
+        CHECK(sprite_row(b,background,1));
+        if (fast) HR(IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_SRCCOLORKEY|DDBLTFAST_WAIT));
+        else HR(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRC|DDBLT_WAIT,NULL));
+        CHECK(sprite_row(b,keyed,0));
+
+        CHECK(sprite_row(b,background,1));
+        if (fast) HR(IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_DESTCOLORKEY|DDBLTFAST_WAIT));
+        else HR(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYDEST|DDBLT_WAIT,NULL));
+        if (!sprite_row(b,dest,0)) {
+            CHECK(!project && sprite_row(b,background,0));
+            puts("DIVERGENCE builtin skipped stored destination key");
+        }
+        // Exercise both keys with identical destination metadata on both surfaces.
+        HR(IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,&key));
+        CHECK(sprite_row(b,background,1));
+        if (fast) HR(IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY));
+        else HR(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRC|DDBLT_KEYDEST,NULL));
+        CHECK(sprite_row(b,both,0));
+        HR(IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,NULL));
+    }
+    CHECK(sprite_row(b,background,1));
+    HR(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRCOVERRIDE,&fx));
+    CHECK(sprite_row(b,ranged,0));
+    CHECK(sprite_row(b,background,1));
+    HR(IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYDESTOVERRIDE,&fx));
+    CHECK(sprite_row(b,override,0));
+    HR(IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result));
+    CHECK(result.dwColorSpaceHighValue==2);
+    if (project) {
+        RECT from={0,0,6,1},to={1,0,7,1};
+        const DWORD shifted[]={1,1,3,3,4,5,6};
+        HR(IDirectDrawSurface_Blt(a,&to,a,&from,DDBLT_KEYSRC,NULL));
+        CHECK(sprite_row(a,shifted,0));
+    }
+    HR(IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT,NULL));
+    HR(IDirectDrawSurface_SetColorKey(b,DDCKEY_DESTBLT,NULL));
+    CHECK(IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result)==DDERR_NOCOLORKEY);
+    CHECK(IDirectDrawSurface_GetColorKey(b,DDCKEY_DESTBLT,&result)==DDERR_NOCOLORKEY);
+    puts("PASS sprite keys, overrides and removal");
+    return 1;
+}
+
 static int offscreen(void) {
     DDSURFACEDESC d = {.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,
                        .dwWidth=7,.dwHeight=3};
@@ -126,9 +216,44 @@ static int offscreen(void) {
         CHECK(IDirectDrawSurface_Blt(b,NULL,a,NULL,0,NULL)==DDERR_SURFACEBUSY);
         HR(IDirectDrawSurface_Unlock(a,l.lpSurface));
     }
+    CHECK(color_keys(a,b));
     CHECK(IDirectDrawSurface_Release(a)==0);
     CHECK(IDirectDrawSurface_Release(b)==0);
     puts("PASS rectangular lock, color fill and BltFast");
+    return 1;
+}
+
+// Composite a two-color sprite across both seams of the existing four-color pattern.
+static int composite_sprite(void) {
+    enum { W=16,H=16,X=WIDTH/3-W/2,Y=HEIGHT*2/5-H/2 };
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,
+                     .dwWidth=W,.dwHeight=H};
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    IDirectDrawSurface *sprite=NULL;
+    HR(IDirectDraw_CreateSurface(dd,&d,&sprite,NULL));
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    HR(IDirectDrawSurface_Lock(sprite,NULL,&l,DDLOCK_WAIT,NULL));
+    for (int y=0;y<H;y++) {
+        DWORD *row=(DWORD *)((char *)l.lpSurface+y*l.lPitch);
+        for (int x=0;x<W;x++) row[x]=(x==y || x+y==W-1) ? 0xffffff : 0xff00ff;
+    }
+    HR(IDirectDrawSurface_Unlock(sprite,l.lpSurface));
+    DDCOLORKEY transparent={0xff00ff,0xff00ff};
+    HR(IDirectDrawSurface_SetColorKey(sprite,DDCKEY_SRCBLT,&transparent));
+    HR(IDirectDrawSurface_BltFast(source,X,Y,sprite,NULL,DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY));
+    CHECK(IDirectDrawSurface_Release(sprite)==0);
+    HR(IDirectDrawSurface_Lock(source,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    for (int y=0;y<HEIGHT;y++) {
+        DWORD *row=(DWORD *)((char *)l.lpSurface+y*l.lPitch);
+        for (int x=0;x<WIDTH;x++) {
+            int dx=x-X, dy=y-Y;
+            int opaque=dx>=0 && dy>=0 && dx<W && dy<H && (dx==dy || dx+dy==W-1);
+            DWORD expected=opaque ? 0xffffff : req.pixels[y][x]&0xffffff;
+            CHECK((row[x]&0xffffff)==expected);
+        }
+    }
+    HR(IDirectDrawSurface_Unlock(source,l.lpSurface));
+    puts("PASS composited sprite 19200 pixels");
     return 1;
 }
 
@@ -178,6 +303,7 @@ static int control(HWND win) {
     }
     HR(IDirectDrawSurface_Unlock(source,lock.lpSurface));
     if (project) CHECK(IDirectDrawSurface_Unlock(source,NULL)==DDERR_NOTLOCKED);
+    if (ok && !stress) CHECK(composite_sprite());
     return ok;
 }
 

@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "Verified overlapping copies, rectangular locks, fills and unkeyed BltFast on XRGB32 offscreen surfaces in CrossOver.",
+  "session": "Verified transparent XRGB32 sprites in CrossOver on x86 and x64. Stored destination keys differ from the builtin control.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:04+00:00"
+      "recorded": "2026-12-20T06:23:35+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:04+00:00"
+      "recorded": "2026-12-20T06:23:35+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:04+00:00"
+      "recorded": "2026-12-20T06:23:35+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:46+00:00"
+      "recorded": "2026-12-20T06:24:18+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:46+00:00"
+      "recorded": "2026-12-20T06:24:18+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:46+00:00"
+      "recorded": "2026-12-20T06:24:18+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:46+00:00"
+      "recorded": "2026-12-20T06:24:18+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:46+00:00"
+      "recorded": "2026-12-20T06:24:18+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:46+00:00"
+      "recorded": "2026-12-20T06:24:18+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T06:13:46+00:00"
+      "recorded": "2026-12-20T06:24:18+00:00"
     }
   },
   "milestones": [
@@ -310,11 +310,13 @@
         },
         {
           "name": "Source and destination color keys",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Keyed sprite tests",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/keys/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "8-bit indexed surfaces",
@@ -421,6 +423,12 @@
           "state": "done",
           "evidence": "docs/logs/offscreen/ddraw-i386.log",
           "check": "ddraw-i386"
+        },
+        {
+          "name": "XRGB32 offscreen source and destination keys, overrides and removal",
+          "state": "done",
+          "evidence": "docs/logs/keys/ddraw-x86_64.log",
+          "check": "ddraw-x86_64"
         }
       ]
     },
@@ -1161,6 +1169,46 @@
         {
           "name": "Schnitzel engine exit tests",
           "state": "untested"
+        },
+        {
+          "name": "Verify game editions, patches, loaded DLLs and actual presentation backends",
+          "state": "pending"
+        },
+        {
+          "name": "Document reversible game setups, scenes and result collection by API family",
+          "state": "pending"
+        },
+        {
+          "name": "Run matched WineD3D and DirectDraw controls and an isolated Glide wrapper control",
+          "state": "pending"
+        },
+        {
+          "name": "Match hardware, CPU translator, power, settings and VSync and compare visual accuracy first",
+          "state": "pending"
+        },
+        {
+          "name": "Separate cold-start stutter and alternate three warm runs per backend over a fixed scene",
+          "state": "pending"
+        },
+        {
+          "name": "Compare median FPS, 1% lows, p99 frame time, variability and capped pacing",
+          "state": "pending"
+        },
+        {
+          "name": "Collect load time, utilization, memory, power and stability where available",
+          "state": "pending"
+        },
+        {
+          "name": "Publish sanitized comparison results with revisions, settings and measurement tools",
+          "state": "pending"
+        },
+        {
+          "name": "Reduce reproducible game failures to probes before optimization",
+          "state": "pending"
+        },
+        {
+          "name": "Isolated DXVK, D7VK or dgVoodoo2 comparison controls",
+          "state": "optional"
         }
       ]
     }

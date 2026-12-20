@@ -184,16 +184,85 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     DWORD *pixel(LONG x, LONG y) const {
         return reinterpret_cast<DWORD *>(frame+1) + y*desc.dwWidth + x;
     }
-    HRESULT copy(RECT dst, Surface *src, RECT from) {
+    HRESULT WINAPI SetColorKey(DWORD flags, DDCOLORKEY *key) override {
+        const DWORD type = flags & ~DDCKEY_COLORSPACE;
+        if (type == DDCKEY_SRCOVERLAY || type == DDCKEY_DESTOVERLAY) return DDERR_UNSUPPORTED;
+        if (type != DDCKEY_SRCBLT && type != DDCKEY_DESTBLT) return DDERR_INVALIDPARAMS;
+        const bool src = type == DDCKEY_SRCBLT;
+        const DWORD bit = src ? DDSD_CKSRCBLT : DDSD_CKDESTBLT;
+        auto &stored = src ? desc.ddckCKSrcBlt : desc.ddckCKDestBlt;
+        if (!key) {
+            desc.dwFlags &= ~bit;
+            stored = {};
+            return DD_OK;
+        }
+        // Stored keys are single colors. Blt overrides can specify inclusive ranges.
+        if ((flags & DDCKEY_COLORSPACE) && key->dwColorSpaceLowValue != key->dwColorSpaceHighValue)
+            return DDERR_NOCOLORKEYHW;
+        stored = {key->dwColorSpaceLowValue,key->dwColorSpaceLowValue};
+        desc.dwFlags |= bit;
+        return DD_OK;
+    }
+    HRESULT WINAPI GetColorKey(DWORD flags, DDCOLORKEY *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        if (flags == DDCKEY_SRCOVERLAY || flags == DDCKEY_DESTOVERLAY) return DDERR_UNSUPPORTED;
+        if (flags != DDCKEY_SRCBLT && flags != DDCKEY_DESTBLT) return DDERR_INVALIDPARAMS;
+        const bool src = flags == DDCKEY_SRCBLT;
+        if (!(desc.dwFlags & (src ? DDSD_CKSRCBLT : DDSD_CKDESTBLT))) return DDERR_NOCOLORKEY;
+        *out = src ? desc.ddckCKSrcBlt : desc.ddckCKDestBlt;
+        return DD_OK;
+    }
+    static bool match(DWORD pixel, const DDCOLORKEY &key) {
+        const DWORD rgb = pixel & 0xffffffu;
+        return rgb >= key.dwColorSpaceLowValue && rgb <= key.dwColorSpaceHighValue;
+    }
+    template<bool useSrc, bool useDest>
+    static void keyedRow(DWORD *out, const DWORD *in, LONG width, bool backwards,
+                         const DDCOLORKEY *src, const DDCOLORKEY *dst) {
+        for (LONG i=0; i<width; ++i) {
+            const LONG x = backwards ? width-1-i : i;
+            const DWORD color = in[x];
+            if constexpr (useSrc) if (match(color,*src)) continue;
+            if constexpr (useDest) if (!match(out[x],*dst)) continue;
+            out[x] = color;
+        }
+    }
+    HRESULT copy(RECT dst, Surface *src, RECT from, DWORD flags, const DDBLTFX *fx) {
+        const DDCOLORKEY *srcKey = nullptr, *dstKey = nullptr;
+        if (flags & DDBLT_KEYSRC) {
+            if (!(src->desc.dwFlags & DDSD_CKSRCBLT)) return DDERR_INVALIDPARAMS;
+            srcKey = &src->desc.ddckCKSrcBlt;
+        }
+        if (flags & DDBLT_KEYDEST) {
+            if (!(desc.dwFlags & DDSD_CKDESTBLT)) return DDERR_INVALIDPARAMS;
+            dstKey = &desc.ddckCKDestBlt;
+        }
+        if (flags & (DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE)) {
+            if (!fx || fx->dwSize != sizeof *fx) return DDERR_INVALIDPARAMS;
+            if (flags & DDBLT_KEYSRCOVERRIDE) {
+                if (srcKey) return DDERR_INVALIDPARAMS;
+                srcKey = &fx->ddckSrcColorkey;
+            }
+            if (flags & DDBLT_KEYDESTOVERRIDE) {
+                if (dstKey) return DDERR_INVALIDPARAMS;
+                dstKey = &fx->ddckDestColorkey;
+            }
+        }
         if (!contains(dst) || !src->contains(from)) return DDERR_INVALIDRECT;
         const LONG width = dst.right-dst.left, height = dst.bottom-dst.top;
         if (width != from.right-from.left || height != from.bottom-from.top)
             return DDERR_UNSUPPORTED;
         // For a downward self-copy preserve unread rows. memmove covers shared rows.
         const bool reverse = src==this && dst.top>from.top && dst.top<from.bottom;
+        const bool backwards = src==this && dst.top==from.top && dst.left>from.left;
         for (LONG i=0;i<height;++i) {
             LONG y = reverse ? height-1-i : i;
-            memmove(pixel(dst.left,dst.top+y),src->pixel(from.left,from.top+y),width*sizeof(DWORD));
+            DWORD *out = pixel(dst.left,dst.top+y);
+            const DWORD *in = src->pixel(from.left,from.top+y);
+            if (!srcKey && !dstKey) memmove(out,in,width*sizeof(DWORD));
+            else if (!dstKey) keyedRow<true,false>(out,in,width,backwards,srcKey,nullptr);
+            else if (!srcKey) keyedRow<false,true>(out,in,width,backwards,nullptr,dstKey);
+            else keyedRow<true,true>(out,in,width,backwards,srcKey,dstKey);
         }
         return DD_OK;
     }
@@ -209,18 +278,23 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     HRESULT WINAPI BltFast(DWORD x,DWORD y,IDirectDrawSurface *src,RECT *rect,DWORD flags) override {
-        if (!frame || flags & ~DDBLTFAST_WAIT) return DDERR_UNSUPPORTED;
+        if (!frame || flags & ~(DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY)) return DDERR_UNSUPPORTED;
         if (clipper) return DDERR_BLTFASTCANTCLIP;
         Surface *source;
         HRESULT hr = validateSource(src,&source);
         if (FAILED(hr)) return hr;
         RECT from = rect ? *rect : source->bounds();
         if (!source->contains(from) || x>=desc.dwWidth || y>=desc.dwHeight) return DDERR_INVALIDRECT;
+        DWORD keys = 0;
+        if (flags & DDBLTFAST_SRCCOLORKEY) keys |= DDBLT_KEYSRC;
+        if (flags & DDBLTFAST_DESTCOLORKEY) keys |= DDBLT_KEYDEST;
         return copy({(LONG)x,(LONG)y,(LONG)x+from.right-from.left,(LONG)y+from.bottom-from.top},
-                    source,from);
+                    source,from,keys,nullptr);
     }
     HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
-        if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL)) return DDERR_UNSUPPORTED;
+        constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
+        if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL|keys)) return DDERR_UNSUPPORTED;
+        if ((flags & keys) && (!frame || (flags & DDBLT_COLORFILL))) return DDERR_UNSUPPORTED;
         if (frame && clipper) return DDERR_UNSUPPORTED;
         if (flags & DDBLT_COLORFILL) {
             if (!frame) return DDERR_UNSUPPORTED;
@@ -235,7 +309,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         Surface *source;
         HRESULT hr = validateSource(src,&source);
         if (FAILED(hr)) return hr;
-        if (frame) return copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds());
+        if (frame) return copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx);
         if (!dst || rect) return DDERR_UNSUPPORTED;
         HWND window = nullptr;
         if (!clipper || FAILED(clipper->GetHWnd(&window)) || window != draw->hwnd)
@@ -270,7 +344,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(Flip,IDirectDrawSurface *,DWORD)
     STUB(GetAttachedSurface,DDSCAPS *,IDirectDrawSurface **)
     STUB(GetBltStatus,DWORD)
-    STUB(GetColorKey,DWORD,DDCOLORKEY *)
     STUB(GetDC,HDC *)
     STUB(GetFlipStatus,DWORD)
     STUB(GetOverlayPosition,LONG *,LONG *)
@@ -278,7 +351,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(Initialize,IDirectDraw *,DDSURFACEDESC *)
     STUB(ReleaseDC,HDC)
     STUB(Restore)
-    STUB(SetColorKey,DWORD,DDCOLORKEY *)
     STUB(SetOverlayPosition,LONG,LONG)
     STUB(SetPalette,IDirectDrawPalette *)
     STUB(UpdateOverlay,RECT *,IDirectDrawSurface *,RECT *,DWORD,DDOVERLAYFX *)
