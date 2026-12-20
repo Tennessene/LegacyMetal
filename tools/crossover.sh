@@ -34,6 +34,7 @@ run() {
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
     if [[ $label == ddraw-* || $label == async || $label == control ]]; then
+        grep -q 'PASS current mode, frequency, filters and callback cancellation' "$base/$label.log"
         grep -q 'PASS primary edges' "$base/$label.log"
         grep -q 'PASS primary offset stretch' "$base/$label.log"
         grep -q 'PASS primary write-only lock' "$base/$label.log"

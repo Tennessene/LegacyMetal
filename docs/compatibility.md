@@ -101,3 +101,7 @@ The [builtin control](logs/chains/control.log), offscreen Metal [x86](logs/chain
 The builtin control rejected creation of a primary flip chain in normal cooperative mode with DDERR_NOEXCLUSIVEMODE. Exclusive mode remains untested.
 
 The display turned off during the [x64 Stage 0 run](logs/chains/metal64.log), which failed its presentation timestamp check. The remaining visible probes did not run. A separate test build used a hidden HWND and private Metal textures to compare 58 complete frames on each guest architecture. Those checks cover rendering and readback only.
+
+## Display mode queries
+
+The [x86 control](logs/modes/control.log), [x86](logs/modes/ddraw-i386.log) and [x64](logs/modes/ddraw-x86_64.log) probes reported 42 modes and a 1470×956 XRGB32 desktop at 60 Hz on this machine. They checked current-mode matching, refresh filtering, an impossible width, callback cancellation and creating an offscreen surface with the current pixel format. These values depend on the runner and monitor. No display settings changed.

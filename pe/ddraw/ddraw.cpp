@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include "../../bridge/frame.h"
+#include "modes.h"
 
 // Each class has one COM identity. No extra virtual methods in SDK vtables.
 template<class Derived, class Interface, const IID *iid>
@@ -174,14 +175,30 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
         return DD_OK;
     }
     STUB(DuplicateSurface,IDirectDrawSurface *,IDirectDrawSurface **)
-    STUB(EnumDisplayModes,DWORD,DDSURFACEDESC *,void *,LPDDENUMMODESCALLBACK)
+    HRESULT WINAPI EnumDisplayModes(DWORD flags,DDSURFACEDESC *filter,void *ctx,
+                                    LPDDENUMMODESCALLBACK cb) override {
+        return enumerateModes(flags,filter,ctx,cb);
+    }
     STUB(EnumSurfaces,DWORD,DDSURFACEDESC *,void *,LPDDENUMSURFACESCALLBACK)
     STUB(FlipToGDISurface)
     STUB(GetCaps,DDCAPS *,DDCAPS *)
-    STUB(GetDisplayMode,DDSURFACEDESC *)
+    HRESULT WINAPI GetDisplayMode(DDSURFACEDESC *out) override {
+        if (!out || out->dwSize!=sizeof *out) return DDERR_INVALIDPARAMS;
+        Mode current{};
+        if (!current.load(ENUM_CURRENT_SETTINGS,true) || current.format==LM_FORMAT_COUNT)
+            return DDERR_UNSUPPORTEDMODE;
+        *out=current.describe();
+        return DD_OK;
+    }
     STUB(GetFourCCCodes,DWORD *,DWORD *)
     STUB(GetGDISurface,IDirectDrawSurface **)
-    STUB(GetMonitorFrequency,DWORD *)
+    HRESULT WINAPI GetMonitorFrequency(DWORD *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        Mode current{};
+        if (!current.load(ENUM_CURRENT_SETTINGS,true) || current.hz<2) return DDERR_UNSUPPORTED;
+        *out=current.hz;
+        return DD_OK;
+    }
     STUB(GetScanLine,DWORD *)
     STUB(GetVerticalBlankStatus,BOOL *)
     STUB(Initialize,GUID *)
@@ -248,26 +265,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         desc.dwWidth = w;
         desc.dwHeight = h;
         desc.lPitch = frame ? frame->pitch : w*4;
-        auto &p = desc.ddpfPixelFormat;
-        p.dwSize = sizeof p;
-        if (indexed()) {
-            p.dwFlags = DDPF_RGB | DDPF_PALETTEINDEXED8;
-            p.dwRGBBitCount = 8;
-            return;
-        }
-        p.dwFlags = DDPF_RGB;
-        if (frame && pixel_bytes(frame->format)==2) {
-            bool six = frame->format==LM_RGB565;
-            p.dwRGBBitCount = 16;
-            p.dwRBitMask = six ? 0xf800 : 0x7c00;
-            p.dwGBitMask = six ? 0x07e0 : 0x03e0;
-            p.dwBBitMask = 0x001f;
-            return;
-        }
-        p.dwRGBBitCount = frame && frame->format==LM_BGR24 ? 24 : 32;
-        p.dwRBitMask = 0xff0000;
-        p.dwGBitMask = 0xff00;
-        p.dwBBitMask = 0xff;
+        desc.ddpfPixelFormat=pixelFormat(frame ? frame->format : DWORD(LM_XRGB32));
     }
     ~Surface() {
         if (call) {
@@ -923,9 +921,9 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
             if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
             if (p.dwRGBBitCount==8 && (p.dwFlags & ~DDPF_RGB)==DDPF_PALETTEINDEXED8)
                 format = LM_INDEX8;
-            else if (p.dwFlags==DDPF_RGB && p.dwRGBBitCount==24 && p.dwRBitMask==0xff0000 &&
-                     p.dwGBitMask==0xff00 && p.dwBBitMask==0xff)
-                format = LM_BGR24;
+            else if (p.dwFlags==DDPF_RGB && (p.dwRGBBitCount==24 || p.dwRGBBitCount==32) &&
+                     p.dwRBitMask==0xff0000 && p.dwGBitMask==0xff00 && p.dwBBitMask==0xff)
+                format = p.dwRGBBitCount==24 ? LM_BGR24 : LM_XRGB32;
             else if (p.dwFlags==DDPF_RGB && p.dwRGBBitCount==16 && p.dwBBitMask==31) {
                 if (p.dwRBitMask==0x7c00 && p.dwGBitMask==0x03e0) format = LM_RGB555;
                 else if (p.dwRBitMask==0xf800 && p.dwGBitMask==0x07e0) format = LM_RGB565;

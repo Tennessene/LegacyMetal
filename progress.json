@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Double and triple offscreen flips passed on both guest architectures. The screen locked during the visible x64 probe, leaving later display checks untested.",
+  "session": "Verified display mode queries and filters in the x86 control and both offscreen guests. Visible presentation still needs a screen-awake rerun.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T15:47:40+00:00"
+      "recorded": "2026-12-20T15:50:25+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T15:47:40+00:00"
+      "recorded": "2026-12-20T15:50:25+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T15:47:40+00:00"
+      "recorded": "2026-12-20T15:50:26+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T15:47:39+00:00"
+      "recorded": "2026-12-20T15:50:44+00:00"
     }
   },
   "milestones": [
@@ -496,6 +496,12 @@
           "name": "Double and triple offscreen flip chains with targeted swaps",
           "state": "done",
           "evidence": "docs/logs/chains/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "DirectDraw display mode and refresh queries, filters and callback cancellation",
+          "state": "done",
+          "evidence": "docs/logs/modes/ddraw-i386.log",
           "check": "crossover-offscreen"
         }
       ]

@@ -76,3 +76,7 @@ Version 4 appends source and destination key flags and inclusive ranges. Each ke
 ### Offscreen flip chains
 
 A double or triple buffer chain has a ring of stable surface interfaces. Each GetAttachedSurface or enumeration callback transfers a reference to the next member. One aggregate count keeps the ring alive while any member has an external reference. Normal Flip rotates frame pointers and associated DIB resources. A targeted flip exchanges only the selected buffer and the front. Both operations reject an active lock or DC on any member. A windowed application presents the new front with an explicit Blt to the primary. Flip itself issues no Metal call.
+
+### Display queries
+
+GetDisplayMode and GetMonitorFrequency query the runner with EnumDisplaySettingsW. EnumDisplayModes snapshots its filter and deduplicates width, height, format and requested refresh rate. It stops immediately when the caller cancels. The mode list describes the runner. Changing display modes remains unsupported.

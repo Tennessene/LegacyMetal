@@ -1,16 +1,16 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Offscreen surfaces support double and triple buffering. XRGB32 surfaces also support offscreen GDI drawing. Palette edits take effect on the next blit. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Games can query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. XRGB32 surfaces also support offscreen GDI drawing. Palette edits take effect on the next blit. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
 
-**3.81% weighted** · 13 of 261 required subtasks complete
+**4.13% weighted** · 14 of 262 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 11/28 | 39.3% |
-| 1. DirectDraw | 20% | 2/60 | 3.3% |
+| 1. DirectDraw | 20% | 3/61 | 4.9% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -26,7 +26,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 - Failed · metal64, crossover
 - Untested · ddraw-i386, ddraw-x86_64, async
 
-Double and triple offscreen flips passed on both guest architectures. The screen locked during the visible x64 probe, leaving later display checks untested.
+Verified display mode queries and filters in the x86 control and both offscreen guests. Visible presentation still needs a screen-awake rerun.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
