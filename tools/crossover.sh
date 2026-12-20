@@ -30,6 +30,8 @@ run() {
     if [[ $label == ddraw-* || $label == async || $label == control ]]; then
         grep -q 'PASS primary edges' "$base/$label.log"
         grep -q 'PASS primary offset stretch' "$base/$label.log"
+        grep -q 'PASS primary write-only lock' "$base/$label.log"
+        grep -q 'PASS primary read-modify-write lock' "$base/$label.log"
         grep -q 'PASS primary fill' "$base/$label.log"
         grep -q 'PASS palette attachment and updates' "$base/$label.log"
         grep -q 'PASS palette unchanged indices' "$base/$label.log"
@@ -56,7 +58,8 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
-        test "$(grep -c '^updated ' "$base/$label.log")" = 13
+        test "$(grep -c '^updated ' "$base/$label.log")" = 15
+        test "$(grep -c '^updated .*upload=132$' "$base/$label.log")" = 2
         grep -q '^updated .*upload=255$' "$base/$label.log"
         test "$(grep -c '^updated .*upload=170$' "$base/$label.log")" = 2
         test "$(grep -c '^.*upload=1089$' "$base/$label.log")" = 3

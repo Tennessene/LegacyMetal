@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "Verified BGR24 padded rows, keyed copies, overlapping stretches and windowed Metal output on CrossOver x86 and x64.",
+  "session": "Verified windowed primary write-only and read-modify-write locks on CrossOver x86 and x64.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T15:35:12+00:00"
+      "recorded": "2026-12-20T15:36:29+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T15:35:12+00:00"
+      "recorded": "2026-12-20T15:36:28+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T15:35:12+00:00"
+      "recorded": "2026-12-20T15:36:29+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T15:36:01+00:00"
+      "recorded": "2026-12-20T15:37:19+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T15:36:01+00:00"
+      "recorded": "2026-12-20T15:37:19+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T15:36:01+00:00"
+      "recorded": "2026-12-20T15:37:19+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T15:36:01+00:00"
+      "recorded": "2026-12-20T15:37:19+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T15:36:01+00:00"
+      "recorded": "2026-12-20T15:37:19+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T15:36:01+00:00"
+      "recorded": "2026-12-20T15:37:19+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T15:36:01+00:00"
+      "recorded": "2026-12-20T15:37:19+00:00"
     }
   },
   "milestones": [
@@ -469,6 +469,12 @@
           "state": "done",
           "evidence": "docs/logs/primary/async.log",
           "check": "async"
+        },
+        {
+          "name": "Write-only and read-modify-write primary client locks",
+          "state": "done",
+          "evidence": "docs/logs/locks/ddraw-i386.log",
+          "check": "ddraw-i386"
         }
       ]
     },

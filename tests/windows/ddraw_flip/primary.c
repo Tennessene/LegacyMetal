@@ -76,6 +76,33 @@ static int updates(HWND win, IDirectDrawSurface *primary, IDirectDrawSurface *sr
     RECT empty={client.left,client.top,client.left,client.bottom};
     CHECK(IDirectDrawSurface_Blt(primary,&empty,src,&from,0,NULL)==DDERR_INVALIDRECT);
 
+    RECT write={client.left+7,client.top+9,client.left+18,client.top+12};
+    OK(IDirectDrawSurface_Lock(primary,&write,&l,DDLOCK_WAIT|DDLOCK_WRITEONLY,NULL));
+    CHECK(l.lPitch>=44);
+    for (int y=0;y<3;y++) for (int x=0;x<11;x++) {
+        DWORD color=0x234501+x+16*y;
+        ((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]=color;
+        expected[(y+9)*w+x+7]=color;
+    }
+    if (project) {
+        CHECK(IDirectDrawSurface_Unlock(primary,(BYTE *)l.lpSurface+4)==DDERR_INVALIDPARAMS);
+        CHECK(IDirectDrawSurface_Blt(primary,&write,src,&from,0,NULL)==DDERR_SURFACEBUSY);
+    }
+    OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
+    CHECK(compare(primary,client,expected,"write-only lock"));
+    OK(IDirectDrawSurface_Lock(primary,&write,&l,DDLOCK_WAIT,NULL));
+    for (int y=0;y<3;y++) for (int x=0;x<11;x++) {
+        DWORD *pixel=(DWORD *)((BYTE *)l.lpSurface+y*l.lPitch)+x;
+        CHECK((*pixel&0xffffff)==expected[(y+9)*w+x+7]);
+        if (x==y+1) expected[(y+9)*w+x+7]=*pixel=0x913572;
+    }
+    OK(IDirectDrawSurface_Unlock(primary,NULL));
+    CHECK(compare(primary,client,expected,"read-modify-write lock"));
+    if (project) {
+        CHECK(IDirectDrawSurface_Unlock(primary,NULL)==DDERR_NOTLOCKED);
+        CHECK(IDirectDrawSurface_Lock(primary,&write,&l,DDLOCK_READONLY|DDLOCK_WRITEONLY,NULL)==DDERR_INVALIDPARAMS);
+    }
+
     if (project) {
         RECT read={client.left+1,client.top+1,client.left+4,client.top+3};
         OK(IDirectDrawSurface_Lock(primary,&read,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));

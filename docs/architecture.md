@@ -60,3 +60,7 @@ The Metal upload omits row padding and keeps two bytes per pixel. Each format ha
 ### Three-byte BGR rows
 
 Frame format 4 carries blue, green and red bytes in that order. The PE rounds each BGR24 row up to eight bytes. Stretch and overlapping copies advance by the actual byte pitch because a padded row can contain a fractional number of three-byte pixels. The host packs only the visible bytes and the Metal fragment function loads exactly three bytes per sample.
+
+### Writable primary client locks
+
+A primary surface reuses one staging allocation sized for the largest client lock so far. Read-only and read-modify-write locks fetch the selected XRGB pixels. Write-only locks skip readback and require the caller to supply the entire rectangle. Unlock submits the writable region before the caller can reuse the buffer. It preserves the client-relative origin and clips against the current client if the window shrank. Read-only unlocks submit nothing.

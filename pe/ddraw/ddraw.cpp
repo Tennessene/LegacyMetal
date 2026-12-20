@@ -280,7 +280,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (locked) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
-        if (!frame) return readPrimary(rect,out,flags);
+        if (!frame) return lockPrimary(rect,out,flags);
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
         locked = frame+1;
         if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(frame->format),rect->top);
@@ -292,7 +292,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!locked) return DDERR_NOTLOCKED;
         if (ptr && ptr != locked) return DDERR_INVALIDPARAMS;
         locked = nullptr;
-        readback.reset();
+        if (!frame && writable) return flushPrimary();
         return DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
@@ -559,7 +559,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (frame) return copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx);
         return presentRect(dst,source,rect,0);
     }
-    std::unique_ptr<BYTE[]> readback;
+    std::unique_ptr<BYTE[]> staging;
+    DWORD capacity = 0;
+    bool writable = false;
 
     HRESULT clientBounds(RECT &client) {
         HWND window = nullptr;
@@ -591,24 +593,48 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return {DWORD(r.left-client.left), DWORD(r.top-client.top),
                 DWORD(r.right-r.left), DWORD(r.bottom-r.top)};
     }
-    HRESULT readPrimary(RECT *rect, DDSURFACEDESC *out, DWORD flags) {
-        if (!rect || !(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY)) return DDERR_UNSUPPORTED;
+    HRESULT lockPrimary(RECT *rect, DDSURFACEDESC *out, DWORD flags) {
+        if (!rect) return DDERR_UNSUPPORTED;
+        if ((flags&DDLOCK_READONLY) && (flags&DDLOCK_WRITEONLY)) return DDERR_INVALIDPARAMS;
         RECT client, visible;
         HRESULT hr = clientBounds(client);
         if (FAILED(hr)) return hr;
         if (!IntersectRect(&visible,&client,rect) || !EqualRect(rect,&visible)) return DDERR_INVALIDRECT;
         Box box = localBox(visible,client);
         DWORD bytes = sizeof(Frame)+box.width*box.height*4;
-        readback.reset(new(std::nothrow) BYTE[bytes]);
-        if (!readback) return DDERR_OUTOFMEMORY;
-        auto f = new(readback.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
+        if (bytes>capacity) {
+            auto next = new(std::nothrow) BYTE[bytes];
+            if (!next) return DDERR_OUTOFMEMORY;
+            staging.reset(next);
+            capacity = bytes;
+        }
+        auto f = new(staging.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
                                           sizeof(Frame),box.width*4,0,0,{},box};
-        hr = submit(f,client);
-        if (FAILED(hr)) { readback.reset(); return hr; }
+        if (!(flags&DDLOCK_WRITEONLY)) {
+            hr = submit(f,client);
+            if (FAILED(hr)) return hr;
+        }
+        writable = !(flags&DDLOCK_READONLY);
         out->lPitch = f->pitch;
         out->lpSurface = locked = f+1;
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
+    }
+    HRESULT flushPrimary() {
+        RECT client;
+        HRESULT hr = clientBounds(client);
+        if (FAILED(hr)) return hr;
+        auto f = reinterpret_cast<Frame *>(staging.get());
+        // Preserve the client-relative origin if the window moved during Lock.
+        DWORD width=client.right-client.left, height=client.bottom-client.top;
+        auto &box = f->dest;
+        if (box.x>=width || box.y>=height) return DD_OK;
+        box.width = std::min<DWORD>(box.width,width-box.x);
+        box.height = std::min<DWORD>(box.height,height-box.y);
+        f->source = {0,0,box.width,box.height};
+        f->op = box.width==width && box.height==height && width==f->src_width &&
+                height==f->src_height ? LM_BLIT : LM_PATCH;
+        return submit(f,client);
     }
     HRESULT presentRect(RECT *dst, Surface *src, RECT *crop, DWORD fillColor) {
         if (!dst) return DDERR_UNSUPPORTED;

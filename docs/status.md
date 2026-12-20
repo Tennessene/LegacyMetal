@@ -1,12 +1,11 @@
-# Session 9
+# Session 10
 
-The [BGR24 probes](compatibility.md#bgr24-offscreen-surfaces) cover three-byte pixels with padded rows and windowed Metal output. Testing used disposable bottles.
+The [primary lock probes](compatibility.md#writable-primary-locks) passed in disposable CrossOver bottles.
 
 - Passed `make test hosts test-ddraw`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
 - Palette edits apply on the next Blt to the RGB primary. Indexed primary modes, automatic recoloring on SetEntries and mixed-format offscreen copies remain open.
-- The x86 control returned a 40-byte pitch for 17 pixels. Replicating channel bits produced off-by-one errors. Rounding normalized channels resolved them. Packed display modes and conversions between offscreen formats remain open.
-- The initial BGR24 pitch estimate of 60 bytes failed. Matching the observed 56 bytes required byte-based row stepping for stretch and overlap. Next, implement write-only and read-modify-write primary client locks.
-- Primary reads require an explicit client-contained rectangle and DDLOCK_READONLY. Writable primary locks, keyed writes directly to the primary, HWND clip-list queries, display modes, flips and GDI remain open. The resize policy needs Windows comparison.
+- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, keyed primary writes, HWND clip-list queries, display modes and flips remain open.
+- Next, test offscreen GetDC and ReleaseDC. The builtin control accepted GetDC while locked and then rejected a second GetDC. Verify normal acquisition, drawing and release separately.
 
 ## Next game test
 

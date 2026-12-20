@@ -79,3 +79,7 @@ The [x86](logs/packed/ddraw-i386.log), [x64](logs/packed/ddraw-x86_64.log) and [
 ## BGR24 offscreen surfaces
 
 The [x86 control](logs/bgr/control.log) returned a 56-byte pitch for 17 BGR24 pixels. The [x86](logs/bgr/ddraw-i386.log), [x64](logs/bgr/ddraw-x86_64.log) and [asynchronous x86](logs/bgr/async.log) probes checked subrectangle locks, a fill, a cropped keyed copy, all 85 primary colors and stretches from padded and overlapping sources. The verified uploads contained 255 bytes. The [native ARM64 test](logs/bgr/native.log) covered full and cropped rendering. See the [import audit](logs/bgr/imports.log).
+
+## Writable primary locks
+
+The [x86 control](logs/locks/control.log), [x86](logs/locks/ddraw-i386.log), [x64](logs/locks/ddraw-x86_64.log) and [asynchronous x86](logs/locks/async.log) runs compared the complete client after writing 11×3 pixels and again after editing three of those pixels with a read-modify-write lock. Each verified update uploaded 132 bytes. The project probes also checked invalid unlock pointers, double unlock, conflicting access flags and busy blits. See the [import audit](logs/locks/imports.log).
