@@ -127,3 +127,7 @@ The same probes checked invalidation after fills, writable locks, GDI changes an
 ## Indexed and packed GDI access
 
 The [x86 control](logs/packed-dc/control.log), [x86](logs/packed-dc/ddraw-i386.log) and [x64](logs/packed-dc/ddraw-x86_64.log) probes accessed two 13×5 indexed surfaces sharing a palette. After each edit both DCs returned the new color. A GDI write to the final pixel stored the expected index. The probes also checked every pixel after writing the last pixel of a 17×5 RGB555, RGB565 or BGR24 bitmap. Live palette edits during DC ownership and primary DCs remain open.
+
+## Primary client GDI
+
+The [control](logs/primary-dc/control.log), [x86](logs/primary-dc/ddraw-i386.log) and [x64](logs/primary-dc/ddraw-x86_64.log) probes read previously blitted colors, filled a rectangle, released and reacquired the primary DC and wrote a final pixel. All 18 sampled colors matched, including untouched neighbors. Lock returned DDERR_SURFACEBUSY during DC ownership. Only the clipped window client is available through this DC.

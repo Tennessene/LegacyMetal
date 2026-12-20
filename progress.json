@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Verified GDI access to all five offscreen layouts on x86 and x64. The display-locked presentation suite still needs a rerun.",
+  "session": "Windowed primary GDI access passed the control and both offscreen guest builds. Visible v5 presentation is still unverified.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T16:00:41+00:00"
+      "recorded": "2026-12-20T16:02:19+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T16:00:41+00:00"
+      "recorded": "2026-12-20T16:02:19+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T16:00:42+00:00"
+      "recorded": "2026-12-20T16:02:20+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T16:01:02+00:00"
+      "recorded": "2026-12-20T16:02:41+00:00"
     }
   },
   "milestones": [
@@ -532,6 +532,12 @@
           "name": "Indexed and packed offscreen GetDC, palette refresh and padded row writes",
           "state": "done",
           "evidence": "docs/logs/packed-dc/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "Windowed primary GetDC and ReleaseDC with screen coordinates",
+          "state": "done",
+          "evidence": "docs/logs/primary-dc/ddraw-i386.log",
           "check": "crossover-offscreen"
         }
       ]

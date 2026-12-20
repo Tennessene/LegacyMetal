@@ -51,5 +51,23 @@ int test_gdi(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *surface,in
     }
     OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
     puts("PASS GDI offscreen DC, lock, fill and 18 primary pixels");
+    for (int pass=0;pass<2;pass++) {
+        OK(IDirectDrawSurface_GetDC(primary,&dc));
+        CHECK(GetPixel(dc,origin.x+2,origin.y+1)==(pass?RGB(22,155,114):RGB(239,48,145)));
+        CHECK(IDirectDrawSurface_Lock(primary,&dst,&l,DDLOCK_READONLY,NULL)==DDERR_SURFACEBUSY);
+        if (!pass) {
+            RECT area={origin.x+1,origin.y+1,origin.x+5,origin.y+3};
+            brush=CreateSolidBrush(RGB(22,155,114));
+            CHECK(brush && FillRect(dc,&area,brush) && DeleteObject(brush));
+        } else CHECK(SetPixelV(dc,origin.x+5,origin.y+2,RGB(200,12,11)));
+        OK(IDirectDrawSurface_ReleaseDC(primary,dc));
+    }
+    OK(IDirectDrawSurface_Lock(primary,&dst,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    for (int y=0;y<3;y++) for (int x=0;x<6;x++) {
+        DWORD expected=(x==5 && y==2)?0xc80c0b:(x>=1 && x<5 && y>=1)?0x169b72:0x115dcd;
+        CHECK((((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]&0xffffff)==expected);
+    }
+    OK(IDirectDrawSurface_Unlock(primary,NULL));
+    puts("PASS primary DC screen coordinates, reacquisition and untouched pixels");
     return 1;
 }

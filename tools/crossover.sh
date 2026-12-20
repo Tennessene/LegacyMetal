@@ -24,12 +24,12 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        test "$(grep -c '^offscreen ' "$base/$label.log")" = 65
+        test "$(grep -c '^offscreen ' "$base/$label.log")" = 67
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=39; fi
+        if [[ $label == ddraw-* ]]; then frames=41; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -53,6 +53,7 @@ run() {
         grep -q 'PASS chain 3 buffers' "$base/$label.log"
         test "$(grep -c 'DC colors and last padded pixel' "$base/$label.log")" = 3
         grep -q 'PASS shared palette, indexed DC refresh' "$base/$label.log"
+        grep -q 'PASS primary DC screen coordinates' "$base/$label.log"
         grep -q 'PASS GDI offscreen DC, lock, fill and 18 primary pixels' "$base/$label.log"
         grep -q 'PASS BGR24 fill, keyed crop and 85 primary pixels' "$base/$label.log"
         test "$(grep -c 'to XRGB32 conversion 85 pixels' "$base/$label.log")" = 3

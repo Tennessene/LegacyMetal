@@ -283,6 +283,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     IDirectDrawPalette *palette = nullptr;
     Frame *frame = nullptr; // Null only on the primary.
     void *locked = nullptr;
+    Surface *clientBitmap = nullptr;
     HDC dc = nullptr;
     HBITMAP bitmap = nullptr;
     BYTE *dibRows = nullptr; // Only needed for incompatible pitches.
@@ -337,7 +338,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (palette) palette->Release();
         if (module) FreeLibrary(module);
         if (clipper) clipper->Release();
-        if (dc) ReleaseDC(dc);
+        if (clientBitmap) clientBitmap->Release();
+        else if (dc) ReleaseDC(dc);
         if (bitmap) DeleteObject(bitmap);
         if (mapping) {
             UnmapViewOfFile(frame);
@@ -391,7 +393,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!locked) return DDERR_NOTLOCKED;
         if (ptr && ptr != locked) return DDERR_INVALIDPARAMS;
         locked = nullptr;
-        if (!frame && writable) return flushPrimary();
+        if (!frame && writable) return flushPrimary(reinterpret_cast<Frame *>(staging.get()));
         return DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
@@ -785,11 +787,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
     }
-    HRESULT flushPrimary() {
+    HRESULT flushPrimary(Frame *f) {
         RECT client;
         HRESULT hr = clientBounds(client);
         if (FAILED(hr)) return hr;
-        auto f = reinterpret_cast<Frame *>(staging.get());
         // Preserve the client-relative origin if the window moved during Lock.
         DWORD width=client.right-client.left, height=client.bottom-client.top;
         auto &box = f->dest;
@@ -973,11 +974,45 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         return SetDIBColorTable(target,0,256,table)==256 ? DD_OK : DDERR_CANTCREATEDC;
     }
+    HRESULT primaryDC(HDC *out) {
+        RECT client;
+        HRESULT hr=clientBounds(client);
+        if (FAILED(hr)) return hr;
+        if (IsRectEmpty(&client)) return DDERR_INVALIDRECT;
+        Box box=localBox(client,client);
+        if (!clientBitmap || clientBitmap->desc.dwWidth!=box.width || clientBitmap->desc.dwHeight!=box.height) {
+            DDSURFACEDESC d{};
+            d.dwSize=sizeof d;
+            d.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT;
+            d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+            d.dwWidth=box.width;
+            d.dwHeight=box.height;
+            IDirectDrawSurface *value=nullptr;
+            hr=draw->CreateSurface(&d,&value,nullptr);
+            if (FAILED(hr)) return hr;
+            if (clientBitmap) clientBitmap->Release();
+            clientBitmap=static_cast<Surface *>(value);
+        }
+        HDC handle=nullptr;
+        hr=clientBitmap->GetDC(&handle);
+        if (FAILED(hr)) return hr;
+        // The DIB is client-sized, but primary GDI calls use screen coordinates.
+        Frame *f=clientBitmap->frame;
+        f->op=LM_READ;
+        f->dest=box;
+        hr=submit(f,client);
+        if (FAILED(hr) || !SetWindowOrgEx(handle,client.left,client.top,nullptr)) {
+            clientBitmap->ReleaseDC(handle);
+            return FAILED(hr) ? hr : DDERR_CANTCREATEDC;
+        }
+        *out=dc=handle;
+        return DD_OK;
+    }
     HRESULT WINAPI GetDC(HDC *out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         if (dc) return DDERR_DCALREADYCREATED;
         if (locked) return DDERR_SURFACEBUSY;
-        if (!frame) return DDERR_UNSUPPORTED;
+        if (!frame) return primaryDC(out);
         if (indexed() && !palette) return DDERR_NOPALETTEATTACHED;
         if (!bitmap) {
             HRESULT hr=mapBitmap();
@@ -1003,6 +1038,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI ReleaseDC(HDC value) override {
         if (!dc) return DDERR_NODC;
         if (dc!=value) return DDERR_INVALIDPARAMS;
+        if (!frame) {
+            HRESULT hr=clientBitmap->ReleaseDC(value);
+            if (FAILED(hr)) return hr;
+            dc=nullptr;
+            return flushPrimary(clientBitmap->frame);
+        }
         GdiFlush();
         syncBitmap(false);
         dirty();

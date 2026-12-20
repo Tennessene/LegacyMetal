@@ -98,3 +98,7 @@ The Metal host reuses only the preceding full upload with identical content, sou
 ### Indexed and packed GDI access
 
 Each indexed DC acquisition reads the current attached palette into the DIB color table. RGB555 and RGB565 DIBs use explicit bitfields. The bitmap shares frame storage whenever the DWORD-aligned DIB pitch matches the DirectDraw pitch. Otherwise GetDC and ReleaseDC copy only the active bytes of each row to and from a cached DIB. Flip rotates that bitmap alongside the pixel storage.
+
+### Primary client GDI bridge
+
+For a windowed primary with an HWND clipper, GetDC reads the retained client into a cached XRGB32 offscreen surface. It sets the DC origin so the application uses primary screen coordinates. ReleaseDC flushes the bitmap and submits the client through the same Metal path as writable locks. Each acquisition incurs a full-client readback and each release sends the full region. The backing bitmap is replaced on client size changes.
