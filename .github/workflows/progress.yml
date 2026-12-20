@@ -1,0 +1,27 @@
+name: Refresh progress
+on:
+  push:
+    branches: [main]
+    paths: [progress.json, tools/progress.py, README.md, .github/workflows/progress.yml]
+permissions:
+  contents: write
+concurrency:
+  group: progress-readme
+  cancel-in-progress: true
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: make progress check-progress
+      - name: Publish generated section when needed
+        run: |
+          if ! git diff --quiet -- README.md; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add README.md
+            git commit -m 'Refresh implementation progress'
+            git push origin HEAD:main
+          fi

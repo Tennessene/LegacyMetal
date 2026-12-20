@@ -2,6 +2,33 @@
 
 LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports a windowed, full-client stretch from a 32-bit system-memory surface. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
 
+<!-- progress:start -->
+## Implementation progress
+
+**6.41% weighted** · 19 of 239 required subtasks complete
+
+| Milestone | Weight | Completed | Progress |
+| --- | ---: | ---: | ---: |
+| 0. Host | 8% | 12/28 | 42.9% |
+| 1. DirectDraw | 20% | 7/47 | 14.9% |
+| 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
+| 3. D3D8 | 10% | 0/14 | 0.0% |
+| 4. Early Direct3D | 13% | 0/24 | 0.0% |
+| 5. Glide | 12% | 0/24 | 0.0% |
+| 6. Coverage | 6% | 0/18 | 0.0% |
+| 7. Scaling and release | 10% | 0/46 | 0.0% |
+
+Each milestone counts completed required tasks equally. Overall progress uses estimated complexity weights. Partial work gets no credit. Optional experiments are listed separately.
+
+**Last recorded tests**
+
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async
+
+Added evidence-based progress tracking and automated test recording.
+
+Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
+<!-- progress:end -->
+
 ## Run on an Apple silicon Mac
 
 Use a graphical login with GPU access, Apple command line tools, both MinGW-w64 GCC and G++ targets, Rosetta and CrossOver 26.3 in Applications. See [the tested versions](docs/environment.md).
@@ -20,3 +47,11 @@ Keep the test windows visible. They temporarily stay on top, move, resize and cl
 The script prints a unique directory under /private/tmp. It contains the entire temporary bottle, module copies, probe executables and logs. To uninstall, quit the probes and move only that printed directory to Trash. There are no system-wide modules, registry overrides or changes to an existing bottle to undo. Local build outputs and optional review checkouts live in build/.
 
 See [status](docs/status.md), [architecture](docs/architecture.md), [compatibility](docs/compatibility.md) and [the roadmap](PLAN.md).
+
+## Maintaining progress
+
+The dashboard needs only Python 3 and Make. Run `make dashboard` and open [localhost](http://127.0.0.1:8765/). It polls every five seconds and serves only the dashboard and progress data. Stop it with Ctrl+C.
+
+Edit `progress.json` when scope or evidence changes. Each required task has the same value within its stage. Multiply each completed fraction by the stage weight and sum before rounding. Weights are planning estimates, independent of elapsed time. Select a stage for its complexity rationale.
+
+`make test`, `make hosts`, `make test-ddraw` and `make crossover` record exit results and regenerate this page. Results describe the last recorded runs. A failed CrossOver suite clears its individual pass claims until the suite passes again. A successful suite can restore previously verified credit, but cannot mark a new task done. Only mark a task done after reviewing evidence. Use `make progress check-progress` to regenerate and validate manually. GitHub Actions also regenerates the section on relevant main branch pushes.

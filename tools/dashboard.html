@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LegacyMetal · Progress</title>
+<style>
+:root{--ink:#172930;--muted:#536970;--green:#00795f;--rule:#d8e1df;--mint:#e3f5ed}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f5;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main,header{max-width:1150px;margin:auto;padding:0 4%}
+header,.row,.line,.checks{display:flex;align-items:center;gap:12px}
+header{height:82px;justify-content:space-between}
+.logo{width:30px;height:29px;transform:skewX(-20deg);background:linear-gradient(90deg,var(--ink) 24%,transparent 24% 38%,var(--green) 38% 62%,transparent 62% 76%,#68b69b 76%)}
+strong{font-size:19px;letter-spacing:-.6px}
+small,.caption,label{color:var(--muted);font-size:13px}
+.caption{font:600 11px/1.4 ui-monospace,monospace;letter-spacing:1.3px;text-transform:uppercase}
+#live{color:var(--green);font-size:12px}
+#live.bad,.failed,.fail{color:#a43125}
+.hero{background:#142e36;color:white;padding:28px 32px;border-radius:18px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:18px}
+.hero .caption{color:#abdbd0}
+h1{font-size:clamp(40px,6vw,68px);letter-spacing:-3px;line-height:1.15;margin:4px 0 0}
+#session{color:#e1eeed;max-width:540px;margin:0}
+#counts{color:#abdbd0;font-size:14px;margin-top:10px}
+.track{display:flex;gap:4px;grid-column:1/-1;height:9px}
+.track div,.bar{background:#355158;border-radius:3px;overflow:hidden}
+i{display:block;background:#65e2b8;height:100%}
+.checks{flex-wrap:wrap;gap:6px;margin:20px 0 26px}
+.checks .caption{margin-right:6px}
+.tag{font:12px ui-monospace,monospace;background:white;padding:6px 9px;border:1px solid var(--rule);border-radius:6px}
+.pass,.done{color:var(--green)}
+.partial{color:#9e5900}
+.grid{display:grid;grid-template-columns:minmax(290px,.85fr) 1.35fr;gap:20px;align-items:start}
+nav,section{background:white;border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+h2{font-size:19px;letter-spacing:-.5px;margin:0}
+.pad{padding:19px 21px}
+button{font:inherit;color:inherit;cursor:pointer;width:100%;border:none;background:white;display:block;text-align:left;padding:14px 21px;border-top:1px solid var(--rule)}
+button:hover{background:#f3faf7}
+button[aria-pressed=true]{background:var(--mint);box-shadow:inset 4px 0 var(--green)}
+.line{justify-content:space-between;font-size:14px;font-weight:600}
+.line b{font-variant-numeric:tabular-nums}
+.bar{height:5px;flex:1;background:#e0e9e7}
+.bar i{background:var(--green)}
+button .row{margin-top:6px}
+select{font:inherit;color:inherit;background:white;border:1px solid var(--rule);border-radius:6px;padding:6px}
+ul{list-style:none;margin:0;padding:0;max-height:590px;overflow:auto}
+li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 21px;border-top:1px solid #ebefed;font-size:14px}
+li small{text-transform:capitalize;font-size:12px}
+footer{font-size:13px;color:var(--muted);padding:20px 0 36px}
+@media(max-width:760px){.grid,.hero{grid-template-columns:1fr}.hero{padding:23px}header{height:68px}nav{max-height:320px;overflow:auto}.checks{margin:14px 0}ul{max-height:none}}
+</style></head>
+<body>
+<header><div class="row"><div class="logo"></div><strong>LegacyMetal</strong></div><div id="live" role="status">Connecting…</div></header>
+<main>
+<div class="hero">
+<div><div class="caption">Weighted progress</div><h1 id="score">—</h1></div>
+<div><p id="session"></p><div id="counts"></div></div>
+<div class="track" id="track" aria-hidden="true"></div></div>
+<div class="checks" id="checks"></div>
+<div class="grid">
+<nav aria-label="Milestones"><div class="pad"><h2>Milestones</h2></div><div id="stages"></div></nav>
+<section>
+<div class="pad"><div class="line"><h2 id="title"></h2><select id="filter" aria-label="Filter tasks">
+<option value="all">All tasks</option><option value="open">Remaining</option><option value="done">Completed</option>
+<option value="partial">Partial</option><option value="untested">Untested</option><option value="optional">Optional</option></select></div>
+<small id="why"></small></div><ul id="tasks"></ul>
+</section></div>
+<footer>Each stage counts completed required tasks equally. Segment widths reflect complexity weights. Partial work earns no credit. Optional work is excluded. Refreshes every 5 seconds.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+let model,previous,selected=1;
+function node(tag,text,cls){
+  const n=document.createElement(tag);
+  if(text!=null)n.textContent=text;
+  if(cls)n.className=cls;
+  return n;
+}
+function bar(stage){
+  const div=node('div',null,'bar'), fill=node('i');
+  div.style.flex=stage.weight;
+  fill.style.width=stage.percent+'%';
+  div.append(fill);
+  return div;
+}
+function detail(){
+  if(!model)return;
+  const stage=model.milestones[selected], filter=el('filter').value;
+  el('title').textContent=stage.name;
+  el('why').textContent=stage.complexity;
+  for(const button of el('stages').children)button.setAttribute('aria-pressed',Number(button.value)===selected);
+  const list=el('tasks');
+  list.replaceChildren();
+  for(const t of stage.tasks){
+    if(filter==='open'?['done','optional'].includes(t.state):filter!=='all' && filter!==t.state)continue;
+    const li=node('li');
+    li.append(node('span',t.name),node('small',t.state==='done'?'✓ Done':t.state,t.state));
+    if(t.evidence)li.title=t.evidence;
+    list.append(li);
+  }
+  if(!list.children.length)list.append(node('li','No matching tasks'));
+}
+el('filter').onchange=()=>{detail();el('tasks').scrollTop=0};
+function draw(){
+  el('score').textContent=model.overall+'%';
+  el('session').textContent=model.session;
+  el('counts').textContent=model.done+' of '+model.total+' required tasks complete';
+  el('checks').replaceChildren(node('span','Last tests','caption'));
+  for(const [name,test] of Object.entries(model.tests)){
+    const tag=node('span',({pass:'✓ ',fail:'✕ ',untested:'? '})[test.status]+name,'tag '+test.status);
+    tag.title=test.status+' · '+test.recorded;
+    el('checks').append(tag);
+  }
+  el('track').replaceChildren();
+  el('stages').replaceChildren();
+  for(const stage of model.milestones){
+    const b=node('button'), head=node('div',null,'line'), row=node('div',null,'row');
+    b.value=stage.id;
+    b.onclick=()=>{selected=stage.id;detail();el('tasks').scrollTop=0};
+    head.append(node('span',stage.id+'. '+stage.name),node('b',stage.percent+'%'));
+    row.append(bar(stage),node('small',stage.done+'/'+stage.total+' · '+stage.weight+'% weight'));
+    b.append(head,row);
+    el('stages').append(b);
+    el('track').append(bar(stage));
+  }
+  detail();
+}
+async function refresh(){
+  try{
+    const res=await fetch('/progress.json',{cache:'no-store'});
+    if(!res.ok)throw Error();
+    const data=await res.text();
+    if(previous!==data){model=JSON.parse(data);draw();previous=data}
+    el('live').className='';
+    el('live').textContent='● Live · '+new Date().toLocaleTimeString();
+  }catch{
+    el('live').className='bad';
+    el('live').textContent='Refresh failed · retrying';
+  }finally{setTimeout(refresh,5000)}
+}
+refresh();
+</script></body></html>

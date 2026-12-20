@@ -4,8 +4,20 @@ HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
 HOST = metal/host.mm metal/frame.inc bridge/macdrv.h $(HEADERS)
 .PHONY: all test windows hosts
 all: test windows build/wine/x86_64-unix/legacymetal.so
-hosts: build/wine/x86_64-unix/legacymetal.so build/wine/aarch64-unix/legacymetal.so
-test: build/pixels build/native
+.PHONY: progress dashboard check-progress verify-hosts verify-native verify-export
+progress:
+	python3 tools/progress.py
+dashboard:
+	python3 tools/progress.py serve
+check-progress:
+	python3 tools/progress.py check
+	python3 tests/progress_test.py
+hosts:
+	+python3 tools/progress.py record hosts $(MAKE) verify-hosts
+verify-hosts: build/wine/x86_64-unix/legacymetal.so build/wine/aarch64-unix/legacymetal.so
+test:
+	+python3 tools/progress.py record native $(MAKE) verify-native
+verify-native: build/pixels build/native
 	build/pixels
 	build/native
 build/pixels: tests/pixels.c $(HEADERS)
@@ -31,7 +43,7 @@ build/wine/%-windows/legacymetal.dll: bridge/pe.c $(HEADERS)
 
 .PHONY: crossover test-ddraw
 crossover: all
-	tools/crossover.sh
+	python3 tools/progress.py record crossover tools/crossover.sh
 
 build/wine/aarch64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
@@ -43,6 +55,8 @@ build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def bridge/frame.h
 	mkdir -p $(@D)
 	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid
 
-test-ddraw: build/i386/ddraw.dll
+test-ddraw:
+	+python3 tools/progress.py record export $(MAKE) verify-export
+verify-export: build/i386/ddraw.dll
 	@test -f build/i386/ddraw.dll || { echo 'FAIL missing build/i386/ddraw.dll (DirectDrawCreate)'; exit 1; }
 	@i686-w64-mingw32-objdump -p build/i386/ddraw.dll | grep -E '\][[:space:]]+([[:xdigit:]]+[[:space:]]+)?DirectDrawCreate$$'

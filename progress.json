@@ -1,0 +1,1144 @@
+{
+  "schema": 1,
+  "session": "Added evidence-based progress tracking and automated test recording.",
+  "tests": {
+    "native": {
+      "status": "pass",
+      "recorded": "2026-12-20T06:10:02+00:00"
+    },
+    "hosts": {
+      "status": "pass",
+      "recorded": "2026-12-20T06:10:02+00:00"
+    },
+    "export": {
+      "status": "pass",
+      "recorded": "2026-12-20T06:10:02+00:00"
+    },
+    "control": {
+      "status": "pass",
+      "recorded": "Session 2"
+    },
+    "metal32": {
+      "status": "pass",
+      "recorded": "Session 2"
+    },
+    "metal64": {
+      "status": "pass",
+      "recorded": "Session 2"
+    },
+    "ddraw-i386": {
+      "status": "pass",
+      "recorded": "Session 2"
+    },
+    "ddraw-x86_64": {
+      "status": "pass",
+      "recorded": "Session 2"
+    },
+    "async": {
+      "status": "pass",
+      "recorded": "Session 2"
+    }
+  },
+  "milestones": [
+    {
+      "id": 0,
+      "name": "Host",
+      "weight": 8,
+      "complexity": "Wine dispatch, architecture boundaries and window integration",
+      "tasks": [
+        {
+          "name": "Inventory hardware, toolchains and process architectures",
+          "state": "done",
+          "evidence": "docs/environment.md"
+        },
+        {
+          "name": "Compare pinned mtld3d, DXMT and Mullion loaders, licenses and reuse",
+          "state": "done",
+          "evidence": "docs/references.md"
+        },
+        {
+          "name": "Isolated mtld3d baseline if practical",
+          "state": "optional"
+        },
+        {
+          "name": "Win32 DirectDraw control with clipper, masks, samples and HRESULTs",
+          "state": "done",
+          "evidence": "docs/logs/stage1/control.log",
+          "check": "control"
+        },
+        {
+          "name": "Padded and negative pitch pixel tests",
+          "state": "done",
+          "evidence": "docs/logs/stage1/native.log",
+          "check": "native"
+        },
+        {
+          "name": "Versioned PE to Unix round trip with fixed-width layout checks",
+          "state": "done",
+          "evidence": "bridge/frame.h"
+        },
+        {
+          "name": "Metal device, queue, texture clear and readback",
+          "state": "done",
+          "evidence": "docs/logs/stage1/native.log",
+          "check": "native"
+        },
+        {
+          "name": "CrossOver x86 WoW64 Metal HWND, move, resize and teardown",
+          "state": "done",
+          "evidence": "docs/logs/stage1/metal32.log",
+          "check": "metal32"
+        },
+        {
+          "name": "CrossOver x64 Metal HWND, move, resize and teardown",
+          "state": "done",
+          "evidence": "docs/logs/stage1/metal64.log",
+          "check": "metal64"
+        },
+        {
+          "name": "Reproducible build, disposable bottle and removal steps",
+          "state": "done",
+          "evidence": "README.md"
+        },
+        {
+          "name": "Record a failing test for the first missing export",
+          "state": "done",
+          "evidence": "docs/logs/next.log"
+        },
+        {
+          "name": "Isolate Wine loader and macdrv ABI",
+          "state": "done",
+          "evidence": "bridge/macdrv.h"
+        },
+        {
+          "name": "Build Intel and arm64 hosts from the same Metal sources",
+          "state": "done",
+          "evidence": "Makefile",
+          "check": "hosts"
+        },
+        {
+          "name": "Stock Wine x86 presentation and teardown",
+          "state": "untested"
+        },
+        {
+          "name": "Stock Wine x64 presentation and teardown",
+          "state": "untested"
+        },
+        {
+          "name": "Launch disposable Schnitzel Pfanne and record revision, engine and renderer",
+          "state": "untested"
+        },
+        {
+          "name": "Review registry and runtime code at the tested Schnitzel revision",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel x86 host discovery and presentation",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel x64 presentation and teardown",
+          "state": "untested"
+        },
+        {
+          "name": "Compare runner disparities and verify thread ownership and drawable sizing",
+          "state": "pending"
+        },
+        {
+          "name": "Verify native ARM64 module discovery, dispatch tables and window ABI",
+          "state": "pending"
+        },
+        {
+          "name": "FEX x86 guest support and Stage 0 presentation",
+          "state": "untested"
+        },
+        {
+          "name": "FEX x86 DirectDraw pixels and teardown",
+          "state": "untested"
+        },
+        {
+          "name": "FEX x64 guest support and Stage 0 presentation",
+          "state": "untested"
+        },
+        {
+          "name": "FEX x64 DirectDraw pixels and teardown",
+          "state": "untested"
+        },
+        {
+          "name": "CrossArch x86 guest support and Stage 0 presentation",
+          "state": "untested"
+        },
+        {
+          "name": "CrossArch x86 DirectDraw pixels and teardown",
+          "state": "untested"
+        },
+        {
+          "name": "CrossArch x64 guest support and Stage 0 presentation",
+          "state": "untested"
+        },
+        {
+          "name": "CrossArch x64 DirectDraw pixels and teardown",
+          "state": "untested"
+        },
+        {
+          "name": "ARM64EC loader, COM, callbacks and dispatch feasibility",
+          "state": "optional"
+        },
+        {
+          "name": "ARM64EC versus x64 profiles, small calls, CPU time and parity",
+          "state": "optional"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "DirectDraw",
+      "weight": 20,
+      "complexity": "Multiple COM generations, surface memory, blitting and display modes",
+      "tasks": [
+        {
+          "name": "DirectDrawCreate x86 name and ordinal 6",
+          "state": "done",
+          "evidence": "docs/logs/stage1/ddraw-i386.log",
+          "check": "export"
+        },
+        {
+          "name": "Version 1 COM identity and reference counting",
+          "state": "done",
+          "evidence": "docs/logs/stage1/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Normal cooperative level, primary and offscreen creation",
+          "state": "done",
+          "evidence": "docs/logs/stage1/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Whole XRGB32 surface Lock and Unlock with busy checks",
+          "state": "done",
+          "evidence": "docs/logs/stage1/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "HWND clipper and full-client Metal stretch",
+          "state": "done",
+          "evidence": "docs/logs/stage1/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Game-local x64 DirectDraw windowed probe",
+          "state": "done",
+          "evidence": "docs/logs/stage1/ddraw-x86_64.log",
+          "check": "ddraw-x86_64"
+        },
+        {
+          "name": "Asynchronous x86 submission, buffer reuse and drain",
+          "state": "done",
+          "evidence": "docs/logs/stage1/async.log",
+          "check": "async"
+        },
+        {
+          "name": "Complete IDirectDraw 1",
+          "state": "partial"
+        },
+        {
+          "name": "Complete IDirectDrawSurface 1",
+          "state": "partial"
+        },
+        {
+          "name": "General Blt and stretch rectangles",
+          "state": "partial"
+        },
+        {
+          "name": "32-bit pixel formats and masks",
+          "state": "partial"
+        },
+        {
+          "name": "IDirectDraw 2",
+          "state": "pending"
+        },
+        {
+          "name": "IDirectDraw 4",
+          "state": "pending"
+        },
+        {
+          "name": "IDirectDraw 7",
+          "state": "pending"
+        },
+        {
+          "name": "IDirectDrawSurface 2",
+          "state": "pending"
+        },
+        {
+          "name": "IDirectDrawSurface 3",
+          "state": "pending"
+        },
+        {
+          "name": "IDirectDrawSurface 4",
+          "state": "pending"
+        },
+        {
+          "name": "IDirectDrawSurface 7",
+          "state": "pending"
+        },
+        {
+          "name": "Rectangular locks and lock modes",
+          "state": "pending"
+        },
+        {
+          "name": "Overlapping offscreen copies",
+          "state": "pending"
+        },
+        {
+          "name": "BltFast",
+          "state": "pending"
+        },
+        {
+          "name": "Color fills",
+          "state": "pending"
+        },
+        {
+          "name": "Region and destination clipping",
+          "state": "pending"
+        },
+        {
+          "name": "Source and destination color keys",
+          "state": "pending"
+        },
+        {
+          "name": "Keyed sprite tests",
+          "state": "pending"
+        },
+        {
+          "name": "8-bit indexed surfaces",
+          "state": "pending"
+        },
+        {
+          "name": "Palette creation and updates",
+          "state": "pending"
+        },
+        {
+          "name": "Animate palettes without pixel rewrites",
+          "state": "pending"
+        },
+        {
+          "name": "15-bit pixels",
+          "state": "pending"
+        },
+        {
+          "name": "16-bit pixels",
+          "state": "pending"
+        },
+        {
+          "name": "24-bit pixels",
+          "state": "pending"
+        },
+        {
+          "name": "Flip chains",
+          "state": "pending"
+        },
+        {
+          "name": "Windowed flip test",
+          "state": "pending"
+        },
+        {
+          "name": "Exclusive fullscreen flip test",
+          "state": "pending"
+        },
+        {
+          "name": "Display mode changes",
+          "state": "pending"
+        },
+        {
+          "name": "Loss and restore",
+          "state": "pending"
+        },
+        {
+          "name": "Focus loss and restoration test",
+          "state": "pending"
+        },
+        {
+          "name": "GetDC",
+          "state": "pending"
+        },
+        {
+          "name": "ReleaseDC",
+          "state": "pending"
+        },
+        {
+          "name": "GDI interoperability",
+          "state": "pending"
+        },
+        {
+          "name": "CPU and GPU content versions",
+          "state": "pending"
+        },
+        {
+          "name": "Dirty rectangles and staging readback",
+          "state": "pending"
+        },
+        {
+          "name": "Compare exact pixels and HRESULTs for supported operations",
+          "state": "pending"
+        },
+        {
+          "name": "Run a 2D game",
+          "state": "pending"
+        },
+        {
+          "name": "Stock Wine exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "CrossOver exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel engine exit tests",
+          "state": "untested"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "D3D9 and 9Ex",
+      "weight": 21,
+      "complexity": "Programmable shaders, fixed function, resource pools and Ex lifecycle",
+      "tasks": [
+        {
+          "name": "d3d9.dll exports",
+          "state": "pending"
+        },
+        {
+          "name": "Adapters",
+          "state": "pending"
+        },
+        {
+          "name": "Capability reporting",
+          "state": "pending"
+        },
+        {
+          "name": "Swap chains",
+          "state": "pending"
+        },
+        {
+          "name": "Resource pools",
+          "state": "pending"
+        },
+        {
+          "name": "Device loss",
+          "state": "pending"
+        },
+        {
+          "name": "Reset",
+          "state": "pending"
+        },
+        {
+          "name": "Vertex and index buffers",
+          "state": "pending"
+        },
+        {
+          "name": "Textures",
+          "state": "pending"
+        },
+        {
+          "name": "FVF",
+          "state": "pending"
+        },
+        {
+          "name": "Vertex declarations",
+          "state": "pending"
+        },
+        {
+          "name": "Fixed-function state",
+          "state": "pending"
+        },
+        {
+          "name": "Shader model 1",
+          "state": "pending"
+        },
+        {
+          "name": "Shader model 2",
+          "state": "pending"
+        },
+        {
+          "name": "Shader model 3",
+          "state": "pending"
+        },
+        {
+          "name": "Validate tokens and emit MSL",
+          "state": "pending"
+        },
+        {
+          "name": "Pipeline specialization and caching",
+          "state": "pending"
+        },
+        {
+          "name": "Dynamic constants",
+          "state": "pending"
+        },
+        {
+          "name": "Draw batching and observable flushes",
+          "state": "pending"
+        },
+        {
+          "name": "Render targets",
+          "state": "pending"
+        },
+        {
+          "name": "Depth and stencil",
+          "state": "pending"
+        },
+        {
+          "name": "Queries",
+          "state": "pending"
+        },
+        {
+          "name": "State blocks",
+          "state": "pending"
+        },
+        {
+          "name": "Multisampling",
+          "state": "pending"
+        },
+        {
+          "name": "9Ex lifecycle",
+          "state": "pending"
+        },
+        {
+          "name": "Textured triangle",
+          "state": "pending"
+        },
+        {
+          "name": "Shader fixtures",
+          "state": "pending"
+        },
+        {
+          "name": "Multipass render-to-texture",
+          "state": "pending"
+        },
+        {
+          "name": "Dynamic locks",
+          "state": "pending"
+        },
+        {
+          "name": "Reset loops",
+          "state": "pending"
+        },
+        {
+          "name": "Separate 9Ex tests",
+          "state": "pending"
+        },
+        {
+          "name": "Fixed-function game",
+          "state": "pending"
+        },
+        {
+          "name": "Programmable game",
+          "state": "pending"
+        },
+        {
+          "name": "Schnitzel d3d9 Auto selection",
+          "state": "pending"
+        },
+        {
+          "name": "Schnitzel d3d9 DXVK selection",
+          "state": "pending"
+        },
+        {
+          "name": "Stock Wine exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "CrossOver exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel engine exit tests",
+          "state": "untested"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "D3D8",
+      "weight": 10,
+      "complexity": "Separate API state and shader handles over shared Metal resources",
+      "tasks": [
+        {
+          "name": "d3d8.dll exports",
+          "state": "pending"
+        },
+        {
+          "name": "Shader handles",
+          "state": "pending"
+        },
+        {
+          "name": "Vertex declarations",
+          "state": "pending"
+        },
+        {
+          "name": "Texture stages",
+          "state": "pending"
+        },
+        {
+          "name": "Streams",
+          "state": "pending"
+        },
+        {
+          "name": "CopyRects",
+          "state": "pending"
+        },
+        {
+          "name": "State blocks",
+          "state": "pending"
+        },
+        {
+          "name": "Reset",
+          "state": "pending"
+        },
+        {
+          "name": "x86 fixed-function reference scene without project d3d9.dll",
+          "state": "pending"
+        },
+        {
+          "name": "x86 shader 1.x reference scene without project d3d9.dll",
+          "state": "pending"
+        },
+        {
+          "name": "Run a D3D8 game",
+          "state": "pending"
+        },
+        {
+          "name": "Stock Wine exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "CrossOver exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel engine exit tests",
+          "state": "untested"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Early Direct3D",
+      "weight": 13,
+      "complexity": "Legacy discovery, execute buffers and shared DirectDraw storage",
+      "tasks": [
+        {
+          "name": "DirectDraw device discovery",
+          "state": "pending"
+        },
+        {
+          "name": "Immediate mode 1",
+          "state": "pending"
+        },
+        {
+          "name": "Immediate mode 2",
+          "state": "pending"
+        },
+        {
+          "name": "Immediate mode 3",
+          "state": "pending"
+        },
+        {
+          "name": "Immediate mode 7",
+          "state": "pending"
+        },
+        {
+          "name": "Device enumeration",
+          "state": "pending"
+        },
+        {
+          "name": "Execute buffers",
+          "state": "pending"
+        },
+        {
+          "name": "Viewports",
+          "state": "pending"
+        },
+        {
+          "name": "Materials",
+          "state": "pending"
+        },
+        {
+          "name": "Lights",
+          "state": "pending"
+        },
+        {
+          "name": "Texture handles",
+          "state": "pending"
+        },
+        {
+          "name": "Transformed vertices",
+          "state": "pending"
+        },
+        {
+          "name": "Vertex processing",
+          "state": "pending"
+        },
+        {
+          "name": "Attached depth",
+          "state": "pending"
+        },
+        {
+          "name": "Shared 2D and 3D surface ownership",
+          "state": "pending"
+        },
+        {
+          "name": "Execute-buffer branch test",
+          "state": "pending"
+        },
+        {
+          "name": "Indexed draws",
+          "state": "pending"
+        },
+        {
+          "name": "Fog",
+          "state": "pending"
+        },
+        {
+          "name": "Mixed 2D and 3D on one surface",
+          "state": "pending"
+        },
+        {
+          "name": "Execute-buffer game",
+          "state": "pending"
+        },
+        {
+          "name": "D3D7 game",
+          "state": "pending"
+        },
+        {
+          "name": "Stock Wine exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "CrossOver exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel engine exit tests",
+          "state": "untested"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Glide",
+      "weight": 12,
+      "complexity": "Multiple Windows ABIs, combiners, TMUs and linear framebuffer",
+      "tasks": [
+        {
+          "name": "glide2x.dll",
+          "state": "pending"
+        },
+        {
+          "name": "glide3x.dll",
+          "state": "pending"
+        },
+        {
+          "name": "Verify early glide.dll ABI",
+          "state": "pending"
+        },
+        {
+          "name": "Context lifecycle",
+          "state": "pending"
+        },
+        {
+          "name": "Buffer swaps",
+          "state": "pending"
+        },
+        {
+          "name": "Vertex layouts",
+          "state": "pending"
+        },
+        {
+          "name": "Texture mapping units",
+          "state": "pending"
+        },
+        {
+          "name": "Combiners",
+          "state": "pending"
+        },
+        {
+          "name": "Chroma key",
+          "state": "pending"
+        },
+        {
+          "name": "Palettes",
+          "state": "pending"
+        },
+        {
+          "name": "NCC tables",
+          "state": "pending"
+        },
+        {
+          "name": "Dithering",
+          "state": "pending"
+        },
+        {
+          "name": "Depth",
+          "state": "pending"
+        },
+        {
+          "name": "W-buffer",
+          "state": "pending"
+        },
+        {
+          "name": "Fog",
+          "state": "pending"
+        },
+        {
+          "name": "Linear framebuffer access",
+          "state": "pending"
+        },
+        {
+          "name": "Textured triangles per ABI",
+          "state": "pending"
+        },
+        {
+          "name": "Dual-TMU blending per ABI",
+          "state": "pending"
+        },
+        {
+          "name": "LFB round trips per ABI",
+          "state": "pending"
+        },
+        {
+          "name": "Swap comparison per ABI",
+          "state": "pending"
+        },
+        {
+          "name": "Run a Windows Glide game",
+          "state": "pending"
+        },
+        {
+          "name": "Stock Wine exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "CrossOver exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel engine exit tests",
+          "state": "untested"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Coverage",
+      "weight": 6,
+      "complexity": "API inventory, remaining entry points and conformance",
+      "tasks": [
+        {
+          "name": "Inventory remaining exports and activation paths including d3dim and d3dim700",
+          "state": "pending"
+        },
+        {
+          "name": "Audit x86 stack cleanup, ordinals, packing and vtables per SDK",
+          "state": "pending"
+        },
+        {
+          "name": "Check COM identity and lifetime per revision",
+          "state": "pending"
+        },
+        {
+          "name": "Retained-mode inventory",
+          "state": "pending"
+        },
+        {
+          "name": "Overlays",
+          "state": "pending"
+        },
+        {
+          "name": "Unusual blit operations",
+          "state": "pending"
+        },
+        {
+          "name": "D3D9 helper interactions",
+          "state": "pending"
+        },
+        {
+          "name": "Interface and feature matrix",
+          "state": "pending"
+        },
+        {
+          "name": "Reproducers for every gap",
+          "state": "pending"
+        },
+        {
+          "name": "Validate capability and error reporting",
+          "state": "pending"
+        },
+        {
+          "name": "Isolate and document game workarounds",
+          "state": "pending"
+        },
+        {
+          "name": "Check pixel centers, depth range, viewport orientation and winding per API",
+          "state": "pending"
+        },
+        {
+          "name": "Check fog, alpha, sRGB and precision per API",
+          "state": "pending"
+        },
+        {
+          "name": "Provenance and individual file license review",
+          "state": "pending"
+        },
+        {
+          "name": "Record remaining conformance divergences",
+          "state": "pending"
+        },
+        {
+          "name": "Dedicated direct retained-mode implementation if needed",
+          "state": "optional"
+        },
+        {
+          "name": "Stock Wine exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "CrossOver exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel engine exit tests",
+          "state": "untested"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Scaling and release",
+      "weight": 10,
+      "complexity": "Image quality, performance, packaging, launcher integration and coexistence",
+      "tasks": [
+        {
+          "name": "Native-resolution reference",
+          "state": "pending"
+        },
+        {
+          "name": "Integer nearest-neighbor scaling",
+          "state": "pending"
+        },
+        {
+          "name": "Linear scaling",
+          "state": "pending"
+        },
+        {
+          "name": "MetalFX spatial scaling",
+          "state": "pending"
+        },
+        {
+          "name": "Aspect ratio",
+          "state": "pending"
+        },
+        {
+          "name": "Gamma",
+          "state": "pending"
+        },
+        {
+          "name": "Letterboxing",
+          "state": "pending"
+        },
+        {
+          "name": "HUD readability",
+          "state": "pending"
+        },
+        {
+          "name": "Resize under scaling",
+          "state": "pending"
+        },
+        {
+          "name": "Unsupported-device fallback",
+          "state": "pending"
+        },
+        {
+          "name": "Disabled scaling mode",
+          "state": "pending"
+        },
+        {
+          "name": "MetalFX temporal inputs and explicit integration",
+          "state": "optional"
+        },
+        {
+          "name": "Validate motion units, depth, jitter, history resets and cuts",
+          "state": "optional"
+        },
+        {
+          "name": "Temporal UI composition and spatial fallback",
+          "state": "optional"
+        },
+        {
+          "name": "Opt-in DLSS contract study for a compatible title",
+          "state": "optional"
+        },
+        {
+          "name": "Verify direct resource access and map supported inputs to MetalFX",
+          "state": "optional"
+        },
+        {
+          "name": "Report the actual backend and reject unsupported inputs",
+          "state": "optional"
+        },
+        {
+          "name": "Native Windows comparisons",
+          "state": "pending"
+        },
+        {
+          "name": "Wine control comparisons across APIs",
+          "state": "pending"
+        },
+        {
+          "name": "GPU tolerances and post-composition checks",
+          "state": "pending"
+        },
+        {
+          "name": "Wine conformance tests",
+          "state": "pending"
+        },
+        {
+          "name": "Audit release imports",
+          "state": "pending"
+        },
+        {
+          "name": "Trace loaded modules",
+          "state": "pending"
+        },
+        {
+          "name": "Metal frame capture and direct-path audit",
+          "state": "pending"
+        },
+        {
+          "name": "Repeated launch and teardown",
+          "state": "pending"
+        },
+        {
+          "name": "Fullscreen transitions",
+          "state": "pending"
+        },
+        {
+          "name": "Alt-tab",
+          "state": "pending"
+        },
+        {
+          "name": "DPI changes",
+          "state": "pending"
+        },
+        {
+          "name": "Extended play",
+          "state": "pending"
+        },
+        {
+          "name": "Frame-time percentiles across games",
+          "state": "pending"
+        },
+        {
+          "name": "Pipeline compilation stalls",
+          "state": "pending"
+        },
+        {
+          "name": "GPU waits",
+          "state": "pending"
+        },
+        {
+          "name": "Memory growth",
+          "state": "pending"
+        },
+        {
+          "name": "Package matching PE and host architectures",
+          "state": "pending"
+        },
+        {
+          "name": "Game-local overrides",
+          "state": "pending"
+        },
+        {
+          "name": "Dry-run installation",
+          "state": "pending"
+        },
+        {
+          "name": "Backup and rollback",
+          "state": "pending"
+        },
+        {
+          "name": "Verify uninstall restores settings",
+          "state": "pending"
+        },
+        {
+          "name": "DXMT coexistence before and after",
+          "state": "pending"
+        },
+        {
+          "name": "D3DMetal coexistence before and after",
+          "state": "pending"
+        },
+        {
+          "name": "Schnitzel AppDefaults save and restore",
+          "state": "pending"
+        },
+        {
+          "name": "Schnitzel launch, quit, relaunch and graphics changes with path checks",
+          "state": "pending"
+        },
+        {
+          "name": "Verify DXGI and D3D10–12 coexistence in the same Pfanne",
+          "state": "pending"
+        },
+        {
+          "name": "High Resolution Mode",
+          "state": "pending"
+        },
+        {
+          "name": "Force VSync",
+          "state": "pending"
+        },
+        {
+          "name": "Metal HUD",
+          "state": "pending"
+        },
+        {
+          "name": "Verify Schnitzel DLSS toggle behavior",
+          "state": "pending"
+        },
+        {
+          "name": "Tested Schnitzel installation and removal guide",
+          "state": "pending"
+        },
+        {
+          "name": "Distribution license review",
+          "state": "pending"
+        },
+        {
+          "name": "Minimal Schnitzel integration if conflicts occur",
+          "state": "optional"
+        },
+        {
+          "name": "Native Components UI and per-program version rollback",
+          "state": "optional"
+        },
+        {
+          "name": "Stock Wine exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "CrossOver exit tests",
+          "state": "untested"
+        },
+        {
+          "name": "Schnitzel engine exit tests",
+          "state": "untested"
+        }
+      ]
+    }
+  ]
+}
