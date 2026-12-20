@@ -199,7 +199,7 @@ int main() {
         saved=cursor;
         if (!encodeFrame(&f,target,nil) || cursor!=saved) return 31;
         indexed.palette[1][0]=238;
-        if (!encodeFrame(&f,target,nil) || cursor==saved) return 32;
+        if (!encodeFrame(&f,target,nil) || cursor!=saved) return 32;
         f.op=LM_PATCH;
         f.source={1,0,2,2};
         f.dest={2,3,7,5};

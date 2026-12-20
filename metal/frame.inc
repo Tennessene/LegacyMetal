@@ -44,7 +44,7 @@ static bool createFrameLibrary() {
         }
         fragment float4 indexedStretch(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
                                 device const uchar *indices [[buffer(0)]],
-                                       constant uint4 *params [[buffer(1)]], device const uchar4 *palette [[buffer(2)]]) {
+                                       constant uint4 *params [[buffer(1)]], constant uchar4 *palette [[buffer(2)]]) {
             uchar i = indices[source_index(p,params)];
             test_key(i,params,destKeyed ? prior : float4(0));
             return float4(float3(palette[i].rgb)/255.0f,1.0f);
@@ -109,11 +109,12 @@ static id<MTLRenderPipelineState> pipelineFor(uint32_t format,uint32_t flags) {
 static id<MTLTexture> history;
 static Upload *lastFull;
 static Frame lastLayout;
+static uint8_t lastPalette[LM_PALETTE_BYTES];
 static std::vector<uint32_t> reference;
 static unsigned refWidth, refHeight;
 
 static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> buffer,
-                 const Frame &f, MTLLoadAction load) {
+                 const Frame &f, const uint8_t *palette, MTLLoadAction load) {
     auto pipeline = pipelineFor(f.format,f.keys.flags);
     if (!pipeline) return false;
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -134,8 +135,9 @@ static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> 
     [encoder setRenderPipelineState:pipeline];
     [encoder setScissorRect:MTLScissorRect{box.x,box.y,
         std::min<NSUInteger>(box.width,target.width),std::min<NSUInteger>(box.height,target.height)}];
-    [encoder setFragmentBuffer:buffer offset:(indexed ? LM_PALETTE_BYTES : 0) atIndex:0];
-    if (indexed) [encoder setFragmentBuffer:buffer offset:0 atIndex:2];
+    [encoder setFragmentBuffer:buffer offset:0 atIndex:0];
+    // Metal copies inline bytes at encode time. Palette updates never overwrite in-flight indices.
+    if (indexed) [encoder setFragmentBytes:palette length:LM_PALETTE_BYTES atIndex:2];
     [encoder setFragmentBytes:sizes length:sizeof sizes atIndex:1];
     [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [encoder endEncoding];
@@ -162,7 +164,7 @@ static id<MTLTexture> materialize(id<MTLCommandBuffer> cmd,const Frame &f) {
     auto texture = [device newTextureWithDescriptor:desc];
     if (!texture) return nil;
     if (lastFull) {
-        if (!draw(cmd,texture,lastFull->buffer,lastLayout,MTLLoadActionClear)) return nil;
+        if (!draw(cmd,texture,lastFull->buffer,lastLayout,lastPalette,MTLLoadActionClear)) return nil;
     } else {
         auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
         auto color = pass.colorAttachments[0];
@@ -210,27 +212,23 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     const bool patch = f->op==LM_PATCH;
     Box src = patch ? f->source : Box{0,0,f->src_width,f->src_height};
     const bool indexed = f->format==LM_INDEX8;
-    unsigned bpp = pixel_bytes(f->format), prefix = indexed ? LM_PALETTE_BYTES : 0;
+    unsigned bpp = pixel_bytes(f->format);
     auto pixels = (const uint8_t *)f + f->offset + src.y*f->pitch + src.x*bpp;
-    auto palette = (const uint8_t *)f + f->size - prefix;
-    unsigned rowBytes = src.width*bpp, length = prefix+rowBytes*src.height;
+    auto palette = indexed ? (const uint8_t *)f + f->size - LM_PALETTE_BYTES : nullptr;
+    unsigned rowBytes = src.width*bpp, length = rowBytes*src.height;
     // An immutable upload can be read repeatedly on the same queue. Only writers wait.
     bool reuse = !patch && lastFull && (f->stampLo || f->stampHi) &&
                  f->stampLo==lastLayout.stampLo && f->stampHi==lastLayout.stampHi &&
                  f->format==lastLayout.format && f->src_width==lastLayout.src_width &&
                  f->src_height==lastLayout.src_height;
-    if (reuse && indexed) reuse = !memcmp(lastFull->buffer.contents,palette,prefix);
     auto &slot = reuse ? *lastFull : uploads[cursor];
     if (!reuse) {
         if (!slot.finish()) return false;
         if (slot.buffer.length < length)
             slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
         if (!slot.buffer) return false;
-        // Keep the palette and its indices together through deferred primary reads.
         auto data = (uint8_t *)slot.buffer.contents;
-        if (indexed) memcpy(data,palette,prefix);
-        data += prefix;
-        if (rowBytes==f->pitch) memcpy(data,pixels,length-prefix);
+        if (rowBytes==f->pitch) memcpy(data,pixels,length);
         else for (unsigned y=0;y<src.height;y++)
             memcpy(data+y*rowBytes,pixels+y*f->pitch,rowBytes);
     }
@@ -240,7 +238,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     Frame packed = *f;
     packed.src_width=src.width;
     packed.src_height=src.height;
-    if (!draw(cmd,renderTarget,slot.buffer,packed,patch ? MTLLoadActionLoad : MTLLoadActionDontCare))
+    if (!draw(cmd,renderTarget,slot.buffer,packed,palette,patch ? MTLLoadActionLoad : MTLLoadActionDontCare))
         return false;
     if (patch && !transfer(cmd,renderTarget,target)) return false;
 
@@ -251,6 +249,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
             history = nil;
             lastFull = &slot;
             lastLayout = *f;
+            if (indexed) memcpy(lastPalette,palette,sizeof lastPalette);
         }
     };
     if (!f->verify) {
@@ -335,7 +334,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         memcpy(reference.data()+y*refWidth,actual+y*stride,refWidth*4);
     fprintf(stderr,"%s %.6f %ux%u exact=%u first=%08x upload=%u\n",
             !drawable?"offscreen":patch?"updated":"presented",
-            time,f->width,f->height,f->width*f->height,actual[0],reuse ? 0 : length);
+            time,f->width,f->height,f->width*f->height,actual[0],(reuse ? 0 : length)+(indexed ? LM_PALETTE_BYTES : 0));
     return true;
 }
 

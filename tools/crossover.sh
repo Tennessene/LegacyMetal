@@ -25,6 +25,8 @@ run() {
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
         test "$(grep -c '^offscreen ' "$base/$label.log")" = 76
+        test "$(grep -c '^offscreen .*upload=1024$' "$base/$label.log")" = 2
+        test "$(grep -c '^offscreen .*upload=65024$' "$base/$label.log")" = 4
         grep -q 'PASS virtual indexed primary' "$base/$label.log"
         grep -q 'PASS virtual RGB modes' "$base/$label.log"
         local colors

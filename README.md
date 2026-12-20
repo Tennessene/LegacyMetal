@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**6.08% weighted** · 21 of 269 required subtasks complete
+**6.33% weighted** · 22 of 270 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 11/28 | 39.3% |
-| 1. DirectDraw | 20% | 10/68 | 14.7% |
+| 1. DirectDraw | 20% | 11/69 | 15.9% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -26,7 +26,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 - Failed · metal64, crossover
 - Untested · ddraw-i386, ddraw-x86_64, async
 
-Offscreen x86 and x64 verified logical display modes, primary flips and palette-only redraws. Actual fullscreen and visible v5 presentation remain untested.
+Palette-only updates sent 1,024 bytes instead of 65,024 in both hidden guests. Presentation still needs a screen-awake run.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -49,7 +49,7 @@ Explicit read-only client locks copy the selected region into a shared buffer, w
 
 The format word uses zero for XRGB32 and one for 8-bit indices. Indexed rows have DWORD-aligned pitch and a trailing 256-entry palette in red, green, blue, flags order. Both architectures use the same inline layout. Indexed reads from the primary are unsupported.
 
-The surface holds a reference to its palette. Offscreen fills, keyed copies and stretching operate on indices. At each visible primary Blt the PE copies the current palette into the frame. The host packs the 1,024-byte table followed by the visible indices in one upload slot, omitting row padding. A dedicated Metal fragment shader looks up the sampled index and outputs opaque RGB. XRGB32 draws keep their own shader. Capturing both arrays together lets a later primary read reconstruct the original colors even after SetEntries.
+The surface holds a reference to its palette. Offscreen fills, keyed copies and stretching operate on indices. At each visible primary Blt the PE copies the current palette into the frame. The host packs visible indices into an upload slot, omitting row padding. It binds the 1,024-byte table as inline fragment data and saves a separate snapshot for deferred primary reads. A dedicated Metal fragment shader looks up the sampled index and outputs opaque RGB. XRGB32 draws keep their own shader. Capturing both arrays together lets a later primary read reconstruct the original colors even after SetEntries.
 
 ### Packed RGB offscreen surfaces
 
@@ -93,7 +93,7 @@ GetCaps validates both destinations before writing. The DX3, DX5, DX6 and DX7 la
 
 Version 5 adds a 64-bit content identifier as two 32-bit words. The PE resets it before any writable offscreen lock, copy or fill and on ReleaseDC. Flip rotates the stamp with the storage. The first full presentation after a write assigns a new identifier. A zero stamp prevents reuse.
 
-The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Indexed uploads additionally compare the saved palette. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A primary read or partial update materializes history and ends this reuse opportunity. Source writes still invalidate the whole upload.
+The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Palette edits only replace the inline table, so an unchanged index buffer can be reused. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A primary read or partial update materializes history and ends this reuse opportunity. Source writes still invalidate the whole upload.
 
 ### Indexed and packed GDI access
 
