@@ -260,6 +260,7 @@ static int composite_sprite(void) {
 int test_palette(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_clipper(HMODULE dll,HWND win,int project);
 int test_caps(IDirectDraw *dd,int project);
+int test_virtual(HWND win,IDirectDraw *dd);
 int test_modes(IDirectDraw *dd,int project);
 int test_chains(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_gdi(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *surface,int project);
@@ -419,6 +420,7 @@ int main(int argc, char **argv) {
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);
     if (clipper) IDirectDrawClipper_Release(clipper);
+    if (ok && hidden && !stress) ok=test_virtual(win,dd);
     if (dd && IDirectDraw_Release(dd) && project) ok = 0;
     if (!DestroyWindow(win)) ok = 0;
     puts(ok ? "PASS probe" : "FAIL probe");

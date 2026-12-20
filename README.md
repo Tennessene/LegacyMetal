@@ -1,16 +1,16 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Games can query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. All five offscreen formats and the windowed primary client support GDI drawing. Palette edits take effect on the next blit. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Games can query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. All five offscreen formats and the windowed primary client support GDI drawing. Logical display modes render into the application client. Indexed primaries redraw on palette edits. Windowed RGB blits retain their original colors. This is an early development build. Games, fullscreen window management, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
 
-**5.83% weighted** · 20 of 268 required subtasks complete
+**6.08% weighted** · 21 of 269 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 11/28 | 39.3% |
-| 1. DirectDraw | 20% | 9/67 | 13.4% |
+| 1. DirectDraw | 20% | 10/68 | 14.7% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -26,7 +26,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 - Failed · metal64, crossover
 - Untested · ddraw-i386, ddraw-x86_64, async
 
-Windowed primary GDI access passed the control and both offscreen guest builds. Visible v5 presentation is still unverified.
+Offscreen x86 and x64 verified logical display modes, primary flips and palette-only redraws. Actual fullscreen and visible v5 presentation remain untested.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -24,7 +24,12 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        test "$(grep -c '^offscreen ' "$base/$label.log")" = 67
+        test "$(grep -c '^offscreen ' "$base/$label.log")" = 76
+        grep -q 'PASS virtual indexed primary' "$base/$label.log"
+        grep -q 'PASS virtual RGB modes' "$base/$label.log"
+        local colors
+        colors=$(awk '/^offscreen / {print $5}' "$base/$label.log" | tail -9 | paste -sd ' ' -)
+        test "$colors" = "first=ff08111a first=ff153d78 first=ff974d1c first=ffc94184 first=ff352c23 first=ff08111a first=ff00ff00 first=ff563412 first=ff563412"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then

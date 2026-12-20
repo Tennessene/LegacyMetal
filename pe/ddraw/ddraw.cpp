@@ -145,11 +145,17 @@ extern "C" HRESULT WINAPI DirectDrawCreateClipper(DWORD flags, IDirectDrawClippe
     return *out ? DD_OK : DDERR_OUTOFMEMORY;
 }
 
+struct Draw;
+struct Surface;
+
 struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette> {
     DWORD flags;
     PALETTEENTRY colors[256]{};
 
-    explicit Palette(DWORD caps) : flags(caps) {}
+    Draw *parent;
+    Palette(Draw *draw,DWORD caps);
+    ~Palette();
+    HRESULT changed();
     HRESULT WINAPI GetCaps(DWORD *out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         *out = flags;
@@ -167,7 +173,7 @@ struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette
             colors[0]={0,0,0,0};
             colors[255]={255,255,255,0};
         }
-        return DD_OK;
+        return count ? changed() : DD_OK;
     }
     HRESULT WINAPI Initialize(IDirectDraw *,DWORD,PALETTEENTRY *) override {
         return DDERR_ALREADYINITIALIZED;
@@ -177,11 +183,28 @@ static_assert(sizeof(PALETTEENTRY)*256==LM_PALETTE_BYTES);
 
 struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     HWND hwnd = nullptr;
-    bool primary = false;
+    Surface *primary = nullptr;
+    Mode mode{};
+    bool exclusive = false;
+    inline static void *exclusiveOwner = nullptr;
+    ~Draw() {
+        if (exclusive) InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
+    }
     HRESULT WINAPI SetCooperativeLevel(HWND window, DWORD flags) override {
-        if (flags != DDSCL_NORMAL) return DDERR_UNSUPPORTED;
-        if (!IsWindow(window)) return DDERR_INVALIDPARAMS;
-        if (primary && window != hwnd) return DDERR_SURFACEBUSY;
+        bool requested=(flags & (DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE))==(DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE);
+        if (requested) {
+            if (flags & ~(DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE|DDSCL_ALLOWREBOOT)) return DDERR_UNSUPPORTED;
+        } else if (flags!=DDSCL_NORMAL) return DDERR_UNSUPPORTED;
+        DWORD pid=0;
+        if (!GetWindowThreadProcessId(window,&pid) || pid!=GetCurrentProcessId()) return DDERR_INVALIDPARAMS;
+        if (primary && (window!=hwnd || requested!=exclusive)) return DDERR_SURFACEBUSY;
+        if (requested && !exclusive) {
+            if (InterlockedCompareExchangePointer(&exclusiveOwner,this,nullptr)) return DDERR_EXCLUSIVEMODEALREADYSET;
+        } else if (!requested && exclusive) {
+            mode={};
+            InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
+        }
+        exclusive=requested;
         hwnd = window;
         return DD_OK;
     }
@@ -197,7 +220,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
         if (outer) return CLASS_E_NOAGGREGATION;
         if (!entries) return DDERR_INVALIDPARAMS;
         if ((flags & ~DDPCAPS_ALLOW256)!=DDPCAPS_8BIT) return DDERR_UNSUPPORTED;
-        auto palette=new(std::nothrow) Palette(flags);
+        auto palette=new(std::nothrow) Palette(this,flags);
         if (!palette) return DDERR_OUTOFMEMORY;
         palette->SetEntries(0,0,256,entries);
         *out=palette;
@@ -237,6 +260,11 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     }
     HRESULT WINAPI GetDisplayMode(DDSURFACEDESC *out) override {
         if (!out || out->dwSize!=sizeof *out) return DDERR_INVALIDPARAMS;
+        if (mode.width) {
+            *out=mode.describe();
+            out->lPitch=row_pitch(mode.format,mode.width);
+            return DD_OK;
+        }
         Mode current{};
         if (!current.load(ENUM_CURRENT_SETTINGS,true) || current.format==LM_FORMAT_COUNT)
             return DDERR_UNSUPPORTEDMODE;
@@ -259,10 +287,34 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     STUB(GetScanLine,DWORD *)
     STUB(GetVerticalBlankStatus,BOOL *)
     HRESULT WINAPI Initialize(GUID *) override { return DDERR_ALREADYINITIALIZED; }
-    STUB(RestoreDisplayMode)
-    STUB(SetDisplayMode,DWORD,DWORD,DWORD)
+    HRESULT WINAPI RestoreDisplayMode() override {
+        if (primary && mode.width) return DDERR_SURFACEBUSY;
+        mode={};
+        return DD_OK;
+    }
+    HRESULT WINAPI SetDisplayMode(DWORD width,DWORD height,DWORD bits) override {
+        if (!exclusive) return DDERR_NOEXCLUSIVEMODE;
+        if (!width || !height || width>LM_MAX_DIM || height>LM_MAX_DIM) return DDERR_INVALIDMODE;
+        DWORD format;
+        switch (bits) {
+            case 8: format=LM_INDEX8; break;
+            case 16: format=LM_RGB565; break;
+            case 24: format=LM_BGR24; break;
+            case 32: format=LM_XRGB32; break;
+            default: return DDERR_INVALIDMODE;
+        }
+        if (mode.width==width && mode.height==height && mode.format==format) return DD_OK;
+        if (primary) return DDERR_SURFACEBUSY;
+        DWORD hz=0;
+        GetMonitorFrequency(&hz);
+        mode={width,height,format,hz};
+        return DD_OK;
+    }
     STUB(WaitForVerticalBlank,DWORD,HANDLE)
 };
+
+Palette::Palette(Draw *draw,DWORD caps) : flags(caps), parent(draw) { parent->AddRef(); }
+Palette::~Palette() { parent->Release(); }
 
 struct BGR24 {
     BYTE b,g,r;
@@ -281,7 +333,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     DDSURFACEDESC desc{};
     IDirectDrawClipper *clipper = nullptr;
     IDirectDrawPalette *palette = nullptr;
-    Frame *frame = nullptr; // Null only on the primary.
+    Frame *frame = nullptr; // Only a desktop primary lacks native pixel storage.
     void *locked = nullptr;
     Surface *clientBitmap = nullptr;
     HDC dc = nullptr;
@@ -327,6 +379,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         desc.ddpfPixelFormat=pixelFormat(frame ? frame->format : DWORD(LM_XRGB32));
     }
     ~Surface() {
+        if (draw->primary==this) draw->primary=nullptr;
         if (call) {
             Frame close{};
             close.version = LM_FRAME_VERSION;
@@ -345,7 +398,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             UnmapViewOfFile(frame);
             CloseHandle(mapping);
         } else if (frame) HeapFree(GetProcessHeap(),0,frame);
-        else draw->primary = false;
         draw->Release();
     }
     HRESULT WINAPI GetSurfaceDesc(DDSURFACEDESC *out) override {
@@ -382,7 +434,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!frame) return lockPrimary(rect,out,flags);
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
-        if (!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY)) dirty();
+        writable=!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY);
+        if (writable) dirty();
         locked = frame+1;
         if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(frame->format),rect->top);
         out->lpSurface = locked;
@@ -394,7 +447,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (ptr && ptr != locked) return DDERR_INVALIDPARAMS;
         locked = nullptr;
         if (!frame && writable) return flushPrimary(reinterpret_cast<Frame *>(staging.get()));
-        return DD_OK;
+        return writable || pendingPalette ? publish() : DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
         if (value) value->AddRef();
@@ -693,8 +746,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         DWORD keys = 0;
         if (flags & DDBLTFAST_SRCCOLORKEY) keys |= DDBLT_KEYSRC;
         if (flags & DDBLTFAST_DESTCOLORKEY) keys |= DDBLT_KEYDEST;
-        return copy({(LONG)x,(LONG)y,(LONG)x+from.right-from.left,(LONG)y+from.bottom-from.top},
-                    source,from,keys,nullptr);
+        return publish(copy({(LONG)x,(LONG)y,(LONG)x+from.right-from.left,(LONG)y+from.bottom-from.top},
+                    source,from,keys,nullptr));
     }
     HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
         constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
@@ -705,7 +758,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (locked || dc) return DDERR_SURFACEBUSY;
             if (!frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
             dirty();
-            return visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
+            return publish(visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
                 for (LONG y=area.top;y<area.bottom;++y) {
                     LONG width=area.right-area.left;
                     if (indexed()) memset(pixel<BYTE>(area.left,y),fx->dwFillColor,width);
@@ -715,12 +768,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                         std::fill_n(pixel<WORD>(area.left,y),width,(WORD)fx->dwFillColor);
                     else std::fill_n(pixel<DWORD>(area.left,y),width,fx->dwFillColor);
                 }
-            });
+            }));
         }
         Surface *source;
         HRESULT hr = validateSource(src,&source);
         if (FAILED(hr)) return hr;
-        if (frame) return copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx);
+        if (frame) return publish(copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx));
         const DDCOLORKEY *key=nullptr, *destKey=nullptr;
         hr=resolveKeys(source,flags,fx,key,destKey);
         if (FAILED(hr)) return hr;
@@ -802,6 +855,35 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 height==f->src_height ? LM_BLIT : LM_PATCH;
         return submit(f,client);
     }
+    // A logical display owns native pixels. The application window remains the
+    // presentation target and the host desktop mode is never changed.
+    bool pendingPalette=false;
+    HRESULT publish(HRESULT hr=DD_OK) {
+        if (FAILED(hr) || draw->primary!=this || !frame) return hr;
+        if (locked || dc) {
+            pendingPalette=true;
+            return DD_OK;
+        }
+        if (indexed() && !palette) return DD_OK;
+        RECT client;
+        if (!GetClientRect(draw->hwnd,&client)) return DDERR_INVALIDPARAMS;
+        if (IsRectEmpty(&client)) return DD_OK;
+        if (indexed()) {
+            hr=snapshotPalette();
+            if (FAILED(hr)) return hr;
+        }
+        pendingPalette=false;
+        frame->keys={};
+        frame->op=LM_BLIT;
+        stamp(frame);
+        return submit(frame,client);
+    }
+    HRESULT snapshotPalette() {
+        if (!palette) return DDERR_NOPALETTEATTACHED;
+        auto entries=reinterpret_cast<PALETTEENTRY *>(
+            reinterpret_cast<BYTE *>(frame)+frame->size-LM_PALETTE_BYTES);
+        return palette->GetEntries(0,0,256,entries);
+    }
     HRESULT presentRect(RECT *dst, Surface *src, RECT *crop, DWORD fillColor,
                         const DDCOLORKEY *key=nullptr, const DDCOLORKEY *destKey=nullptr) {
         if (!dst) return DDERR_UNSUPPORTED;
@@ -817,10 +899,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         };
         Frame *f = src ? src->frame : &fill.header;
         if (src && src->indexed()) {
-            if (!src->palette) return DDERR_NOPALETTEATTACHED;
-            auto entries = reinterpret_cast<PALETTEENTRY *>(
-                reinterpret_cast<BYTE *>(f)+f->size-LM_PALETTE_BYTES);
-            hr = src->palette->GetEntries(0,0,256,entries);
+            hr=src->snapshotPalette();
             if (FAILED(hr)) return hr;
         }
         f->keys={};
@@ -884,14 +963,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             for (auto member=next;member!=this;member=member->next) {
                 if (member==target) {
                     swapStorage(member);
-                    return DD_OK;
+                    return publish();
                 }
             }
             return DDERR_INVALIDPARAMS;
         }
         for (auto member=this;member->next!=this;member=member->next)
             member->swapStorage(member->next);
-        return DD_OK;
+        return publish();
     }
     HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override {
         if (!caps || !out) return DDERR_INVALIDPARAMS;
@@ -1049,7 +1128,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         dirty();
         DeleteDC(dc);
         dc=nullptr;
-        return DD_OK;
+        return publish();
     }
     HRESULT WINAPI GetFlipStatus(DWORD flags) override {
         if (root!=this) return DDERR_NOTFLIPPABLE;
@@ -1075,7 +1154,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         if (palette) palette->Release();
         palette=value;
-        return DD_OK;
+        return publish();
     }
     HRESULT WINAPI Initialize(IDirectDraw *,DDSURFACEDESC *) override {
         return DDERR_ALREADYINITIALIZED;
@@ -1087,6 +1166,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(UpdateOverlayZOrder,DWORD,IDirectDrawSurface *)
 };
 
+HRESULT Palette::changed() {
+    auto front=parent->primary;
+    return front && front->palette==this ? front->publish() : DD_OK;
+}
+
 HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *outer) {
     if (!out) return DDERR_INVALIDPARAMS;
     *out = nullptr;
@@ -1094,6 +1178,25 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     if (!hwnd) return DDERR_NOCOOPERATIVELEVELSET;
     if (!d || d->dwSize!=sizeof *d || !(d->dwFlags & DDSD_CAPS)) return DDERR_INVALIDPARAMS;
     DWORD caps = d->ddsCaps.dwCaps;
+    if ((caps & DDSCAPS_PRIMARYSURFACE) && mode.width) {
+        if (primary) return DDERR_PRIMARYSURFACEALREADYEXISTS;
+        if (d->dwFlags & ~(DDSD_CAPS|DDSD_BACKBUFFERCOUNT)) return DDERR_UNSUPPORTED;
+        DDSURFACEDESC local=*d;
+        local.dwFlags |= DDSD_WIDTH|DDSD_HEIGHT;
+        local.dwWidth=mode.width;
+        local.dwHeight=mode.height;
+        local.ddsCaps.dwCaps=(caps & ~DDSCAPS_PRIMARYSURFACE)|DDSCAPS_OFFSCREENPLAIN;
+        HRESULT hr=CreateSurface(&local,out,nullptr);
+        if (FAILED(hr)) return hr;
+        primary=static_cast<Surface *>(*out);
+        auto member=primary;
+        do {
+            member->desc.ddsCaps.dwCaps &= ~DDSCAPS_OFFSCREENPLAIN;
+            member=member->next;
+        } while (member && member!=primary);
+        primary->desc.ddsCaps.dwCaps |= DDSCAPS_PRIMARYSURFACE;
+        return DD_OK;
+    }
     if ((caps & DDSCAPS_PRIMARYSURFACE) && (caps & DDSCAPS_FLIP)) return DDERR_NOEXCLUSIVEMODE;
     if (caps & DDSCAPS_FLIP) {
         if (!(caps & DDSCAPS_COMPLEX) || !(caps & DDSCAPS_OFFSCREENPLAIN)) return DDERR_INVALIDCAPS;
@@ -1138,7 +1241,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     } else {
         if ((caps & ~DDSCAPS_SYSTEMMEMORY) != DDSCAPS_OFFSCREENPLAIN ||
             (d->dwFlags & ~DDSD_PIXELFORMAT) != (DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT)) return DDERR_UNSUPPORTED;
-        DWORD format = LM_XRGB32;
+        DWORD format = mode.width ? mode.format : DWORD(LM_XRGB32);
         if (d->dwFlags & DDSD_PIXELFORMAT) {
             const auto &p = d->ddpfPixelFormat;
             if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
@@ -1169,7 +1272,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         if (storage) HeapFree(GetProcessHeap(),0,storage);
         return DDERR_OUTOFMEMORY;
     }
-    if (front) primary = true;
+    if (front) primary = static_cast<Surface *>(*out);
     return DD_OK;
 }
 

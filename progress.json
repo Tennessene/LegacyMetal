@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Windowed primary GDI access passed the control and both offscreen guest builds. Visible v5 presentation is still unverified.",
+  "session": "Offscreen x86 and x64 verified logical display modes, primary flips and palette-only redraws. Actual fullscreen and visible v5 presentation remain untested.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T16:02:19+00:00"
+      "recorded": "2026-12-20T16:05:53+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T16:02:19+00:00"
+      "recorded": "2026-12-20T16:05:53+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T16:02:20+00:00"
+      "recorded": "2026-12-20T16:05:53+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T16:02:41+00:00"
+      "recorded": "2026-12-20T16:06:10+00:00"
     }
   },
   "milestones": [
@@ -370,7 +370,7 @@
         },
         {
           "name": "Display mode changes",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Loss and restore",
@@ -538,6 +538,12 @@
           "name": "Windowed primary GetDC and ReleaseDC with screen coordinates",
           "state": "done",
           "evidence": "docs/logs/primary-dc/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "Virtual display mode selection, primary flips and indexed palette-only redraw",
+          "state": "done",
+          "evidence": "docs/logs/virtual/ddraw-i386.log",
           "check": "crossover-offscreen"
         }
       ]

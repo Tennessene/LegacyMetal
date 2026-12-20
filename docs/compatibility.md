@@ -131,3 +131,7 @@ The [x86 control](logs/packed-dc/control.log), [x86](logs/packed-dc/ddraw-i386.l
 ## Primary client GDI
 
 The [control](logs/primary-dc/control.log), [x86](logs/primary-dc/ddraw-i386.log) and [x64](logs/primary-dc/ddraw-x86_64.log) probes read previously blitted colors, filled a rectangle, released and reacquired the primary DC and wrote a final pixel. All 18 sampled colors matched, including untouched neighbors. Lock returned DDERR_SURFACEBUSY during DC ownership. Only the clipped window client is available through this DC.
+
+## Virtual display modes
+
+Both [x86](logs/virtual/ddraw-i386.log) and [x64](logs/virtual/ddraw-x86_64.log) hidden guests selected 320×200 indexed mode, flipped a primary chain and changed a palette entry twice, once during a read-only lock. All 64,000 indices stayed at seven. The harness checked the nine leading output colors across the indexed sequence and 640×480 RGB565, BGR24 and XRGB32 modes. It also compared the complete Metal render targets, checked invalid mode requests and restored desktop queries. This test does not switch the OS mode, demonstrate fullscreen window ownership or exercise focus loss.

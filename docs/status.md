@@ -1,11 +1,11 @@
-# Session 20
+# Session 21
 
-The [primary GDI probes](compatibility.md#primary-client-gdi) verified two DC acquisitions and screen-space drawing. Visible version 5 presentation is unverified.
+The [virtual mode probes](compatibility.md#virtual-display-modes) verified logical display modes and primary flip chains in hidden x86 and x64 guests. Visible version 5 presentation is unverified.
 
 - Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `tools/audit.sh` and `make progress check-progress`. The visible `make crossover` run passed the control and x86 Stage 0, then lost the x64 presentation timestamp when macOS locked the screen. Remaining visible checks are untested. Rerun with the display awake. The dashboard excludes tasks gated by those checks until they pass again.
-- Next, test virtual display modes in the application window without switching the macOS display. Primary flip chains require exclusive mode. No desktop mode changes have been attempted.
-- Palette edits apply on the next Blt to the RGB primary. Indexed primary modes, automatic recoloring on SetEntries and mixed-format copies into packed surfaces remain open.
-- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, IsClipListChanged, display mode changes and exclusive flips remain open.
+- Next, avoid copying 64,000 unchanged indices for each palette edit. Verify delayed readback keeps the submitted colors.
+- The exclusive slot is process-local. The DLL leaves the OS mode and window geometry alone. Fullscreen window management, loss on focus changes and restoration remain open. Release the logical primary before changing modes.
+- Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks, IsClipListChanged and conversion to packed destinations remain open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
 - Rebuild the PE and host for bridge v5. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
 

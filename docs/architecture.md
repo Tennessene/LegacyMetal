@@ -102,3 +102,9 @@ Each indexed DC acquisition reads the current attached palette into the DIB colo
 ### Primary client GDI bridge
 
 For a windowed primary with an HWND clipper, GetDC reads the retained client into a cached XRGB32 offscreen surface. It sets the DC origin so the application uses primary screen coordinates. ReleaseDC flushes the bitmap and submits the client through the same Metal path as writable locks. Each acquisition incurs a full-client readback and each release sends the full region. The backing bitmap is replaced on client size changes.
+
+### Logical display modes
+
+A DirectDraw 1 object can reserve the process-local exclusive slot and select a logical 8-, 16-, 24- or 32-bit mode. SetDisplayMode changes the surface layout seen by that object and the default layout of new offscreen surfaces. It leaves the OS mode and the application window bounds alone. The application must release its primary before selecting a different mode or restoring the desktop query.
+
+A logical primary stores native pixels. Writes, DC release and flips submit that storage to Metal at the current client size. Palette entries belong to the logical front across flips. SetEntries on the attached palette triggers a redraw, deferred through an outstanding lock or DC. The desktop primary still uses the retained client texture and explicit window clipper. Fullscreen window management and focus-loss recovery remain open.
