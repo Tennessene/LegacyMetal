@@ -28,7 +28,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 9 previously verified tasks are excluded pending passing checks for metal64 (1), ddraw-i386 (4), ddraw-x86_64 (2), async (2).
 
-Both offscreen guests passed 76 frame comparisons. The visible test stopped at the x64 timestamp check when the display locked.
+Session 24 verified clip change polling for explicit and hidden HWND regions on both guest widths. Visible changes await an awake desktop.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

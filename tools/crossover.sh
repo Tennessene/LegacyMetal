@@ -41,6 +41,7 @@ run() {
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
     if [[ $label == ddraw-* || $label == async || $label == control ]]; then
+        if [[ $label != control ]]; then grep -q 'PASS explicit and hidden HWND clip change polling' "$base/$label.log"; fi
         grep -q 'PASS standalone clipper ordinal 7 and hidden HWND list' "$base/$label.log"
         if [[ $offscreen == 0 ]]; then grep -q 'PASS visible and moved HWND clip filters' "$base/$label.log"; fi
         grep -q 'PASS DirectDraw caps, legacy sizes' "$base/$label.log"

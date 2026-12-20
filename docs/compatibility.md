@@ -108,7 +108,7 @@ The [x86 control](logs/modes/control.log), [x86](logs/modes/ddraw-i386.log) and 
 
 ## Window clip queries
 
-The [x86 control](logs/clipper/control.log) and [x86 project probe](logs/clipper/moved.log) checked the standalone clipper export at ordinal 7, empty hidden regions, filtered window bounds, moving and hiding a popup, then removing the window. The latter used the offscreen Metal host with Win32 windows shown. The [hidden x86](logs/clipper/ddraw-i386.log) and [hidden x64](logs/clipper/ddraw-x86_64.log) runs also tested short buffers. IsClipListChanged remains open.
+The [x86 control](logs/clipper/control.log) and [x86 project probe](logs/clipper/moved.log) checked the standalone clipper export at ordinal 7, empty hidden regions, filtered window bounds, moving and hiding a popup, then removing the window. The latter used the offscreen Metal host with Win32 windows shown. The [hidden x86](logs/clipper/ddraw-i386.log) and [hidden x64](logs/clipper/ddraw-x86_64.log) runs also tested short buffers.
 
 ## Capability queries
 
@@ -139,3 +139,7 @@ Both [x86](logs/virtual/ddraw-i386.log) and [x64](logs/virtual/ddraw-x86_64.log)
 ## Palette-only upload cost
 
 The [x86](logs/palette-reuse/ddraw-i386.log) and [x64](logs/palette-reuse/ddraw-x86_64.log) runs each verified 76 offscreen frames. The two palette-only draws in the indexed sequence each transferred 1,024 bytes of color data, compared with 65,024 bytes per edit in the [earlier run](logs/virtual/ddraw-i386.log). The [native check](logs/palette-reuse/native.log) verified that changing the palette kept the same upload slot and preserved previously submitted colors outside a later patch. The [asynchronous x86 test](logs/palette-reuse/async.log) also verified delayed primary readback after a palette edit.
+
+### Clip change polling
+
+The [x86](logs/clip-change/ddraw-i386.log) and [x64](logs/clip-change/ddraw-x86_64.log) probes checked first and repeated polls, duplicate and malformed lists, replacement and removal, hidden HWND attachment and detachment. These are project behavior tests. Visible moves and hiding still need a display run.

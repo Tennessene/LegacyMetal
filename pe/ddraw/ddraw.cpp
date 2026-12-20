@@ -34,8 +34,17 @@ struct Object : Interface {
 
 struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper> {
     HWND hwnd = nullptr;
+    bool changed = false;
+    HRGN previous = nullptr;
+    ~Clipper() { if (previous) DeleteObject(previous); }
+
     HRESULT WINAPI SetHWnd(DWORD flags, HWND window) override {
         if (flags || (window && !IsWindow(window))) return DDERR_INVALIDPARAMS;
+        if (hwnd != window) {
+            changed = true;
+            if (previous) DeleteObject(previous);
+            previous = nullptr;
+        }
         hwnd = window;
         return DD_OK;
     }
@@ -53,6 +62,7 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         if (hwnd) return DDERR_CLIPPERISUSINGHWND;
         if (flags) return DDERR_INVALIDPARAMS;
         if (!data) {
+            changed |= hasList;
             regions.reset();
             count = 0;
             hasList = false;
@@ -74,20 +84,33 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
                 (r.top!=prev.top || r.bottom!=prev.bottom || r.left<prev.right))
                 return DDERR_INVALIDPARAMS;
         }
+        changed |= !hasList || count != h.nCount ||
+                   (count && memcmp(regions.get(),copy.get(),count*sizeof(RECT)) != 0);
         regions = std::move(copy);
         count = h.nCount;
         hasList = true;
         return DD_OK;
     }
-    HRESULT windowList(RECT *filter,RGNDATA *out,DWORD *bytes) {
+    HRESULT captureWindow(HRGN &region) {
         if (!IsWindow(hwnd)) return DDERR_INVALIDPARAMS;
         HDC dc=GetDCEx(hwnd,nullptr,DCX_CACHE|DCX_CLIPSIBLINGS|DCX_CLIPCHILDREN);
         if (!dc) return DDERR_GENERIC;
-        HRGN region=CreateRectRgn(0,0,0,0);
+        region=CreateRectRgn(0,0,0,0);
         bool ok=region && GetRandomRgn(dc,region,SYSRGN)==1;
         ReleaseDC(hwnd,dc);
         if (!region) return DDERR_OUTOFMEMORY;
-        if (ok && filter) {
+        if (!ok) {
+            DeleteObject(region);
+            return DDERR_GENERIC;
+        }
+        return DD_OK;
+    }
+    HRESULT windowList(RECT *filter,RGNDATA *out,DWORD *bytes) {
+        HRGN region;
+        HRESULT result=captureWindow(region);
+        if (FAILED(result)) return result;
+        bool ok=true;
+        if (filter) {
             HRGN limit=IsRectEmpty(filter) ? CreateRectRgn(0,0,0,0) : CreateRectRgnIndirect(filter);
             ok=limit && CombineRgn(region,region,limit,RGN_AND)!=ERROR;
             if (limit) DeleteObject(limit);
@@ -133,7 +156,20 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         return DD_OK;
     }
     STUB(Initialize,IDirectDraw *,DWORD)
-    STUB(IsClipListChanged,BOOL *)
+    HRESULT WINAPI IsClipListChanged(BOOL *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        if (hwnd) {
+            HRGN current;
+            HRESULT result=captureWindow(current);
+            if (FAILED(result)) return result;
+            changed |= !previous || !EqualRgn(previous,current);
+            if (previous) DeleteObject(previous);
+            previous=current;
+        }
+        *out=changed ? TRUE : FALSE;
+        changed=false;
+        return DD_OK;
+    }
 };
 
 extern "C" HRESULT WINAPI DirectDrawCreateClipper(DWORD flags, IDirectDrawClipper **out, IUnknown *outer) {

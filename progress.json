@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Both offscreen guests passed 76 frame comparisons. The visible test stopped at the x64 timestamp check when the display locked.",
+  "session": "Session 24 verified clip change polling for explicit and hidden HWND regions on both guest widths. Visible changes await an awake desktop.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T16:07:04+00:00"
+      "recorded": "2026-12-20T16:11:00+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T16:07:04+00:00"
+      "recorded": "2026-12-20T16:11:00+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T16:07:04+00:00"
+      "recorded": "2026-12-20T16:11:01+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T16:07:22+00:00"
+      "recorded": "2026-12-20T16:11:23+00:00"
     }
   },
   "milestones": [
@@ -507,7 +507,7 @@
         {
           "name": "DirectDrawCreateClipper by name and ordinal 7 and HWND clip region queries",
           "state": "done",
-          "evidence": "docs/logs/clipper/ddraw-i386.log",
+          "evidence": "docs/logs/clip-change/ddraw-i386.log",
           "check": "crossover-offscreen"
         },
         {
