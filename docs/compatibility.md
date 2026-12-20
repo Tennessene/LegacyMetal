@@ -149,3 +149,7 @@ The [x86](logs/clip-change/ddraw-i386.log) and [x64](logs/clip-change/ddraw-x86_
 The [control](logs/adapters/control.log) and Stage 0 [x86](logs/adapters/metal32.log) and [x64](logs/adapters/metal64.log) probes passed with an awake display. The [x86](logs/adapters/ddraw-i386.log) and [x64](logs/adapters/ddraw-x86_64.log) project probes each verified 41 full presentations and 26 updates. Both polled clip changes while showing, moving, resizing and hiding a window. The [x86 asynchronous probe](logs/adapters/async.log) submitted 140 blits and drained.
 
 The project probes looked up the four adapter enumeration exports by name and ordinal 9 through 12. They exercised both callback return values, device creation from the returned GUID, invalid flags and null callbacks. No secondary displays were enumerated.
+
+### Visible mode transitions
+
+The [first run](logs/visible-modes/before.log) failed on the first palette submission after releasing the windowed primary with the display awake. After retaining the view, the [x86](logs/visible-modes/ddraw-i386.log) and [x64](logs/visible-modes/ddraw-x86_64.log) runs verified 50 full drawable presentations and 26 partial updates each. Both rotated double and triple offscreen chains, copied the front into a visible window, then presented indexed flips, palette-only changes and RGB mode changes inside the same window. The [native test](logs/visible-modes/native.log) confirmed a malformed reset is rejected and a replacement primary reads black while keeping the command queue. Physical fullscreen remains untested.

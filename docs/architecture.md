@@ -112,3 +112,7 @@ A logical primary stores native pixels. Writes, DC release and flips submit that
 IsClipListChanged records explicit list mutations until the next successful poll. For an HWND, polling compares the full system region with the last successful sample. Filtered GetClipList calls leave this state alone. Only games that poll window regions retain a GDI region for comparison.
 
 DirectDrawEnumerateA/W and DirectDrawEnumerateExA/W expose one primary device with a null GUID. Extended callbacks receive a null monitor. Each call owns its writable strings and forwards the caller context. Callbacks can create a DirectDraw object without holding an enumeration lock.
+
+### Primary replacement
+
+The DirectDraw object keeps its bridge module and Metal view while the same HWND is in use. Releasing the primary sends the header-only v5 LM_RESET_PRIMARY operation. It forgets the last upload, retained texture and verification pixels. The existing queue, pipelines and upload slots survive. In-flight slots still wait before reuse. Changing HWND or releasing the device drains and detaches. An older v5 host that rejects reset falls back to detaching. Use matching builds to get the fix.

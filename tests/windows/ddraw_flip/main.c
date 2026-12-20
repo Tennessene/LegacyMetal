@@ -421,7 +421,7 @@ int main(int argc, char **argv) {
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);
     if (clipper) IDirectDrawClipper_Release(clipper);
-    if (ok && hidden && !stress) ok=test_virtual(win,dd);
+    if (ok && project && !stress) ok=test_virtual(win,dd);
     if (dd && IDirectDraw_Release(dd) && project) ok = 0;
     if (!DestroyWindow(win)) ok = 0;
     puts(ok ? "PASS probe" : "FAIL probe");

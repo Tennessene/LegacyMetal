@@ -1,50 +1,50 @@
 {
   "schema": 1,
-  "session": "Session 25 verified all four adapter enumeration exports, visible clip change polling and bridge v5 presentation on x86 and x64. All nine withheld tasks now count again.",
+  "session": "Session 26 verified windowed flips, visible palette edits and mode transitions on x86 and x64. Replacing a primary keeps the Metal view and clears retained pixels.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T20:39:44+00:00"
+      "recorded": "2026-12-20T20:43:10+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T16:12:32+00:00"
+      "recorded": "2026-12-20T20:43:10+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T16:12:32+00:00"
+      "recorded": "2026-12-20T20:43:10+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T20:40:34+00:00"
+      "recorded": "2026-12-20T20:43:35+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T20:40:34+00:00"
+      "recorded": "2026-12-20T20:43:35+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T20:40:34+00:00"
+      "recorded": "2026-12-20T20:43:35+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T20:40:34+00:00"
+      "recorded": "2026-12-20T20:43:35+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T20:40:34+00:00"
+      "recorded": "2026-12-20T20:43:35+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T20:40:34+00:00"
+      "recorded": "2026-12-20T20:43:35+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T20:40:34+00:00"
+      "recorded": "2026-12-20T20:43:35+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T16:12:54+00:00"
+      "recorded": "2026-12-20T20:43:29+00:00"
     }
   },
   "milestones": [
@@ -362,7 +362,9 @@
         },
         {
           "name": "Windowed flip test",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/visible-modes/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Exclusive fullscreen flip test",

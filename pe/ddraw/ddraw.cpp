@@ -223,7 +223,45 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     Mode mode{};
     bool exclusive = false;
     inline static void *exclusiveOwner = nullptr;
+    HMODULE module = nullptr;
+    LONG (WINAPI *call)(Frame *) = nullptr;
+    bool verify = false;
+
+    HRESULT submit(Frame *f, const RECT &client) {
+        if (!call) {
+            if (!module) module = LoadLibraryA("legacymetal.dll");
+            if (!module) return DDERR_GENERIC;
+            call = (decltype(call))(void *)GetProcAddress(module,"LegacyMetalCall");
+            if (!call) return DDERR_GENERIC;
+            char value[2];
+            verify = GetEnvironmentVariableA("LEGACYMETAL_VERIFY",value,2)==1 && value[0]=='1';
+        }
+        f->hwnd = (uint32_t)(uintptr_t)hwnd;
+        f->width = client.right-client.left;
+        f->height = client.bottom-client.top;
+        f->verify = verify;
+        return valid_frame(f) && !call(f) ? DD_OK : DDERR_GENERIC;
+    }
+    bool releaseFrame(DWORD op) {
+        Frame f{};
+        f.version = LM_FRAME_VERSION;
+        f.size = sizeof f;
+        f.op = op;
+        f.hwnd = (uint32_t)(uintptr_t)hwnd;
+        return !call || !call(&f);
+    }
+    void detach() {
+        if (!releaseFrame(LM_DETACH)) std::fprintf(stderr,"LegacyMetal detach failed\n");
+        call=nullptr;
+        if (module) FreeLibrary(module);
+        module=nullptr;
+    }
+    void resetPrimary() {
+        // Earlier v5 hosts reject the new opcode. Fall back to full teardown.
+        if (!releaseFrame(LM_RESET_PRIMARY)) detach();
+    }
     ~Draw() {
+        detach();
         if (exclusive) InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
     }
     HRESULT WINAPI SetCooperativeLevel(HWND window, DWORD flags) override {
@@ -240,6 +278,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
             mode={};
             InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
         }
+        if (window!=hwnd) detach();
         exclusive=requested;
         hwnd = window;
         return DD_OK;
@@ -376,10 +415,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HBITMAP bitmap = nullptr;
     BYTE *dibRows = nullptr; // Only needed for incompatible pitches.
     HANDLE mapping = nullptr;
-    HMODULE module = nullptr;
-    LONG (WINAPI *call)(Frame *) = nullptr;
-    bool verify = false;
-
     // The ring owns its members collectively. Attachment links never AddRef each other.
     Surface *root = nullptr, *next = nullptr;
     LONG chainRefs = 1;
@@ -415,17 +450,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         desc.ddpfPixelFormat=pixelFormat(frame ? frame->format : DWORD(LM_XRGB32));
     }
     ~Surface() {
-        if (draw->primary==this) draw->primary=nullptr;
-        if (call) {
-            Frame close{};
-            close.version = LM_FRAME_VERSION;
-            close.size = sizeof close;
-            close.op = LM_DETACH;
-            close.hwnd = (uint32_t)(uintptr_t)draw->hwnd;
-            if (call(&close)) std::fprintf(stderr,"LegacyMetal detach failed\n");
+        if (draw->primary==this) {
+            draw->primary=nullptr;
+            draw->resetPrimary();
         }
         if (palette) palette->Release();
-        if (module) FreeLibrary(module);
         if (clipper) clipper->Release();
         if (clientBitmap) clientBitmap->Release();
         else if (dc) ReleaseDC(dc);
@@ -831,19 +860,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     HRESULT submit(Frame *f, const RECT &client) {
-        if (!call) {
-            if (!module) module = LoadLibraryA("legacymetal.dll");
-            if (!module) return DDERR_GENERIC;
-            call = (decltype(call))(void *)GetProcAddress(module,"LegacyMetalCall");
-            if (!call) return DDERR_GENERIC;
-            char value[2];
-            verify = GetEnvironmentVariableA("LEGACYMETAL_VERIFY",value,2)==1 && value[0]=='1';
-        }
-        f->hwnd = (uint32_t)(uintptr_t)draw->hwnd;
-        f->width = client.right-client.left;
-        f->height = client.bottom-client.top;
-        f->verify = verify;
-        return valid_frame(f) && !call(f) ? DD_OK : DDERR_GENERIC;
+        return draw->submit(f,client);
     }
     static Box localBox(const RECT &r, const RECT &client) {
         return {DWORD(r.left-client.left), DWORD(r.top-client.top),

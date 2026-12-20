@@ -1,0 +1,10 @@
+presented 60590.835646 652x476 exact=310352 first=ff115dcd upload=24
+presented 60590.868980 652x476 exact=310352 first=ff123457 upload=24
+presented 60590.902313 652x476 exact=310352 first=ff123457 upload=0
+PASS repeated full draws and invalidation after fill, GDI, BltFast and Lock
+LegacyMetal drained=1
+LegacyMetal Apple M5 host=x86_64 verify=1
+No drawable presentation timestamp
+FAIL virtual IDirectDrawSurface_SetPalette(front,palette) 80004005
+FAIL virtual 63 indexed(dd)
+FAIL probe

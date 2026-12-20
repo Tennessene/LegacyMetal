@@ -182,6 +182,18 @@ int main() {
         test.header.dest={132,88,3,2};
         if (!valid_frame(&test.header) || !readPrimary(&test.header) ||
             test.pixels[0]!=0xffabcdef || test.pixels[5]!=0xffabcdef) return 10;
+        Frame reset{};
+        reset.version=LM_FRAME_VERSION;
+        reset.op=LM_RESET_PRIMARY;
+        reset.hwnd=test.header.hwnd;
+        reset.size=sizeof reset+1;
+        if (valid_frame(&reset)) return 31;
+        reset.size=sizeof reset;
+        auto activeQueue=queue;
+        if (handle(&reset) || history || lastFull || !reference.empty() ||
+            !queue || queue!=activeQueue || !readPrimary(&test.header)) return 32;
+        for (auto pixel : test.pixels) if (pixel!=0xff000000) return 33;
+        fprintf(stderr,"PASS primary reset clears pixels and retains queue\n");
         test.header.offset++;
         if (valid_frame(&test.header)) return 4;
         test.header.offset--;
