@@ -363,6 +363,17 @@ static bool submitFrame(Frame *f) {
 #endif
                 f->verify);
     }
+#ifdef LM_OFFSCREEN_TEST
+    // Test-only host. Never request a drawable or report a presentation timestamp.
+    if (!f->verify) return false;
+    if (f->op==LM_READ) return readPrimary(f);
+    auto desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                        width:f->width height:f->height mipmapped:NO];
+    desc.usage=MTLTextureUsageRenderTarget;
+    desc.storageMode=MTLStorageModePrivate;
+    auto target=[device newTextureWithDescriptor:desc];
+    return target && encodeFrame(f,target,nil);
+#else
     if (!attachView(f->hwnd,device)) return false;
     if (f->op==LM_READ) return readPrimary(f);
     bool framebufferOnly = !f->verify && f->op==LM_BLIT;
@@ -372,4 +383,5 @@ static bool submitFrame(Frame *f) {
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width!=f->width || drawable.texture.height!=f->height) return false;
     return encodeFrame(f,drawable.texture,drawable);
+#endif
 }

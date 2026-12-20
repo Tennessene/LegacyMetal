@@ -216,6 +216,29 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     LONG (WINAPI *call)(Frame *) = nullptr;
     bool verify = false;
 
+    // The ring owns its members collectively. Attachment links never AddRef each other.
+    Surface *root = nullptr, *next = nullptr;
+    LONG chainRefs = 1;
+    ULONG WINAPI AddRef() override {
+        if (root) InterlockedIncrement(&root->chainRefs);
+        return InterlockedIncrement(&refs);
+    }
+    ULONG WINAPI Release() override {
+        if (!root) return Object::Release();
+        ULONG count=InterlockedDecrement(&refs);
+        Surface *first=root;
+        if (!InterlockedDecrement(&first->chainRefs)) {
+            Surface *member=first->next;
+            while (member!=first) {
+                Surface *following=member->next;
+                delete member;
+                member=following;
+            }
+            delete first;
+        }
+        return count;
+    }
+
     Surface(Draw *parent, DWORD caps, DWORD w, DWORD h, Frame *storage)
         : draw(parent), frame(storage) {
         draw->AddRef();
@@ -705,10 +728,54 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(AddOverlayDirtyRect,RECT *)
     STUB(BltBatch,DDBLTBATCH *,DWORD,DWORD)
     STUB(DeleteAttachedSurface,DWORD,IDirectDrawSurface *)
-    STUB(EnumAttachedSurfaces,void *,LPDDENUMSURFACESCALLBACK)
+    HRESULT WINAPI EnumAttachedSurfaces(void *ctx,LPDDENUMSURFACESCALLBACK callback) override {
+        if (!callback) return DDERR_INVALIDPARAMS;
+        if (next) {
+            DDSURFACEDESC attached=next->desc;
+            next->AddRef(); // The callback owns the returned reference.
+            callback(next,&attached,ctx);
+        }
+        return DD_OK;
+    }
     STUB(EnumOverlayZOrders,DWORD,void *,LPDDENUMSURFACESCALLBACK)
-    STUB(Flip,IDirectDrawSurface *,DWORD)
-    STUB(GetAttachedSurface,DDSCAPS *,IDirectDrawSurface **)
+    void swapStorage(Surface *other) {
+        std::swap(frame,other->frame);
+        std::swap(mapping,other->mapping);
+        std::swap(bitmap,other->bitmap);
+    }
+    bool chainBusy() const {
+        auto member=this;
+        do {
+            if (member->locked || member->dc) return true;
+            member=member->next;
+        } while (member!=this);
+        return false;
+    }
+    HRESULT WINAPI Flip(IDirectDrawSurface *target,DWORD flags) override {
+        if (root!=this) return DDERR_NOTFLIPPABLE;
+        if (flags & ~DDFLIP_WAIT) return DDERR_UNSUPPORTED;
+        if (chainBusy()) return DDERR_SURFACEBUSY;
+        if (target) {
+            for (auto member=next;member!=this;member=member->next) {
+                if (member==target) {
+                    swapStorage(member);
+                    return DD_OK;
+                }
+            }
+            return DDERR_INVALIDPARAMS;
+        }
+        for (auto member=this;member->next!=this;member=member->next)
+            member->swapStorage(member->next);
+        return DD_OK;
+    }
+    HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override {
+        if (!caps || !out) return DDERR_INVALIDPARAMS;
+        *out=nullptr;
+        if (!next || (next->desc.ddsCaps.dwCaps & caps->dwCaps)!=caps->dwCaps) return DDERR_NOTFOUND;
+        next->AddRef();
+        *out=next;
+        return DD_OK;
+    }
     STUB(GetBltStatus,DWORD)
     // Migrate once on first GDI use. The DIB and the bridge share the same rows.
     HRESULT mapBitmap() {
@@ -765,7 +832,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         dc=nullptr;
         return DD_OK;
     }
-    STUB(GetFlipStatus,DWORD)
+    HRESULT WINAPI GetFlipStatus(DWORD flags) override {
+        if (root!=this) return DDERR_NOTFLIPPABLE;
+        if (flags==DDGFS_ISFLIPDONE) return DD_OK;
+        if (flags!=DDGFS_CANFLIP) return DDERR_INVALIDPARAMS;
+        return chainBusy() ? DDERR_WASSTILLDRAWING : DD_OK;
+    }
     STUB(GetOverlayPosition,LONG *,LONG *)
     bool indexed() const { return frame && frame->format==LM_INDEX8; }
     HRESULT WINAPI GetPalette(IDirectDrawPalette **out) override {
@@ -801,6 +873,39 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     if (!hwnd) return DDERR_NOCOOPERATIVELEVELSET;
     if (!d || d->dwSize!=sizeof *d || !(d->dwFlags & DDSD_CAPS)) return DDERR_INVALIDPARAMS;
     DWORD caps = d->ddsCaps.dwCaps;
+    if ((caps & DDSCAPS_PRIMARYSURFACE) && (caps & DDSCAPS_FLIP)) return DDERR_NOEXCLUSIVEMODE;
+    if (caps & DDSCAPS_FLIP) {
+        if (!(caps & DDSCAPS_COMPLEX) || !(caps & DDSCAPS_OFFSCREENPLAIN)) return DDERR_INVALIDCAPS;
+        if (!(d->dwFlags & DDSD_BACKBUFFERCOUNT) || !d->dwBackBufferCount) return DDERR_INVALIDPARAMS;
+        if (d->dwBackBufferCount>2) return DDERR_UNSUPPORTED;
+        DDSURFACEDESC plain=*d;
+        plain.dwFlags &= ~DDSD_BACKBUFFERCOUNT;
+        plain.ddsCaps.dwCaps &= ~(DDSCAPS_COMPLEX|DDSCAPS_FLIP);
+        Surface *first=nullptr,*tail=nullptr;
+        for (DWORD i=0;i<=d->dwBackBufferCount;++i) {
+            IDirectDrawSurface *value=nullptr;
+            HRESULT hr=CreateSurface(&plain,&value,nullptr);
+            if (FAILED(hr)) {
+                if (first) first->Release();
+                return hr;
+            }
+            auto member=static_cast<Surface *>(value);
+            if (!first) first=member;
+            else {
+                member->refs=0;
+                tail->next=member;
+            }
+            member->root=first;
+            member->next=first;
+            tail=member;
+            member->desc.dwFlags |= DDSD_BACKBUFFERCOUNT;
+            member->desc.dwBackBufferCount=i ? 0 : d->dwBackBufferCount;
+            member->desc.ddsCaps.dwCaps |= DDSCAPS_COMPLEX|DDSCAPS_FLIP|
+                (i==0 ? DDSCAPS_FRONTBUFFER : i==1 ? DDSCAPS_BACKBUFFER : 0);
+        }
+        *out=first;
+        return DD_OK;
+    }
     bool front = caps == DDSCAPS_PRIMARYSURFACE;
     Frame *storage = nullptr;
     DWORD w,h;

@@ -1,12 +1,13 @@
-# Session 12
+# Session 13
 
-The [windowed color key probes](compatibility.md#windowed-color-keys) passed in disposable CrossOver bottles.
+The [flip chain probes](compatibility.md#windowed-offscreen-flips) passed in the builtin control and on x86 and x64 with the offscreen Metal test host. Normal Flip rotates the chain. A targeted flip exchanges the front and selected buffers only.
 
-- Passed `make test hosts test-ddraw`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
+- Passed `make test hosts test-ddraw`, `make crossover-offscreen`, `tools/audit.sh` and `make progress check-progress`. The visible `make crossover` run passed the control and x86 Stage 0, then lost the x64 presentation timestamp when macOS locked the screen. Remaining visible checks are untested. Rerun with the display awake. The dashboard excludes tasks gated by those checks until they pass again.
+- The next x86 test covers current display mode, refresh rate, filtered enumeration and callback cancellation. Primary flip chains require exclusive mode. No desktop mode changes have been attempted.
 - Palette edits apply on the next Blt to the RGB primary. Indexed primary modes, automatic recoloring on SetEntries and mixed-format offscreen copies remain open.
-- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, HWND clip-list queries, display modes and flips remain open.
+- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, HWND clip-list queries, display mode changes and exclusive flips remain open.
 - GetDC and ReleaseDC work only on XRGB32 offscreen surfaces. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
-- Rebuild the PE and host for bridge v4. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change. Next, verify double and triple offscreen flip chains with windowed presentation. The control requires exclusive mode for a primary flip chain.
+- Rebuild the PE and host for bridge v4. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
 
 ## Next game test
 

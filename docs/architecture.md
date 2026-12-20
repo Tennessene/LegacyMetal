@@ -72,3 +72,7 @@ On the first GetDC the PE moves the frame into a page-file-backed section. A top
 ### Windowed color keys
 
 Version 4 appends source and destination key flags and inclusive ranges. Each keyed Blt uses a partial update even when it covers the client, preserving previous colors for rejected pixels. Metal compares the source in its native representation before conversion and fetches the existing attachment color for destination tests. Function constants specialize pipelines by format and enabled keys. Unkeyed shaders omit the destination input. Stage 0 retains its original request layout.
+
+### Offscreen flip chains
+
+A double or triple buffer chain has a ring of stable surface interfaces. Each GetAttachedSurface or enumeration callback transfers a reference to the next member. One aggregate count keeps the ring alive while any member has an external reference. Normal Flip rotates frame pointers and associated DIB resources. A targeted flip exchanges only the selected buffer and the front. Both operations reject an active lock or DC on any member. A windowed application presents the new front with an explicit Blt to the primary. Flip itself issues no Metal call.

@@ -1,5 +1,7 @@
 #!/bin/bash
 set -eu
+offscreen=0
+if [[ ${1:-} == --offscreen ]]; then offscreen=1; fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 cx=/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin
 base=$(mktemp -d /private/tmp/LegacyMetal.XXXXXXXX)
@@ -21,7 +23,11 @@ run() {
     head -8 "$base/$label.log"
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
-    if [[ $label == metal* || $label == ddraw-* ]]; then
+    if [[ $offscreen == 1 ]]; then
+        test "$(grep -c '^offscreen ' "$base/$label.log")" = 58
+        test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
+        ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
+    elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
         if [[ $label == ddraw-* ]]; then frames=32; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
@@ -39,6 +45,8 @@ run() {
         grep -q 'PASS palette unchanged indices' "$base/$label.log"
         grep -q 'PASS palette index key and fill' "$base/$label.log"
         grep -q 'PASS BGR24 padded stretch and self-overlap' "$base/$label.log"
+        grep -q 'PASS chain 2 buffers' "$base/$label.log"
+        grep -q 'PASS chain 3 buffers' "$base/$label.log"
         grep -q 'PASS GDI offscreen DC, lock, fill and 18 primary pixels' "$base/$label.log"
         grep -q 'PASS BGR24 fill, keyed crop and 85 primary pixels' "$base/$label.log"
         grep -q 'PASS RGB555 fill, key and stretch' "$base/$label.log"
@@ -63,20 +71,29 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
-        test "$(grep -c '^updated ' "$base/$label.log")" = 21
-        grep -q '^updated .*upload=72$' "$base/$label.log"
-        test "$(grep -c '^updated .*upload=132$' "$base/$label.log")" = 2
-        grep -q '^updated .*upload=255$' "$base/$label.log"
-        test "$(grep -c '^updated .*upload=170$' "$base/$label.log")" = 2
+        local update=updated
+        if [[ $offscreen == 1 ]]; then
+            update=offscreen
+        else
+            test "$(grep -c '^updated ' "$base/$label.log")" = 26
+        fi
+        grep -q "^$update .*upload=72$" "$base/$label.log"
+        test "$(grep -c "^$update .*upload=132$" "$base/$label.log")" = 2
+        grep -q "^$update .*upload=255$" "$base/$label.log"
+        test "$(grep -c "^$update .*upload=170$" "$base/$label.log")" = 2
         test "$(grep -c '^.*upload=1089$' "$base/$label.log")" = 3
-        test "$(grep -c '^presented .*first=ff173b58' "$base/$label.log")" = 1
-        grep -q '^updated .*upload=4$' "$base/$label.log"
+        if [[ $offscreen == 0 ]]; then
+            test "$(grep -c '^presented .*first=ff173b58' "$base/$label.log")" = 1
+        fi
+        grep -q "^$update .*upload=4$" "$base/$label.log"
         grep -q 'PASS clipped self-copy 63 pixels' "$base/$label.log"
         grep -q 'PASS nine clip rectangles 63 pixels' "$base/$label.log"
         grep -q 'PASS game-local export' "$base/$label.log"
         test "$(grep -c 'PASS COM' "$base/$label.log")" = 3
-        test "$(grep -c '^presented .*first=ffff0000' "$base/$label.log")" = 15
-        test "$(grep -c '^presented .*first=ff123456' "$base/$label.log")" = 15
+        if [[ $offscreen == 0 ]]; then
+            test "$(grep -c '^presented .*first=ffff0000' "$base/$label.log")" = 15
+            test "$(grep -c '^presented .*first=ff123456' "$base/$label.log")" = 15
+        fi
         grep -q 'drained=1' "$base/$label.log"
     elif [[ $label == async ]]; then
         grep -q 'verify=0' "$base/$label.log"
@@ -85,12 +102,18 @@ run() {
     fi
     if [[ -n ${LM_RESULTS:-} ]]; then echo "$label pass" >>"$LM_RESULTS"; fi
 }
-run control --dll ddraw=b "$base/probe32.exe"
+if [[ $offscreen == 0 ]]; then run control --dll ddraw=b "$base/probe32.exe"; fi
 # Ship only the verified host slice for this runner.
 host="$cx/../lib/wine/x86_64-unix/wine"
 test "$(lipo -archs "$host")" = x86_64
 mkdir "$bottle/lm"
-cp -R "$root/build/wine/"{i386-windows,x86_64-windows,x86_64-unix} "$bottle/lm/"
+cp -R "$root/build/wine/"{i386-windows,x86_64-windows} "$bottle/lm/"
+if [[ $offscreen == 1 ]]; then
+    mkdir "$bottle/lm/x86_64-unix"
+    cp "$root/build/offscreen/legacymetal.so" "$bottle/lm/x86_64-unix/"
+else
+    cp -R "$root/build/wine/x86_64-unix" "$bottle/lm/"
+fi
 cat >> "$bottle/cxbottle.conf" <<'CONF'
 
 [Wine]
@@ -103,13 +126,18 @@ marker() {
 }
 marker i386 syswow64
 marker x86_64 system32
-run metal32 "$base/probe32.exe" --metal
-run metal64 "$base/probe64.exe" --metal
+if [[ $offscreen == 0 ]]; then
+    run metal32 "$base/probe32.exe" --metal
+    run metal64 "$base/probe64.exe" --metal
+    mode=--ddraw
+else
+    mode=--offscreen
+fi
 for arch in i386 x86_64; do
     mkdir "$base/$arch"
     cp "$root/build/$arch/"{probe.exe,ddraw.dll} "$base/$arch/"
     label=ddraw-$arch
-    run "$label" --dll ddraw=n "$base/$arch/probe.exe" --ddraw
+    run "$label" --dll ddraw=n "$base/$arch/probe.exe" "$mode"
 
 done
-run async --dll ddraw=n "$base/i386/probe.exe" --async
+if [[ $offscreen == 0 ]]; then run async --dll ddraw=n "$base/i386/probe.exe" --async; fi

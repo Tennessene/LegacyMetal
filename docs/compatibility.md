@@ -93,3 +93,11 @@ An exploratory builtin GetDC succeeded during an existing lock. LegacyMetal retu
 ## Windowed color keys
 
 The [x86 control](logs/primary-keys/control.log) matched a stretched sprite with a stored source key and an edge-clipped source override. With a stored destination key the builtin Blt returned success and left the entire primary unchanged. The project [x86](logs/primary-keys/ddraw-i386.log), [x64](logs/primary-keys/ddraw-x86_64.log) and [asynchronous x86](logs/primary-keys/async.log) runs checked both source cases, a destination mask and combined override ranges against full-client expectations. The project requires a matching destination and excludes matching source pixels. Native Windows comparison remains open. The [ARM64 checks](logs/primary-keys/native.log) exercised source keys in each layout. See the [import audit](logs/primary-keys/imports.log).
+
+## Windowed offscreen flips
+
+The [builtin control](logs/chains/control.log), offscreen Metal [x86](logs/chains/ddraw-i386.log) and [x64](logs/chains/ddraw-x86_64.log) probes created two- and three-surface chains. Each checked attachment identity and enumeration, flip status, every buffer after rotation and the primary crop after each presentation. A targeted triple-buffer flip preserved the middle surface. Project coverage also included active locks and DCs, GDI mapping rotation and reacquiring the front through a surviving attachment. See the [import audit](logs/chains/imports.log).
+
+The builtin control rejected creation of a primary flip chain in normal cooperative mode with DDERR_NOEXCLUSIVEMODE. Exclusive mode remains untested.
+
+The display turned off during the [x64 Stage 0 run](logs/chains/metal64.log), which failed its presentation timestamp check. The remaining visible probes did not run. A separate test build used a hidden HWND and private Metal textures to compare 58 complete frames on each guest architecture. Those checks cover rendering and readback only.

@@ -258,6 +258,7 @@ static int composite_sprite(void) {
 }
 
 int test_palette(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
+int test_chains(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_gdi(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *surface,int project);
 int test_packed(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_primary(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *src,int project);
@@ -344,16 +345,17 @@ int main(int argc, char **argv) {
     printf("PE=%u wow64=%d\n",(unsigned)(8*sizeof(void *)),wow);
     int metal = argc==2 && !strcmp(argv[1],"--metal");
     stress = argc==2 && !strcmp(argv[1],"--async");
-    project = stress || (argc==2 && !strcmp(argv[1],"--ddraw"));
+    int hidden = argc==2 && !strcmp(argv[1],"--offscreen");
+    project = hidden || stress || (argc==2 && !strcmp(argv[1],"--ddraw"));
     if (argc!=1 && !metal && !project) return 2;
-    if (project) SetEnvironmentVariableA("LEGACYMETAL_VERIFY",!strcmp(argv[1],"--ddraw")?"1":"0");
+    if (project) SetEnvironmentVariableA("LEGACYMETAL_VERIFY",stress?"0":"1");
     WNDCLASSA wc = {.lpfnWndProc=proc,.hInstance=GetModuleHandleA(NULL),.lpszClassName="LegacyMetal"};
     if (!RegisterClassA(&wc)) return 1;
     HWND win = CreateWindowA(wc.lpszClassName,metal?"LegacyMetal - Metal":project?"LegacyMetal - DirectDraw":"LegacyMetal - Wine control",
-                             WS_OVERLAPPEDWINDOW|WS_VISIBLE,100,120,500,390,NULL,NULL,wc.hInstance,NULL);
+                             WS_OVERLAPPEDWINDOW|(hidden ? 0 : WS_VISIBLE),100,120,500,390,NULL,NULL,wc.hInstance,NULL);
     if (!win) return 1;
     // The presentation tests require a visible client for Metal timestamps.
-    SetWindowPos(win,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE);
+    if (!hidden) SetWindowPos(win,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE);
     UpdateWindow(win);
     for (int i=0; i<20; i++) {
         MSG init;
@@ -391,8 +393,8 @@ int main(int argc, char **argv) {
         QueryPerformanceCounter(&start);
         ok = show(win);
         QueryPerformanceCounter(&end);
-        if (!stress) Sleep(100);
-        else if (frame>=20) times[frame-20] = (end.QuadPart-start.QuadPart)*1000.0/hz.QuadPart;
+        if (!stress && !hidden) Sleep(100);
+        else if (stress && frame>=20) times[frame-20] = (end.QuadPart-start.QuadPart)*1000.0/hz.QuadPart;
     }
     if (stress && ok) {
         qsort(times,SAMPLES,sizeof(double),compare_ms);
@@ -403,6 +405,7 @@ int main(int argc, char **argv) {
     if (ok && !metal) ok=test_palette(win,dd,primary,project);
     if (ok && !metal) ok=test_packed(win,dd,primary,project);
     if (ok && !metal) ok=test_gdi(win,primary,source,project);
+    if (ok && !metal) ok=test_chains(win,dd,primary,project);
     if (call && !send_request(LM_CLOSE)) ok = 0;
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);
