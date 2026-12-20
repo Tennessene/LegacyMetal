@@ -1,0 +1,2 @@
+FAIL missing build/i386/ddraw.dll (DirectDrawCreate)
+make: *** [test-ddraw] Error 1
