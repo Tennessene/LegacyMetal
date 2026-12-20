@@ -1,11 +1,11 @@
-# Session 10
+# Session 11
 
-The [primary lock probes](compatibility.md#writable-primary-locks) passed in disposable CrossOver bottles.
+The [GDI probes](compatibility.md#offscreen-gdi-access) passed in disposable CrossOver bottles.
 
 - Passed `make test hosts test-ddraw`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
 - Palette edits apply on the next Blt to the RGB primary. Indexed primary modes, automatic recoloring on SetEntries and mixed-format offscreen copies remain open.
 - Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, keyed primary writes, HWND clip-list queries, display modes and flips remain open.
-- Next, test offscreen GetDC and ReleaseDC. The builtin control accepted GetDC while locked and then rejected a second GetDC. Verify normal acquisition, drawing and release separately.
+- GetDC and ReleaseDC work only on XRGB32 offscreen surfaces. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers. Next, implement source color keys on windowed primary blits.
 
 ## Next game test
 

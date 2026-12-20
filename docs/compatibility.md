@@ -83,3 +83,9 @@ The [x86 control](logs/bgr/control.log) returned a 56-byte pitch for 17 BGR24 pi
 ## Writable primary locks
 
 The [x86 control](logs/locks/control.log), [x86](logs/locks/ddraw-i386.log), [x64](logs/locks/ddraw-x86_64.log) and [asynchronous x86](logs/locks/async.log) runs compared the complete client after writing 11×3 pixels and again after editing three of those pixels with a read-modify-write lock. Each verified update uploaded 132 bytes. The project probes also checked invalid unlock pointers, double unlock, conflicting access flags and busy blits. See the [import audit](logs/locks/imports.log).
+
+## Offscreen GDI access
+
+The [x86 control](logs/gdi/control.log), [x86](logs/gdi/ddraw-i386.log), [x64](logs/gdi/ddraw-x86_64.log) and [asynchronous x86](logs/gdi/async.log) tests read a lock write through GetPixel, checked FillRect and SetPixelV via Lock, then read a DirectDraw fill through a second DC. All 18 pixels in the final primary crop matched. Duplicate DC acquisition, a lock during DC ownership and duplicate release returned DDERR_DCALREADYCREATED, DDERR_SURFACEBUSY and DDERR_NODC respectively.
+
+An exploratory builtin GetDC succeeded during an existing lock. LegacyMetal returns DDERR_SURFACEBUSY to keep the lock pointer valid during the initial migration. Primary and non-XRGB32 DCs remain unsupported. The [import audit](logs/gdi/imports.log) includes GDI32 for the requested memory DC operations.

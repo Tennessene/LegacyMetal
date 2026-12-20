@@ -33,9 +33,9 @@ build/wine/x86_64-unix/legacymetal.so: $(HOST)
 windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/probe.exe build/x86_64/probe.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
 build/i386/probe.exe build/wine/i386-windows/legacymetal.dll: MINGW = i686-w64-mingw32-gcc
 build/x86_64/probe.exe build/wine/x86_64-windows/legacymetal.dll: MINGW = x86_64-w64-mingw32-gcc
-build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c $(HEADERS)
+build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c tests/windows/ddraw_flip/gdi.c $(HEADERS)
 	mkdir -p $(@D)
-	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid
+	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c $(HEADERS)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) -shared -Wl,--kill-at $< -o $@
@@ -53,7 +53,7 @@ build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ -Wl,--enable-stdcall-fixup
 build/x86_64/ddraw.dll: CXXPE = x86_64-w64-mingw32-g++
 build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def bridge/frame.h
 	mkdir -p $(@D)
-	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid
+	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid -lgdi32
 
 test-ddraw:
 	+python3 tools/progress.py record export $(MAKE) verify-export

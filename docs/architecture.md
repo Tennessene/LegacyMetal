@@ -64,3 +64,7 @@ Frame format 4 carries blue, green and red bytes in that order. The PE rounds ea
 ### Writable primary client locks
 
 A primary surface reuses one staging allocation sized for the largest client lock so far. Read-only and read-modify-write locks fetch the selected XRGB pixels. Write-only locks skip readback and require the caller to supply the entire rectangle. Unlock submits the writable region before the caller can reuse the buffer. It preserves the client-relative origin and clips against the current client if the window shrank. Read-only unlocks submit nothing.
+
+### XRGB32 offscreen GDI access
+
+On the first GetDC the PE moves the frame into a page-file-backed section. A top-down 32-bit DIB maps the same section at the pixel offset, leaving the frame header outside the bitmap. Subsequent GetDC calls select the cached bitmap into a fresh memory DC. ReleaseDC flushes GDI writes and deletes the DC. No per-call pixel copy is required. The application can draw into its surface using GDI, while DirectDraw still presents through Metal.

@@ -1,0 +1,12 @@
+PASS pixels, padding, signed pitch and invalid layouts
+Metal Apple M5 host=arm64 clear=ffff00ff (64/64)
+offscreen 0.000000 137x91 exact=12467 first=ff123456 upload=24
+offscreen 0.000000 137x91 exact=12467 first=ff123456 upload=16
+offscreen 0.000000 137x91 exact=12467 first=ff010203 upload=1030
+offscreen 0.000000 137x91 exact=12467 first=ff010203 upload=1028
+offscreen 0.000000 137x91 exact=12467 first=ff000000 upload=12
+offscreen 0.000000 137x91 exact=12467 first=ff000000 upload=8
+offscreen 0.000000 137x91 exact=12467 first=ff840000 upload=12
+offscreen 0.000000 137x91 exact=12467 first=ff840000 upload=8
+offscreen 0.000000 137x91 exact=12467 first=ff0e0700 upload=18
+offscreen 0.000000 137x91 exact=12467 first=ff0e0700 upload=12

@@ -258,6 +258,7 @@ static int composite_sprite(void) {
 }
 
 int test_palette(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
+int test_gdi(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *surface,int project);
 int test_packed(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_primary(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *src,int project);
 int test_stretch(IDirectDraw *dd,int project);
@@ -401,6 +402,7 @@ int main(int argc, char **argv) {
     if (ok && !metal) ok=test_primary(win,primary,source,project);
     if (ok && !metal) ok=test_palette(win,dd,primary,project);
     if (ok && !metal) ok=test_packed(win,dd,primary,project);
+    if (ok && !metal) ok=test_gdi(win,primary,source,project);
     if (call && !send_request(LM_CLOSE)) ok = 0;
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);

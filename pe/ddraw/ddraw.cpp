@@ -209,6 +209,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     IDirectDrawPalette *palette = nullptr;
     Frame *frame = nullptr; // Null only on the primary.
     void *locked = nullptr;
+    HDC dc = nullptr;
+    HBITMAP bitmap = nullptr;
+    HANDLE mapping = nullptr;
     HMODULE module = nullptr;
     LONG (WINAPI *call)(Frame *) = nullptr;
     bool verify = false;
@@ -255,7 +258,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (palette) palette->Release();
         if (module) FreeLibrary(module);
         if (clipper) clipper->Release();
-        if (frame) HeapFree(GetProcessHeap(),0,frame);
+        if (dc) ReleaseDC(dc);
+        if (mapping) {
+            DeleteObject(bitmap);
+            UnmapViewOfFile(frame);
+            CloseHandle(mapping);
+        } else if (frame) HeapFree(GetProcessHeap(),0,frame);
         else draw->primary = false;
         draw->Release();
     }
@@ -277,7 +285,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override {
         if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
             return DDERR_UNSUPPORTED;
-        if (locked) return DDERR_SURFACEBUSY;
+        if (locked || dc) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
         if (!frame) return lockPrimary(rect,out,flags);
@@ -515,7 +523,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             return DDERR_INVALIDOBJECT;
         auto source = static_cast<Surface *>(src);
         if (source->draw != draw || !source->frame) return DDERR_INVALIDPARAMS;
-        if (locked || source->locked) return DDERR_SURFACEBUSY;
+        if (locked || dc || source->locked || source->dc) return DDERR_SURFACEBUSY;
         *out = source;
         return DD_OK;
     }
@@ -539,7 +547,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if ((flags & keys) && (!frame || (flags & DDBLT_COLORFILL))) return DDERR_UNSUPPORTED;
         if (flags & DDBLT_COLORFILL) {
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
-            if (locked) return DDERR_SURFACEBUSY;
+            if (locked || dc) return DDERR_SURFACEBUSY;
             if (!frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
             return visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
                 for (LONG y=area.top;y<area.bottom;++y) {
@@ -678,7 +686,61 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(Flip,IDirectDrawSurface *,DWORD)
     STUB(GetAttachedSurface,DDSCAPS *,IDirectDrawSurface **)
     STUB(GetBltStatus,DWORD)
-    STUB(GetDC,HDC *)
+    // Migrate once on first GDI use. The DIB and the bridge share the same rows.
+    HRESULT mapBitmap() {
+        HANDLE section=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,frame->size,nullptr);
+        if (!section) return DDERR_OUTOFMEMORY;
+        auto view=static_cast<Frame *>(MapViewOfFile(section,FILE_MAP_WRITE,0,0,frame->size));
+        if (!view) {
+            CloseHandle(section);
+            return DDERR_OUTOFMEMORY;
+        }
+        BITMAPINFO info{};
+        info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth=desc.dwWidth;
+        info.bmiHeader.biHeight=-LONG(desc.dwHeight);
+        info.bmiHeader.biPlanes=1;
+        info.bmiHeader.biBitCount=32;
+        info.bmiHeader.biCompression=BI_RGB;
+        void *bits=nullptr;
+        bitmap=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,section,sizeof(Frame));
+        if (!bitmap) {
+            UnmapViewOfFile(view);
+            CloseHandle(section);
+            return DDERR_CANTCREATEDC;
+        }
+        memcpy(view,frame,frame->size);
+        HeapFree(GetProcessHeap(),0,frame);
+        frame=view;
+        mapping=section;
+        return DD_OK;
+    }
+    HRESULT WINAPI GetDC(HDC *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        if (dc) return DDERR_DCALREADYCREATED;
+        if (locked) return DDERR_SURFACEBUSY;
+        if (!frame || frame->format!=LM_XRGB32) return DDERR_UNSUPPORTED;
+        if (!bitmap) {
+            HRESULT hr=mapBitmap();
+            if (FAILED(hr)) return hr;
+        }
+        auto next=CreateCompatibleDC(nullptr);
+        if (!next) return DDERR_CANTCREATEDC;
+        if (!SelectObject(next,bitmap)) {
+            DeleteDC(next);
+            return DDERR_CANTCREATEDC;
+        }
+        *out=dc=next;
+        return DD_OK;
+    }
+    HRESULT WINAPI ReleaseDC(HDC value) override {
+        if (!dc) return DDERR_NODC;
+        if (dc!=value) return DDERR_INVALIDPARAMS;
+        GdiFlush();
+        DeleteDC(dc);
+        dc=nullptr;
+        return DD_OK;
+    }
     STUB(GetFlipStatus,DWORD)
     STUB(GetOverlayPosition,LONG *,LONG *)
     bool indexed() const { return frame && frame->format==LM_INDEX8; }
@@ -701,7 +763,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     STUB(Initialize,IDirectDraw *,DDSURFACEDESC *)
-    STUB(ReleaseDC,HDC)
     STUB(Restore)
     STUB(SetOverlayPosition,LONG,LONG)
     STUB(UpdateOverlay,RECT *,IDirectDrawSurface *,RECT *,DWORD,DDOVERLAYFX *)

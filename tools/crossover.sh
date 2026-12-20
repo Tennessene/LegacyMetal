@@ -37,6 +37,7 @@ run() {
         grep -q 'PASS palette unchanged indices' "$base/$label.log"
         grep -q 'PASS palette index key and fill' "$base/$label.log"
         grep -q 'PASS BGR24 padded stretch and self-overlap' "$base/$label.log"
+        grep -q 'PASS GDI offscreen DC, lock, fill and 18 primary pixels' "$base/$label.log"
         grep -q 'PASS BGR24 fill, keyed crop and 85 primary pixels' "$base/$label.log"
         grep -q 'PASS RGB555 fill, key and stretch' "$base/$label.log"
         grep -q 'PASS RGB565 fill, key and stretch' "$base/$label.log"
@@ -58,7 +59,8 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
-        test "$(grep -c '^updated ' "$base/$label.log")" = 15
+        test "$(grep -c '^updated ' "$base/$label.log")" = 16
+        grep -q '^updated .*upload=72$' "$base/$label.log"
         test "$(grep -c '^updated .*upload=132$' "$base/$label.log")" = 2
         grep -q '^updated .*upload=255$' "$base/$label.log"
         test "$(grep -c '^updated .*upload=170$' "$base/$label.log")" = 2
