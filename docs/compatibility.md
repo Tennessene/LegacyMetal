@@ -157,3 +157,9 @@ The [first run](logs/visible-modes/before.log) failed on the first palette submi
 ### Focus recovery
 
 The visible [x86](logs/focus/ddraw-i386.log) and [x64](logs/focus/ddraw-x86_64.log) probes transferred activation to a second Win32 window. They verified that both surfaces reported loss and rejected a flip, lock, fill and DC request. Restoration while inactive failed. After reactivation the implicit back buffer rejected independent restoration. Restoring the front presented the previous indexed color, and the next flip showed the expected alternate color. These tests exercise same-thread activation. Cross-process focus changes and physical fullscreen remain unverified.
+
+### Fullscreen flips
+
+On the Apple M5 with CrossOver 26.3, the [x86](logs/fullscreen/ddraw-i386.log) and [x64](logs/fullscreen/ddraw-x86_64.log) project DLLs each presented eleven 1470×956 Metal drawables with exact readback. The tests covered 320×200 indexed flips, palette changes, same-thread activation loss, 640×480 RGB modes and a hidden 320×200 primary shown before its first fill. Window bounds and styles matched after mode restoration, normal cooperative level and final release. The [hidden x86](logs/fullscreen/hidden-i386.log) and [hidden x64](logs/fullscreen/hidden-x86_64.log) probes stayed hidden.
+
+Fullscreen here means the DirectDraw exclusive cooperative level and a client covering the Win32 monitor. No physical resolution change was requested. Readback verifies the drawable before macOS composition.

@@ -37,8 +37,23 @@ static int focus_cycle(HWND win,IDirectDrawSurface *front,IDirectDrawSurface *ba
     return 1;
 }
 
+static int covers_monitor(HWND win) {
+    MONITORINFO info={.cbSize=sizeof info};
+    CHECK(GetMonitorInfoW(MonitorFromWindow(win,MONITOR_DEFAULTTONEAREST),&info));
+    RECT client;
+    POINT origin={0};
+    CHECK(GetClientRect(win,&client) && ClientToScreen(win,&origin));
+    OffsetRect(&client,origin.x,origin.y);
+    printf("fullscreen client %ldx%ld at %ld,%ld\n",client.right-client.left,
+           client.bottom-client.top,client.left,client.top);
+    CHECK(EqualRect(&client,&info.rcMonitor));
+    CHECK(!(GetWindowLongW(win,GWL_STYLE)&WS_OVERLAPPEDWINDOW));
+    return 1;
+}
+
 static int indexed(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_SetDisplayMode(dd,320,200,8));
+    if (IsWindowVisible(win)) CHECK(covers_monitor(win));
     DDSURFACEDESC mode={.dwSize=sizeof mode};
     OK(IDirectDraw_GetDisplayMode(dd,&mode));
     CHECK(mode.dwWidth==320 && mode.dwHeight==200 && mode.lPitch==320);
@@ -86,6 +101,9 @@ static int indexed(HWND win,IDirectDraw *dd) {
 }
 
 int test_virtual(HWND win,IDirectDraw *dd) {
+    RECT before,after;
+    CHECK(GetWindowRect(win,&before));
+    LONG style=GetWindowLongW(win,GWL_STYLE),ex=GetWindowLongW(win,GWL_EXSTYLE);
     DDSURFACEDESC desktop={.dwSize=sizeof desktop};
     OK(IDirectDraw_GetDisplayMode(dd,&desktop));
     CHECK(IDirectDraw_SetDisplayMode(dd,320,200,8)==DDERR_NOEXCLUSIVEMODE);
@@ -113,11 +131,39 @@ int test_virtual(HWND win,IDirectDraw *dd) {
         IDirectDrawSurface_Release(front);
     }
     OK(IDirectDraw_RestoreDisplayMode(dd));
+    CHECK(GetWindowRect(win,&after) && EqualRect(&before,&after));
+    CHECK(GetWindowLongW(win,GWL_STYLE)==style && GetWindowLongW(win,GWL_EXSTYLE)==ex);
+    OK(IDirectDraw_SetDisplayMode(dd,640,480,16));
+    if (style & WS_VISIBLE) CHECK(covers_monitor(win));
     OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
+    CHECK(GetWindowRect(win,&after) && EqualRect(&before,&after));
+    CHECK(GetWindowLongW(win,GWL_STYLE)==style && GetWindowLongW(win,GWL_EXSTYLE)==ex);
+    if (style & WS_VISIBLE) puts("PASS exclusive fullscreen flips and window restoration");
+    else puts("PASS hidden mode leaves window unchanged");
     DDSURFACEDESC restored={.dwSize=sizeof restored};
     OK(IDirectDraw_GetDisplayMode(dd,&restored));
     CHECK(restored.dwWidth==desktop.dwWidth && restored.dwHeight==desktop.dwHeight &&
           restored.ddpfPixelFormat.dwRGBBitCount==desktop.ddpfPixelFormat.dwRGBBitCount);
     puts("PASS virtual RGB modes and desktop query restoration");
+    return 1;
+}
+
+// Leave exclusive mode active so device release has to restore the window.
+int test_delayed_show(HWND win,IDirectDraw *dd) {
+    RECT before,after;
+    CHECK(GetWindowRect(win,&before));
+    ShowWindow(win,SW_HIDE);
+    OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE));
+    OK(IDirectDraw_SetDisplayMode(dd,320,200,32));
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS};
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE;
+    IDirectDrawSurface *front=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    CHECK(!IsWindowVisible(win) && GetWindowRect(win,&after) && EqualRect(&before,&after));
+    ShowWindow(win,SW_SHOW);
+    DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0x215783};
+    OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    CHECK(covers_monitor(win));
+    CHECK(IDirectDrawSurface_Release(front)==0);
     return 1;
 }

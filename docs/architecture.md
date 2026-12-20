@@ -107,7 +107,7 @@ For a windowed primary with an HWND clipper, GetDC reads the retained client int
 
 A DirectDraw 1 object can reserve the process-local exclusive slot and select a logical 8-, 16-, 24- or 32-bit mode. SetDisplayMode changes the surface layout seen by that object and the default layout of new offscreen surfaces. It leaves the OS mode and the application window bounds alone. The application must release its primary before selecting a different mode or restoring the desktop query.
 
-A logical primary stores native pixels. Writes, DC release and flips submit that storage to Metal at the current client size. Palette entries belong to the logical front across flips. SetEntries on the attached palette triggers a redraw, deferred through an outstanding lock or DC. The desktop primary still uses the retained client texture and explicit window clipper. Fullscreen window management remains open.
+A logical primary stores native pixels. Writes, DC release and flips submit that storage to Metal at the current client size. Palette entries belong to the logical front across flips. SetEntries on the attached palette triggers a redraw, deferred through an outstanding lock or DC. The desktop primary still uses the retained client texture and explicit window clipper. See the fullscreen placement section below.
 
 IsClipListChanged records explicit list mutations until the next successful poll. For an HWND, polling compares the full system region with the last successful sample. Filtered GetClipList calls leave this state alone. Only games that poll window regions retain a GDI region for comparison.
 
@@ -120,3 +120,9 @@ The DirectDraw object keeps its bridge module and Metal view while the same HWND
 ### Logical primary activation
 
 The logical primary tracks activation of the cooperative window on its owning Win32 thread. A chain shares its front buffer’s loss state. Once the window has been active, observing another active window latches loss. Ordinary system-memory surfaces skip the window query. After reactivation, Restore on the front requires all locks and DCs to be released. It presents the retained front and restores the chain together. A failed presentation leaves the chain lost. This polling design can miss a transition between calls.
+
+### Fullscreen placement
+
+With DDSCL_EXCLUSIVE and DDSCL_FULLSCREEN, selecting a logical mode places a visible, restored top-level Win32 window over its nearest monitor. DirectDraw saves its original bounds and frame styles, removes the border and extends the client to the desktop pixel dimensions reported by Wine. A hidden window defers placement until a visible primary update. The module preserves z-order and activation and never requests a physical display mode change.
+
+RestoreDisplayMode, switching back to normal cooperation, replacing the cooperative window and final device teardown all request restoration. Only frame-related style bits are restored, leaving unrelated changes intact. The guard around Win32 frame changes rejects recursive mode changes and primary creation while the window procedure handles size messages. The Metal view and fixed-width bridge are unchanged.

@@ -262,6 +262,7 @@ int test_adapters(HMODULE dll);
 int test_clipper(HMODULE dll,HWND win,int project);
 int test_caps(IDirectDraw *dd,int project);
 int test_virtual(HWND win,IDirectDraw *dd);
+int test_delayed_show(HWND win,IDirectDraw *dd);
 int test_modes(IDirectDraw *dd,int project);
 int test_chains(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_gdi(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *surface,int project);
@@ -422,7 +423,16 @@ int main(int argc, char **argv) {
     if (primary) IDirectDrawSurface_Release(primary);
     if (clipper) IDirectDrawClipper_Release(clipper);
     if (ok && project && !stress) ok=test_virtual(win,dd);
+    RECT before,after;
+    LONG style=GetWindowLongW(win,GWL_STYLE),ex=GetWindowLongW(win,GWL_EXSTYLE);
+    int delayed=ok && project && !stress && !hidden;
+    if (delayed) ok=GetWindowRect(win,&before) && test_delayed_show(win,dd);
     if (dd && IDirectDraw_Release(dd) && project) ok = 0;
+    if (ok && delayed) {
+        ok=GetWindowRect(win,&after) && EqualRect(&before,&after) &&
+           GetWindowLongW(win,GWL_STYLE)==style && GetWindowLongW(win,GWL_EXSTYLE)==ex;
+        puts(ok ? "PASS delayed fullscreen and device release restoration" : "FAIL device release restoration");
+    }
     if (!DestroyWindow(win)) ok = 0;
     puts(ok ? "PASS probe" : "FAIL probe");
     return ok ? 0 : 1;

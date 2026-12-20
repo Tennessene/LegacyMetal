@@ -24,12 +24,13 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
+        grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
         test "$(grep -c '^offscreen ' "$base/$label.log")" = 76
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=51; fi
+        if [[ $label == ddraw-* ]]; then frames=52; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -88,12 +89,16 @@ run() {
     if [[ $label == ddraw-* ]]; then
         test "$(grep -c 'upload=0$' "$base/$label.log")" = 30
         test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
-        local full=offscreen edits=2 count=9 restored=""
+        local full=offscreen edits=2 count=9 restored="" delayed=""
         if [[ $offscreen == 0 ]]; then
             full=presented
             edits=3
-            count=10
+            count=11
+            delayed=" first=ff215783"
+            grep -q 'PASS delayed fullscreen and device release restoration' "$base/$label.log"
             restored=" first=ff352c23"
+            grep -q 'PASS exclusive fullscreen flips and window restoration' "$base/$label.log"
+            awk '/^fullscreen client / {size=$3} /^presented / && size {if ($3!=size) exit 1; n++} END {if(n!=11) exit 1}' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi
         test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = "$edits"
@@ -102,7 +107,7 @@ run() {
         grep -q 'PASS virtual RGB modes' "$base/$label.log"
         local colors
         colors=$(awk -v full="$full" '$1==full {print $5}' "$base/$label.log" | tail -n "$count" | paste -sd ' ' -)
-        test "$colors" = "first=ff08111a first=ff153d78 first=ff974d1c first=ffc94184 first=ff352c23$restored first=ff08111a first=ff00ff00 first=ff563412 first=ff563412"
+        test "$colors" = "first=ff08111a first=ff153d78 first=ff974d1c first=ffc94184 first=ff352c23$restored first=ff08111a first=ff00ff00 first=ff563412 first=ff563412$delayed"
         local update=updated
         if [[ $offscreen == 1 ]]; then
             update=offscreen

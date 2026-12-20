@@ -1,50 +1,50 @@
 {
   "schema": 1,
-  "session": "Session 27 verified focus loss and restoration across two probe windows on x86 and x64, including blocked writes, retained pixels and the next flip. Cross-process activation and fullscreen remain unverified. Updated the README workflow to use Node 24.",
+  "session": "Session 28 verified monitor-sized exclusive DirectDraw flips and restoration on x86 and x64, including delayed window display and final device release. The desktop resolution stays unchanged.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T20:44:46+00:00"
+      "recorded": "2026-12-20T20:50:25+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T20:44:44+00:00"
+      "recorded": "2026-12-20T20:50:05+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T20:44:46+00:00"
+      "recorded": "2026-12-20T20:50:25+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:41+00:00"
+      "recorded": "2026-12-20T20:51:14+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:41+00:00"
+      "recorded": "2026-12-20T20:51:14+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:41+00:00"
+      "recorded": "2026-12-20T20:51:14+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:41+00:00"
+      "recorded": "2026-12-20T20:51:14+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:41+00:00"
+      "recorded": "2026-12-20T20:51:14+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:41+00:00"
+      "recorded": "2026-12-20T20:51:14+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:41+00:00"
+      "recorded": "2026-12-20T20:51:14+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T20:45:15+00:00"
+      "recorded": "2026-12-20T20:50:45+00:00"
     }
   },
   "milestones": [
@@ -368,7 +368,9 @@
         },
         {
           "name": "Exclusive fullscreen flip test",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/fullscreen/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Display mode changes",

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include "../../bridge/frame.h"
 #include "modes.h"
+#include "fullscreen.h"
 
 // Each class has one COM identity. No extra virtual methods in SDK vtables.
 template<class Derived, class Interface, const IID *iid>
@@ -221,6 +222,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     HWND hwnd = nullptr;
     Surface *primary = nullptr;
     Mode mode{};
+    FullscreenWindow fullscreen;
     bool exclusive = false;
     inline static void *exclusiveOwner = nullptr;
     HMODULE module = nullptr;
@@ -262,6 +264,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     }
     ~Draw() {
         detach();
+        fullscreen.restore();
         if (exclusive) InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
     }
     HRESULT WINAPI SetCooperativeLevel(HWND window, DWORD flags) override {
@@ -272,10 +275,14 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
         DWORD pid=0;
         if (!GetWindowThreadProcessId(window,&pid) || pid!=GetCurrentProcessId()) return DDERR_INVALIDPARAMS;
         if (primary && (window!=hwnd || requested!=exclusive)) return DDERR_SURFACEBUSY;
+        if (fullscreen.changing) return DDERR_SURFACEBUSY;
+        if (exclusive && (!requested || window!=hwnd)) {
+            if (!fullscreen.restore()) return DDERR_GENERIC;
+            mode={};
+        }
         if (requested && !exclusive) {
             if (InterlockedCompareExchangePointer(&exclusiveOwner,this,nullptr)) return DDERR_EXCLUSIVEMODEALREADYSET;
         } else if (!requested && exclusive) {
-            mode={};
             InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
         }
         if (window!=hwnd) detach();
@@ -363,12 +370,14 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     STUB(GetVerticalBlankStatus,BOOL *)
     HRESULT WINAPI Initialize(GUID *) override { return DDERR_ALREADYINITIALIZED; }
     HRESULT WINAPI RestoreDisplayMode() override {
-        if (primary && mode.width) return DDERR_SURFACEBUSY;
+        if (fullscreen.changing || (primary && mode.width)) return DDERR_SURFACEBUSY;
+        if (!fullscreen.restore()) return DDERR_GENERIC;
         mode={};
         return DD_OK;
     }
     HRESULT WINAPI SetDisplayMode(DWORD width,DWORD height,DWORD bits) override {
         if (!exclusive) return DDERR_NOEXCLUSIVEMODE;
+        if (fullscreen.changing) return DDERR_SURFACEBUSY;
         if (!width || !height || width>LM_MAX_DIM || height>LM_MAX_DIM) return DDERR_INVALIDMODE;
         DWORD format;
         switch (bits) {
@@ -382,6 +391,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
         if (primary) return DDERR_SURFACEBUSY;
         DWORD hz=0;
         GetMonitorFrequency(&hz);
+        if (!fullscreen.enter(hwnd)) return DDERR_UNSUPPORTED;
         mode={width,height,format,hz};
         return DD_OK;
     }
@@ -923,6 +933,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             return DD_OK;
         }
         if (indexed() && !palette) return DD_OK;
+        // Some games show their window only after mode and primary creation.
+        if (draw->fullscreen.changing) return DDERR_SURFACEBUSY;
+        if (!draw->fullscreen.window && !draw->fullscreen.enter(draw->hwnd)) return DDERR_UNSUPPORTED;
         RECT client;
         if (!GetClientRect(draw->hwnd,&client)) return DDERR_INVALIDPARAMS;
         if (IsRectEmpty(&client)) return DD_OK;
@@ -1272,6 +1285,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     if (!hwnd) return DDERR_NOCOOPERATIVELEVELSET;
     if (!d || d->dwSize!=sizeof *d || !(d->dwFlags & DDSD_CAPS)) return DDERR_INVALIDPARAMS;
     DWORD caps = d->ddsCaps.dwCaps;
+    if ((caps & DDSCAPS_PRIMARYSURFACE) && fullscreen.changing) return DDERR_SURFACEBUSY;
     if ((caps & DDSCAPS_PRIMARYSURFACE) && mode.width) {
         if (primary) return DDERR_PRIMARYSURFACEALREADYEXISTS;
         if (d->dwFlags & ~(DDSD_CAPS|DDSD_BACKBUFFERCOUNT)) return DDERR_UNSUPPORTED;

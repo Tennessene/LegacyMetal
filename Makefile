@@ -57,7 +57,7 @@ build/wine/aarch64-unix/legacymetal.so: $(HOST)
 
 build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ -Wl,--enable-stdcall-fixup
 build/x86_64/ddraw.dll: CXXPE = x86_64-w64-mingw32-g++
-build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h bridge/frame.h
+build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h bridge/frame.h
 	mkdir -p $(@D)
 	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid -lgdi32
 
