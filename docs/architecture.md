@@ -19,9 +19,9 @@ See [pinned sources](references.md).
 
 The game loads the ordinary PE ddraw.dll locally with a native-only override. IDirectDraw, IDirectDrawSurface and IDirectDrawClipper version 1 use the public SDK vtables. Reference counts are atomic. A surface holds its parent, and the primary retains its clipper. This first implementation assumes one submitting thread, one primary, one window and a trusted in-process caller. Concurrent devices and mixed diagnostic and application streams are unsupported.
 
-The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 48-byte version 2 header. Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
+The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 80-byte version 3 header. Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
 
-The host caches one Metal pipeline and rotates through three shared upload buffers. Before overwriting a slot it checks completion of the previous command. A full-screen triangle samples integer source coordinates using nearest-neighbor scaling and forces opaque alpha. Normal submission uses framebuffer-only drawables and returns after commit. Detach drains outstanding commands. Verification mode uses a readable drawable, waits for a presentation timestamp and checks every pixel against the submitted rows. Stage 0 retains its separate v1 CPU expansion and independent expected pattern.
+The host caches one Metal pipeline and rotates through three shared upload buffers. Before overwriting a slot it checks completion of the previous command. A full-screen triangle samples integer source coordinates using nearest-neighbor scaling and forces opaque alpha. Normal full-client submission uses framebuffer-only drawables and returns after commit. Detach drains outstanding commands. Verification mode uses a readable drawable, waits for a presentation timestamp and checks every pixel against the submitted rows. Stage 0 retains its separate v1 CPU expansion and independent expected pattern.
 
 ### Runner boundaries
 
@@ -33,4 +33,14 @@ The host caches one Metal pipeline and rotates through three shared upload buffe
 
 The CPU owns system-memory surfaces. Unclipped copies of equal size retain the row-copy path. Stretching uses a truncated 16.16 increment per axis, matching the observed CrossOver control on the tested ratios. For each destination clip rectangle the code rounds its source footprint outward and recomputes the increment. Source and destination keys are applied to individual samples. The presentation shader remains unchanged.
 
-A scaled or clipped self-copy snapshots the overlapping operation's source rectangle once, before any visible region writes. Explicit clip lists are copied at SetClipList and must contain sorted, non-overlapping horizontal bands. Up to eight returned rectangles fit inline. HWND clip lists and arbitrary primary-surface destinations are still separate work.
+A scaled or clipped self-copy snapshots the overlapping operation's source rectangle once, before any visible region writes. Explicit clip lists are copied at SetClipList and must contain sorted, non-overlapping horizontal bands. Up to eight returned rectangles fit inline. HWND clip-list enumeration remains open.
+
+### Partial primary updates
+
+Version 3 adds source and destination boxes to the Stage 1 frame header. Build the project DLLs and host together. The Stage 0 v1 request and dispatch index are unchanged.
+
+The PE intersects screen-space destinations with the window client, maps the clipped interval back to the source and sends client-relative coordinates. Empty rectangles fail. Fully clipped valid draws succeed without a submission. The Metal host packs only the selected source rows into an upload slot. A fill uploads one texel.
+
+Full-client draws retain the last upload slot and dimensions. The first partial draw or primary read reconstructs that image in a private texture and extends the slot's lifetime through reconstruction. Further partial draws load the texture, apply a scissored update and blit the complete result into the drawable. This still incurs a full-size GPU copy per partial presentation. On resize the texture preserves the top-left intersection and clears newly exposed pixels to opaque black. A full replacement discards this texture.
+
+Explicit read-only client locks copy the selected region into a shared buffer, wait for GPU completion and return tightly packed XRGB rows to the PE. Unlock releases those rows. Debug verification maintains a separate CPU reference image and compares every drawable pixel. Normal presentation skips that diagnostic work.

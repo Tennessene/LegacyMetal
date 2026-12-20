@@ -257,6 +257,7 @@ static int composite_sprite(void) {
     return 1;
 }
 
+int test_primary(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *src,int project);
 int test_stretch(IDirectDraw *dd,int project);
 
 static int control(HWND win) {
@@ -395,6 +396,7 @@ int main(int argc, char **argv) {
         printf("Blt submissions=%d warmup=20 samples=%d median_ms=%.4f p99_ms=%.4f\n",
                frames,SAMPLES,(times[59]+times[60])/2,times[118]);
     }
+    if (ok && !metal) ok=test_primary(win,primary,source,project);
     if (call && !send_request(LM_CLOSE)) ok = 0;
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);

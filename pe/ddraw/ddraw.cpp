@@ -206,11 +206,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override {
-        if (!frame || event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
+        if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
             return DDERR_UNSUPPORTED;
         if (locked) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
+        if (!frame) return readPrimary(rect,out,flags);
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
         locked = rect ? pixel(rect->left,rect->top) : pixel(0,0);
         out->lpSurface = locked;
@@ -221,6 +222,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!locked) return DDERR_NOTLOCKED;
         if (ptr && ptr != locked) return DDERR_INVALIDPARAMS;
         locked = nullptr;
+        readback.reset();
         return DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
@@ -355,12 +357,13 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // Clip in destination coordinates. Round the corresponding source interval
     // outward before computing the truncated 16.16 step for each visible piece.
     struct Axis {
-        uint32_t first, step;
+        uint32_t first, span, step;
         Axis(LONG start, LONG end, LONG lo, LONG hi, LONG sourceSize) {
             const uint64_t length = (int64_t)end-start;
             first = ((int64_t)lo-start)*sourceSize/length;
             const uint32_t last = (((int64_t)hi-start)*sourceSize+length-1)/length;
-            step = ((last-first)<<16)/(hi-lo);
+            span = last-first;
+            step = (span<<16)/(hi-lo);
         }
         uint32_t at(LONG index) const { return first + ((index*step)>>16); }
     };
@@ -452,9 +455,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL|keys)) return DDERR_UNSUPPORTED;
         if ((flags & keys) && (!frame || (flags & DDBLT_COLORFILL))) return DDERR_UNSUPPORTED;
         if (flags & DDBLT_COLORFILL) {
-            if (!frame) return DDERR_UNSUPPORTED;
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
             if (locked) return DDERR_SURFACEBUSY;
+            if (!frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
             return visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
                 for (LONG y=area.top;y<area.bottom;++y)
                     std::fill_n(pixel(area.left,y),area.right-area.left,fx->dwFillColor);
@@ -464,15 +467,22 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         HRESULT hr = validateSource(src,&source);
         if (FAILED(hr)) return hr;
         if (frame) return copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx);
-        if (!dst || rect) return DDERR_UNSUPPORTED;
+        return presentRect(dst,source,rect,0);
+    }
+    std::unique_ptr<BYTE[]> readback;
+
+    HRESULT clientBounds(RECT &client) {
         HWND window = nullptr;
         if (!clipper || FAILED(clipper->GetHWnd(&window)) || window != draw->hwnd)
             return DDERR_NOCLIPPERATTACHED;
-        RECT client;
         POINT origin{};
-        if (!GetClientRect(window,&client) || !ClientToScreen(window,&origin)) return DDERR_INVALIDPARAMS;
+        if (!GetClientRect(window,&client) || !ClientToScreen(window,&origin))
+            return DDERR_INVALIDPARAMS;
+        if (client.right>LM_MAX_DIM || client.bottom>LM_MAX_DIM) return DDERR_UNSUPPORTED;
         OffsetRect(&client,origin.x,origin.y);
-        if (!EqualRect(dst,&client)) return DDERR_UNSUPPORTED;
+        return DD_OK;
+    }
+    HRESULT submit(Frame *f, const RECT &client) {
         if (!call) {
             if (!module) module = LoadLibraryA("legacymetal.dll");
             if (!module) return DDERR_GENERIC;
@@ -481,12 +491,59 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             char value[2];
             verify = GetEnvironmentVariableA("LEGACYMETAL_VERIFY",value,2)==1 && value[0]=='1';
         }
-        Frame *f = source->frame;
-        f->hwnd = (uint32_t)(uintptr_t)window;
-        f->width = client.right - client.left;
-        f->height = client.bottom - client.top;
+        f->hwnd = (uint32_t)(uintptr_t)draw->hwnd;
+        f->width = client.right-client.left;
+        f->height = client.bottom-client.top;
         f->verify = verify;
         return valid_frame(f) && !call(f) ? DD_OK : DDERR_GENERIC;
+    }
+    static Box localBox(const RECT &r, const RECT &client) {
+        return {DWORD(r.left-client.left), DWORD(r.top-client.top),
+                DWORD(r.right-r.left), DWORD(r.bottom-r.top)};
+    }
+    HRESULT readPrimary(RECT *rect, DDSURFACEDESC *out, DWORD flags) {
+        if (!rect || !(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY)) return DDERR_UNSUPPORTED;
+        RECT client, visible;
+        HRESULT hr = clientBounds(client);
+        if (FAILED(hr)) return hr;
+        if (!IntersectRect(&visible,&client,rect) || !EqualRect(rect,&visible)) return DDERR_INVALIDRECT;
+        Box box = localBox(visible,client);
+        DWORD bytes = sizeof(Frame)+box.width*box.height*4;
+        readback.reset(new(std::nothrow) BYTE[bytes]);
+        if (!readback) return DDERR_OUTOFMEMORY;
+        auto f = new(readback.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
+                                          sizeof(Frame),box.width*4,0,0,{},box};
+        hr = submit(f,client);
+        if (FAILED(hr)) { readback.reset(); return hr; }
+        out->lPitch = f->pitch;
+        out->lpSurface = locked = f+1;
+        out->dwFlags |= DDSD_LPSURFACE;
+        return DD_OK;
+    }
+    HRESULT presentRect(RECT *dst, Surface *src, RECT *crop, DWORD fillColor) {
+        if (!dst) return DDERR_UNSUPPORTED;
+        if (IsRectEmpty(dst) || (crop && !src->contains(*crop))) return DDERR_INVALIDRECT;
+        RECT client, visible;
+        HRESULT hr = clientBounds(client);
+        if (FAILED(hr)) return hr;
+        if (!IntersectRect(&visible,&client,dst)) return DD_OK;
+
+        // A solid fill has a single source texel, independent of its output size.
+        struct { Frame header; DWORD color; } fill = {
+            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{}},fillColor
+        };
+        Frame *f = src ? src->frame : &fill.header;
+        if (!crop && EqualRect(dst,&client)) {
+            f->op = LM_BLIT;
+            return submit(f,client);
+        }
+        RECT from = crop ? *crop : (src ? src->bounds() : RECT{0,0,1,1});
+        Axis x(dst->left,dst->right,visible.left,visible.right,from.right-from.left);
+        Axis y(dst->top,dst->bottom,visible.top,visible.bottom,from.bottom-from.top);
+        f->op = LM_PATCH;
+        f->source = {DWORD(from.left)+x.first,DWORD(from.top)+y.first,x.span,y.span};
+        f->dest = localBox(visible,client);
+        return submit(f,client);
     }
     HRESULT WINAPI IsLost() override { return DD_OK; }
     STUB(AddAttachedSurface,IDirectDrawSurface *)
@@ -536,7 +593,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         DWORD bytes = sizeof(Frame)+w*h*4;
         storage = (Frame *)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,bytes);
         if (!storage) return DDERR_OUTOFMEMORY;
-        *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),w*4,0,0};
+        *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),w*4,0,0,{},{}};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
     *out = new(std::nothrow) Surface(this,caps,w,h,storage);

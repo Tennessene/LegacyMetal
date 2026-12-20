@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "CrossOver x86 and x64 passed offscreen stretching, keyed scaling, explicit region clipping and overlapping self-copies.",
+  "session": "Verified partial DirectDraw primary updates, client readback and resize preservation on CrossOver.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:01+00:00"
+      "recorded": "2026-12-20T06:42:04+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:00+00:00"
+      "recorded": "2026-12-20T06:42:01+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:00+00:00"
+      "recorded": "2026-12-20T06:42:01+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:44+00:00"
+      "recorded": "2026-12-20T06:42:50+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:44+00:00"
+      "recorded": "2026-12-20T06:42:50+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:44+00:00"
+      "recorded": "2026-12-20T06:42:50+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:44+00:00"
+      "recorded": "2026-12-20T06:42:50+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:44+00:00"
+      "recorded": "2026-12-20T06:42:50+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:44+00:00"
+      "recorded": "2026-12-20T06:42:50+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T06:30:44+00:00"
+      "recorded": "2026-12-20T06:42:50+00:00"
     }
   },
   "milestones": [
@@ -441,6 +441,24 @@
           "state": "done",
           "evidence": "docs/logs/stretch/ddraw-x86_64.log",
           "check": "ddraw-x86_64"
+        },
+        {
+          "name": "Windowed XRGB32 primary subrectangles, clipping and fills",
+          "state": "done",
+          "evidence": "docs/logs/primary/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Read-only primary client locks and GPU readback",
+          "state": "done",
+          "evidence": "docs/logs/primary/ddraw-x86_64.log",
+          "check": "ddraw-x86_64"
+        },
+        {
+          "name": "Preserve partial updates through resize in asynchronous mode",
+          "state": "done",
+          "evidence": "docs/logs/primary/async.log",
+          "check": "async"
         }
       ]
     },

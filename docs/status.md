@@ -1,10 +1,10 @@
-# Session 5
+# Session 6
 
-The [unsupported offscreen stretch](logs/stretch/before.log) now has regression coverage for scaling, color keys, overlap and explicit clip lists. See [compatibility](compatibility.md#offscreen-stretch-and-clipping) and [implementation details](architecture.md#offscreen-stretch-and-clipping).
+The [previous partial Blt failure](logs/primary/before.log) is resolved. See [windowed primary results](compatibility.md#windowed-primary-updates) and [bridge v3](architecture.md#partial-primary-updates). Rebuild the DLL and host together. No existing game installations changed.
 
-- Regression commands are `make hosts test-ddraw crossover`, `tools/audit.sh` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
-- Current gap — primary Blt still requires the entire client and a whole source. Next present a solid background, then update a small primary rectangle from an offset source, partially outside the client. Check preserved pixels, clipping at each edge and resize behavior. Keep the full-client upload fast path.
-- Other gaps include HWND clip-list queries, 8-bit palettes, display modes, flips, GDI and other API revisions. CrossOver key discrepancies still need a Windows baseline. Native ARM64 Wine needs its own verified driver adapter.
+- Passed `make test hosts test-ddraw`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
+- Current gap — explicit 8-bit indexed surfaces and palette creation remain unsupported. Next, probe an odd-width indexed surface on the builtin x86 runner. Check pitch and indices, attach a 256-entry palette, present it, change two entries without rewriting any pixels, then compare the resulting colors and unchanged indices.
+- Primary reads require an explicit client-contained rectangle and DDLOCK_READONLY. Writable primary locks, keyed writes directly to the primary, HWND clip-list queries, display modes, flips and GDI remain open. The resize policy needs Windows comparison.
 
 ## Next game test
 

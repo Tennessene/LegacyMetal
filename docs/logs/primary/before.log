@@ -1,0 +1,12 @@
+presented 38496.668767 652x476 exact=310352 first=ff123456
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+presented 38496.802100 652x476 exact=310352 first=ff123456
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 652x476 at 234,210
+presented 38496.935433 652x476 exact=310352 first=ff123456
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+presented 38497.068767 652x476 exact=310352 first=ff123456
+FAIL primary IDirectDrawSurface_Blt(primary,&dst,src,&crop,DDBLT_WAIT,NULL) 80004001
+LegacyMetal drained=1
+FAIL probe

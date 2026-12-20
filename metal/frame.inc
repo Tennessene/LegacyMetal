@@ -1,3 +1,6 @@
+#include <vector>
+#include <algorithm>
+
 // Stage 1. One window and one submitting thread per process for now.
 static id<MTLRenderPipelineState> pipeline;
 struct Upload {
@@ -23,8 +26,10 @@ static bool createPipeline() {
             return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1);
         }
         fragment float4 stretch(float4 p [[position]], device const uint *src [[buffer(0)]],
-                                constant uint4 &size [[buffer(1)]]) {
-            uint2 xy = uint2(p.xy) * size.zw / size.xy;
+                                constant uint4 *params [[buffer(1)]]) {
+            uint4 size = params[0], box = params[1];
+            uint2 xy = box.z ? ((uint2(p.xy) - box.xy) * box.zw) >> 16
+                             : uint2(p.xy) * size.zw / size.xy;
             uint c = src[xy.y * size.z + xy.x];
             return float4((c >> 16) & 255, (c >> 8) & 255, c & 255, 255) / 255.0f;
         }
@@ -41,33 +46,140 @@ static bool createPipeline() {
     return pipeline != nil;
 }
 
-static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> drawable) {
-    auto &slot = uploads[cursor++ % 3];
-    if (!slot.finish()) return false;
-    unsigned length = f->size - f->offset;
-    if (slot.buffer.length < length)
-        slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
-    if (!slot.buffer) return false;
-    auto pixels = (const uint8_t *)f + f->offset;
-    memcpy(slot.buffer.contents, pixels, length);
+// A full draw keeps its last upload slot until another draw replaces it.
+// Only partial updates and explicit reads need a persistent client texture.
+static id<MTLTexture> history;
+static Upload *lastFull;
+static Frame lastLayout;
+static std::vector<uint32_t> reference;
+static unsigned refWidth, refHeight;
+
+static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> buffer,
+                 const Frame &f, MTLLoadAction load) {
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     auto color = pass.colorAttachments[0];
     color.texture = target;
-    color.loadAction = MTLLoadActionDontCare;
+    color.loadAction = load;
+    color.clearColor = MTLClearColorMake(0,0,0,1);
     color.storeAction = MTLStoreActionStore;
-    auto cmd = [queue commandBuffer];
     auto encoder = [cmd renderCommandEncoderWithDescriptor:pass];
     if (!encoder) return false;
-    uint32_t sizes[] = {f->width,f->height,f->src_width,f->src_height};
+    bool patch = f.op==LM_PATCH;
+    Box box = patch ? f.dest : Box{0,0,f.width,f.height};
+    uint32_t sizes[] = {box.width,box.height,f.src_width,f.src_height,
+                        box.x,box.y,patch ? (f.source.width<<16)/box.width : 0,
+                        patch ? (f.source.height<<16)/box.height : 0};
     [encoder setRenderPipelineState:pipeline];
-    [encoder setFragmentBuffer:slot.buffer offset:0 atIndex:0];
+    [encoder setScissorRect:MTLScissorRect{box.x,box.y,
+        std::min<NSUInteger>(box.width,target.width),std::min<NSUInteger>(box.height,target.height)}];
+    [encoder setFragmentBuffer:buffer offset:0 atIndex:0];
     [encoder setFragmentBytes:sizes length:sizeof sizes atIndex:1];
     [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [encoder endEncoding];
+    return true;
+}
+
+static bool transfer(id<MTLCommandBuffer> cmd,id<MTLTexture> src,id<MTLTexture> dst) {
+    auto blit = [cmd blitCommandEncoder];
+    if (!blit) return false;
+    auto extent = MTLSizeMake(std::min(src.width,dst.width),std::min(src.height,dst.height),1);
+    [blit copyFromTexture:src sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
+               sourceSize:extent toTexture:dst destinationSlice:0 destinationLevel:0
+        destinationOrigin:MTLOriginMake(0,0,0)];
+    [blit endEncoding];
+    return true;
+}
+
+static id<MTLTexture> materialize(id<MTLCommandBuffer> cmd,const Frame &f) {
+    if (history && history.width==f.width && history.height==f.height) return history;
+    auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                      width:f.width height:f.height mipmapped:NO];
+    desc.storageMode = MTLStorageModePrivate;
+    desc.usage = MTLTextureUsageRenderTarget;
+    auto texture = [device newTextureWithDescriptor:desc];
+    if (!texture) return nil;
+    if (lastFull) {
+        if (!draw(cmd,texture,lastFull->buffer,lastLayout,MTLLoadActionClear)) return nil;
+    } else {
+        auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        auto color = pass.colorAttachments[0];
+        color.texture = texture;
+        color.loadAction = MTLLoadActionClear;
+        color.clearColor = MTLClearColorMake(0,0,0,1);
+        color.storeAction = MTLStoreActionStore;
+        auto clear = [cmd renderCommandEncoderWithDescriptor:pass];
+        if (!clear) return nil;
+        [clear endEncoding];
+        if (history && !transfer(cmd,history,texture)) return nil;
+    }
+    return texture;
+}
+
+static void remember(id<MTLTexture> texture,id<MTLCommandBuffer> cmd) {
+    // Materialization consumes the saved upload again. Protect it through this submission.
+    if (lastFull) lastFull->last = cmd;
+    lastFull = nullptr;
+    history = texture;
+}
+
+static bool readPrimary(Frame *f) {
+    auto cmd = [queue commandBuffer];
+    auto texture = materialize(cmd,*f);
+    if (!texture) return false;
+    unsigned stride = (f->pitch+255)&~255u;
+    auto result = [device newBufferWithLength:stride*f->dest.height options:MTLResourceStorageModeShared];
+    if (!result) return false;
+    auto blit = [cmd blitCommandEncoder];
+    if (!blit) return false;
+    [blit copyFromTexture:texture sourceSlice:0 sourceLevel:0
+             sourceOrigin:MTLOriginMake(f->dest.x,f->dest.y,0)
+               sourceSize:MTLSizeMake(f->dest.width,f->dest.height,1) toBuffer:result
+        destinationOffset:0 destinationBytesPerRow:stride destinationBytesPerImage:stride*f->dest.height];
+    [blit endEncoding];
+    if (!completed(cmd)) return false;
+    remember(texture,cmd);
+    for (unsigned y=0;y<f->dest.height;++y)
+        memcpy((uint8_t *)f+f->offset+y*f->pitch,(uint8_t *)result.contents+y*stride,f->pitch);
+    return true;
+}
+
+static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> drawable) {
+    auto &slot = uploads[cursor % 3];
+    if (!slot.finish()) return false;
+    const bool patch = f->op==LM_PATCH;
+    Box src = patch ? f->source : Box{0,0,f->src_width,f->src_height};
+    auto pixels = (const uint8_t *)f + f->offset + src.y*f->pitch + src.x*4;
+    unsigned length = src.width*src.height*4;
+    if (slot.buffer.length < length)
+        slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
+    if (!slot.buffer) return false;
+    if (src.width*4==f->pitch) memcpy(slot.buffer.contents,pixels,length);
+    else for (unsigned y=0;y<src.height;y++)
+        memcpy((uint8_t *)slot.buffer.contents+y*src.width*4,pixels+y*f->pitch,src.width*4);
+    auto cmd = [queue commandBuffer];
+    auto renderTarget = patch ? materialize(cmd,*f) : target;
+    if (!renderTarget) return false;
+    Frame packed = *f;
+    packed.src_width=src.width;
+    packed.src_height=src.height;
+    if (!draw(cmd,renderTarget,slot.buffer,packed,patch ? MTLLoadActionLoad : MTLLoadActionDontCare))
+        return false;
+    if (patch && !transfer(cmd,renderTarget,target)) return false;
+
+    auto submitted = [&] {
+        cursor = (cursor+1)%3;
+        if (patch) remember(renderTarget,cmd);
+        else {
+            history = nil;
+            lastFull = &slot;
+            lastLayout = *f;
+        }
+    };
     if (!f->verify) {
         slot.last = cmd;
         [cmd presentDrawable:drawable];
         [cmd commit];
+        submitted();
         return true;
     }
     unsigned stride = (f->width+63)&~63u;
@@ -94,17 +206,33 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         fprintf(stderr,"No drawable presentation timestamp\n");
         return false;
     }
+    submitted();
     auto actual = (const uint32_t *)result.contents;
-    for (unsigned y=0; y<f->height; y++) {
-        auto row = (const uint32_t *)(pixels + (y*f->src_height/f->height)*f->pitch);
-        for (unsigned x=0; x<f->width; x++)
-            if (actual[y*stride+x] != (row[x*f->src_width/f->width] | 0xff000000u)) {
-                fprintf(stderr,"Mismatched pixel %u,%u: %08x\n",x,y,actual[y*stride+x]);
+    // Verification only. Compare the complete drawable, including untouched pixels.
+    Box box = patch ? f->dest : Box{0,0,f->width,f->height};
+    unsigned stepX=(src.width<<16)/box.width, stepY=(src.height<<16)/box.height;
+    for (unsigned y=0;y<f->height;y++) {
+        for (unsigned x=0;x<f->width;x++) {
+            uint32_t expected = x<refWidth && y<refHeight ? reference[y*refWidth+x] : 0xff000000;
+            if (x>=box.x && x-box.x<box.width && y>=box.y && y-box.y<box.height) {
+                unsigned u=patch ? ((x-box.x)*stepX)>>16 : x*src.width/box.width;
+                unsigned v=patch ? ((y-box.y)*stepY)>>16 : y*src.height/box.height;
+                expected = ((const uint32_t *)(pixels+v*f->pitch))[u] | 0xff000000;
+            }
+            if (actual[y*stride+x]!=expected) {
+                fprintf(stderr,"Mismatched pixel %u,%u: %08x expected %08x\n",x,y,actual[y*stride+x],expected);
                 return false;
             }
+        }
     }
-    fprintf(stderr,"%s %.6f %ux%u exact=%u first=%08x\n",drawable?"presented":"offscreen",
-            time,f->width,f->height,f->width*f->height,actual[0]);
+    refWidth=f->width;
+    refHeight=f->height;
+    reference.resize(refWidth*refHeight);
+    for (unsigned y=0;y<refHeight;y++)
+        memcpy(reference.data()+y*refWidth,actual+y*stride,refWidth*4);
+    fprintf(stderr,"%s %.6f %ux%u exact=%u first=%08x upload=%u\n",
+            !drawable?"offscreen":patch?"updated":"presented",
+            time,f->width,f->height,f->width*f->height,actual[0],length);
     return true;
 }
 
@@ -116,6 +244,10 @@ static bool submitFrame(Frame *f) {
             ok &= slot.finish();
             slot.buffer = nil;
         }
+        lastFull = nullptr;
+        history = nil;
+        refWidth = refHeight = 0;
+        std::vector<uint32_t>().swap(reference);
         closeView();
         pipeline = nil;
         queue = nil;
@@ -136,7 +268,9 @@ static bool submitFrame(Frame *f) {
                 f->verify);
     }
     if (!attachView(f->hwnd,device)) return false;
-    if (layer.framebufferOnly != !f->verify) layer.framebufferOnly = !f->verify;
+    if (f->op==LM_READ) return readPrimary(f);
+    bool framebufferOnly = !f->verify && f->op==LM_BLIT;
+    if (layer.framebufferOnly != framebufferOnly) layer.framebufferOnly = framebufferOnly;
     CGSize size = CGSizeMake(f->width,f->height);
     if (!CGSizeEqualToSize(size,layer.drawableSize)) layer.drawableSize = size;
     auto drawable = [layer nextDrawable];

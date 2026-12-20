@@ -1,16 +1,16 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports a windowed, full-client stretch plus XRGB32 offscreen scaling, explicit clip regions, rectangular locks, fills and keyed copies. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, read-only primary client locks, XRGB32 offscreen scaling, explicit clip regions, fills and keyed copies. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
 
-**9.09% weighted** · 27 of 254 required subtasks complete
+**9.86% weighted** · 30 of 257 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 12/28 | 42.9% |
-| 1. DirectDraw | 20% | 15/53 | 28.3% |
+| 1. DirectDraw | 20% | 18/56 | 32.1% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover
 
-CrossOver x86 and x64 passed offscreen stretching, keyed scaling, explicit region clipping and overlapping self-copies.
+Verified partial DirectDraw primary updates, client readback and resize preservation on CrossOver.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
@@ -42,7 +42,7 @@ make crossover      # fresh bottle, Stage 0 regression and Stage 1 tests
 tools/audit.sh      # direct dependencies and exports
 ```
 
-Keep the test windows visible. They temporarily stay on top, move, resize and close automatically. Expect red and green above blue and yellow. The first window uses the runner's builtin DirectDraw control. The next two exercise the original bridge directly. Two more use game-local ddraw.dll with verification enabled. Look for a white cross over the junction of the four color regions in the DirectDraw tests. The last x86 window runs an asynchronous upload stress test. The arm64 host is build-only for Wine until a compatible window adapter is verified.
+Build the DirectDraw DLL and Metal host together. Stage 1 now uses bridge version 3. Keep the test windows visible. They temporarily stay on top, move, resize and close automatically. Expect red and green above blue and yellow. The first window uses the runner's builtin DirectDraw control. The next two exercise the original bridge directly. Two more use game-local ddraw.dll with verification enabled. Look for a white cross over the junction of the four color regions in the DirectDraw tests. The last x86 window runs an asynchronous upload stress test. The arm64 host is build-only for Wine until a compatible window adapter is verified.
 
 The script prints a unique directory under /private/tmp. It contains the entire temporary bottle, module copies, probe executables and logs. To uninstall, quit the probes and move only that printed directory to Trash. There are no system-wide modules, registry overrides or changes to an existing bottle to undo. Local build outputs and optional review checkouts live in build/.
 

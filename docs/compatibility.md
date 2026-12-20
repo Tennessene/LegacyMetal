@@ -51,3 +51,13 @@ CrossOver 26.3 on the M5, disposable win10_64 bottle. The [previous DLL](logs/st
 The explicit clipper copies caller data, returns filtered rectangles and rejects BltFast when attached. Project-only checks cover malformed region lengths and short output buffers. An exploratory builtin call with a short buffer returned success and size zero. LegacyMetal returns DDERR_REGIONTOOSMALL and the required size. Native Windows comparison is still open.
 
 Each project run separately verified 30 full-client drawable presentations. The [async run](logs/stretch/async.log) drained 140 submissions. The new scaling comparisons inspect CPU-readable offscreen memory. They do not verify partial primary updates or game performance. See [direct imports](logs/stretch/imports.log).
+
+## Windowed primary updates
+
+CrossOver 26.3 on the M5 with a disposable win10_64 bottle. The first baseline attempt missed a drawable timestamp. A [repeat with the previous build](logs/primary/before.log) reached the offset rectangle and returned 80004001. The [builtin x86 control](logs/primary/control.log) passed the edge, offset-stretch and fill comparisons.
+
+The project [x86](logs/primary/ddraw-i386.log) and [x64](logs/primary/ddraw-x86_64.log) DLLs each verified 31 full drawable presentations and eight partial updates. The source was overwritten immediately after the background draw. Four edge updates uploaded 100, 60, 112 and 56 bytes, a completely outside draw submitted nothing, and a clipped stretch uploaded 24 bytes. A solid fill uploaded four bytes. Each partial update still copied the retained texture into the drawable on the GPU. These counts measure source transfer size only.
+
+The probe checked full-client pixels through a read-only lock, then checked a 3×2 sublock, a busy error and rejection of an out-of-client read. The project retained the common top-left area through a resize from 652×476 to 684×500 and back. New pixels were cleared to black. This resize policy is a project choice. No native Windows comparison or game test was run.
+
+The [x86 asynchronous probe](logs/primary/async.log) ran the primary checks after the timed 140 submissions with diagnostic verification disabled. Explicit read locks still synchronize. Both original bridge regressions passed on [x86](logs/primary/metal32.log) and [x64](logs/primary/metal64.log). See [imports](logs/primary/imports.log).

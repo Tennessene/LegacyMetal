@@ -1,0 +1,125 @@
+#define COBJMACROS
+#include <windows.h>
+#include <ddraw.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#define CHECK(e) do { if (!(e)) { printf("FAIL primary %d %s\n",__LINE__,#e); return 0; } } while (0)
+#define OK(e) do { HRESULT hr=(e); if (hr!=DD_OK) { printf("FAIL primary %s %08lx\n",#e,(unsigned long)hr); return 0; } } while (0)
+
+enum { BG=0x173b58, INK=0x83b5ea };
+static int client_rect(HWND win, RECT *r) {
+    POINT origin={0};
+    return GetClientRect(win,r) && ClientToScreen(win,&origin) && OffsetRect(r,origin.x,origin.y);
+}
+
+static int compare(IDirectDrawSurface *primary, RECT client, const DWORD *expected, const char *label) {
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    OK(IDirectDrawSurface_Lock(primary,&client,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    int w=client.right-client.left, h=client.bottom-client.top;
+    for (int y=0;y<h;y++) {
+        const DWORD *row=(const DWORD *)((const char *)l.lpSurface+y*l.lPitch);
+        for (int x=0;x<w;x++) {
+            if ((row[x]&0xffffff)!=expected[y*w+x]) {
+                printf("FAIL primary %s (%d,%d) %08lx expected %08lx\n",label,x,y,row[x],expected[y*w+x]);
+                IDirectDrawSurface_Unlock(primary,l.lpSurface);
+                return 0;
+            }
+        }
+    }
+    OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
+    printf("PASS primary %s %dx%d\n",label,w,h);
+    return 1;
+}
+
+static int updates(HWND win, IDirectDrawSurface *primary, IDirectDrawSurface *src, int project,
+                   RECT client, DWORD *expected) {
+    int w=client.right-client.left, h=client.bottom-client.top;
+    DDBLTFX fx={.dwSize=sizeof fx};
+    fx.dwFillColor=BG;
+    OK(IDirectDrawSurface_Blt(src,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    OK(IDirectDrawSurface_Blt(primary,&client,src,NULL,DDBLT_WAIT,NULL));
+    for (int i=0;i<w*h;i++) expected[i]=BG;
+
+    // Mutate the source immediately. A saved pointer to it cannot reconstruct the background.
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    OK(IDirectDrawSurface_Lock(src,NULL,&l,DDLOCK_WAIT,NULL));
+    for (int y=0;y<16;y++) for (int x=0;x<16;x++)
+        ((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]=1+x+16*y;
+    OK(IDirectDrawSurface_Unlock(src,l.lpSurface));
+
+    RECT crop={1,2,8,7};
+    RECT pieces[]={{-2,12,5,17},{w-3,18,w+4,23},{25,-1,32,4},{34,h-2,41,h+3},{-12,-10,-5,-5}};
+    for (unsigned i=0;i<sizeof pieces/sizeof *pieces;i++) {
+        RECT dst=pieces[i];
+        OffsetRect(&dst,client.left,client.top);
+        OK(IDirectDrawSurface_Blt(primary,&dst,src,&crop,DDBLT_WAIT,NULL));
+        for (int y=0;y<5;y++) for (int x=0;x<7;x++) {
+            int px=pieces[i].left+x,py=pieces[i].top+y;
+            if (px>=0 && px<w && py>=0 && py<h) expected[py*w+px]=34+x+16*y;
+        }
+    }
+    CHECK(compare(primary,client,expected,"edges"));
+
+    RECT from={1,2,4,4}, dst={-2,-1,5,4};
+    OffsetRect(&dst,client.left,client.top);
+    OK(IDirectDrawSurface_Blt(primary,&dst,src,&from,DDBLT_WAIT,NULL));
+    const int columns[]={0,0,1,1,2};
+    for (int y=0;y<4;y++) for (int x=0;x<5;x++) expected[y*w+x]=34+columns[x]+16*(y/2);
+    CHECK(compare(primary,client,expected,"offset stretch"));
+
+    RECT fill={client.left+1,client.top+1,client.left+4,client.top+3};
+    fx.dwFillColor=INK;
+    OK(IDirectDrawSurface_Blt(primary,&fill,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    for (int y=1;y<3;y++) for (int x=1;x<4;x++) expected[y*w+x]=INK;
+    CHECK(compare(primary,client,expected,"fill"));
+    RECT empty={client.left,client.top,client.left,client.bottom};
+    CHECK(IDirectDrawSurface_Blt(primary,&empty,src,&from,0,NULL)==DDERR_INVALIDRECT);
+
+    if (project) {
+        RECT read={client.left+1,client.top+1,client.left+4,client.top+3};
+        OK(IDirectDrawSurface_Lock(primary,&read,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+        CHECK(l.lPitch>=12);
+        for (int y=0;y<2;y++) for (int x=0;x<3;x++)
+            CHECK((((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]&0xffffff)==INK);
+        CHECK(IDirectDrawSurface_Blt(primary,&fill,NULL,NULL,DDBLT_COLORFILL,&fx)==DDERR_SURFACEBUSY);
+        OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
+        read.left=client.left-1;
+        CHECK(IDirectDrawSurface_Lock(primary,&read,&l,DDLOCK_READONLY,NULL)==DDERR_INVALIDRECT);
+        puts("PASS primary sublock and busy state");
+        RECT box;
+        CHECK(GetWindowRect(win,&box));
+        CHECK(MoveWindow(win,110,130,box.right-box.left+32,box.bottom-box.top+24,TRUE));
+        RECT larger;
+        CHECK(client_rect(win,&larger));
+        int nw=larger.right-larger.left,nh=larger.bottom-larger.top;
+        CHECK(nw==w+32 && nh==h+24);
+        for (int y=h-1;y>=0;y--) {
+            memmove(expected+y*nw,expected+y*w,w*sizeof(DWORD));
+            memset(expected+y*nw+w,0,(nw-w)*sizeof(DWORD));
+        }
+        memset(expected+h*nw,0,(nh-h)*nw*sizeof(DWORD));
+        RECT update={larger.right-3,larger.bottom-2,larger.right,larger.bottom};
+        OK(IDirectDrawSurface_Blt(primary,&update,src,&from,DDBLT_WAIT,NULL));
+        for (int y=0;y<2;y++) for (int x=0;x<3;x++) expected[(nh-2+y)*nw+nw-3+x]=34+x+16*y;
+        CHECK(compare(primary,larger,expected,"resize"));
+        CHECK(MoveWindow(win,box.left,box.top,box.right-box.left,box.bottom-box.top,TRUE));
+        CHECK(client_rect(win,&client) && client.right-client.left==w && client.bottom-client.top==h);
+        for (int y=0;y<h;y++) memmove(expected+y*w,expected+y*nw,w*sizeof(DWORD));
+        OK(IDirectDrawSurface_Blt(primary,&fill,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+        CHECK(compare(primary,client,expected,"shrink"));
+    }
+    return 1;
+}
+
+int test_primary(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *src,int project) {
+    RECT r;
+    CHECK(client_rect(win,&r));
+    int w=r.right-r.left,h=r.bottom-r.top;
+    CHECK(w>=64 && h>=64 && w<=4096 && h<=4096);
+    DWORD *expected=calloc((w+32)*(h+24),sizeof(DWORD));
+    CHECK(expected);
+    int ok=updates(win,primary,src,project,r,expected);
+    free(expected);
+    return ok;
+}

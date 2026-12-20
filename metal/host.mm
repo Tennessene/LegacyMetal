@@ -141,7 +141,7 @@ int main() {
     if (handle(&r) || r.reply != ~r.nonce) return 2;
     @autoreleasepool {
         struct { Frame header; uint32_t pixels[6]; } test = {
-            {2,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0},
+            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{}},
             {0x123456,0xabcdef,0xff,0x102030,0xabcdef00,0}
         };
         auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -150,6 +150,21 @@ int main() {
         auto target = [device newTextureWithDescriptor:desc];
         if (!valid_frame(&test.header) || !createPipeline() || !target ||
             !encodeFrame(&test.header,target,nil)) return 3;
+        test.header.op=LM_PATCH;
+        test.header.source={1,0,2,2};
+        test.header.dest={132,88,5,3};
+        if (!valid_frame(&test.header) || !encodeFrame(&test.header,target,nil)) return 6;
+        test.header.dest.x=UINT32_MAX;
+        if (valid_frame(&test.header)) return 7;
+        test.header.dest.x=132;
+        test.header.source.width=UINT32_MAX;
+        if (valid_frame(&test.header)) return 8;
+        test.header.source.width=2;
+        test.header.op=LM_READ;
+        if (valid_frame(&test.header)) return 9;
+        test.header.dest={132,88,3,2};
+        if (!valid_frame(&test.header) || !readPrimary(&test.header) ||
+            test.pixels[0]!=0xffabcdef || test.pixels[5]!=0xffabcdef) return 10;
         test.header.offset++;
         if (valid_frame(&test.header)) return 4;
         test.header.offset--;
