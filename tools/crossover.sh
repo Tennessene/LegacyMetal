@@ -26,12 +26,16 @@ run() {
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
     if [[ $label == control || $label == ddraw-* ]]; then
+        grep -q 'PASS overlapping self-stretch 63 pixels' "$base/$label.log"
+        grep -q 'PASS negative origin 63 pixels' "$base/$label.log"
         grep -q 'PASS sprite keys, overrides and removal' "$base/$label.log"
         grep -q 'PASS composited sprite 19200 pixels' "$base/$label.log"
         grep -q 'PASS horizontal and vertical overlap' "$base/$label.log"
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
+        grep -q 'PASS clipped self-copy 63 pixels' "$base/$label.log"
+        grep -q 'PASS nine clip rectangles 63 pixels' "$base/$label.log"
         grep -q 'PASS game-local export' "$base/$label.log"
         test "$(grep -c 'PASS COM' "$base/$label.log")" = 3
         test "$(grep -c '^presented .*first=ffff0000' "$base/$label.log")" = 15

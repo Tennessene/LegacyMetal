@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "Verified transparent XRGB32 sprites in CrossOver on x86 and x64. Stored destination keys differ from the builtin control.",
+  "session": "CrossOver x86 and x64 passed offscreen stretching, keyed scaling, explicit region clipping and overlapping self-copies.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T06:23:35+00:00"
+      "recorded": "2026-12-20T06:30:01+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T06:23:35+00:00"
+      "recorded": "2026-12-20T06:30:00+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T06:23:35+00:00"
+      "recorded": "2026-12-20T06:30:00+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T06:24:18+00:00"
+      "recorded": "2026-12-20T06:30:44+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T06:24:18+00:00"
+      "recorded": "2026-12-20T06:30:44+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:24:18+00:00"
+      "recorded": "2026-12-20T06:30:44+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T06:24:18+00:00"
+      "recorded": "2026-12-20T06:30:44+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T06:24:18+00:00"
+      "recorded": "2026-12-20T06:30:44+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T06:24:18+00:00"
+      "recorded": "2026-12-20T06:30:44+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T06:24:18+00:00"
+      "recorded": "2026-12-20T06:30:44+00:00"
     }
   },
   "milestones": [
@@ -306,7 +306,7 @@
         },
         {
           "name": "Region and destination clipping",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Source and destination color keys",
@@ -428,6 +428,18 @@
           "name": "XRGB32 offscreen source and destination keys, overrides and removal",
           "state": "done",
           "evidence": "docs/logs/keys/ddraw-x86_64.log",
+          "check": "ddraw-x86_64"
+        },
+        {
+          "name": "Offscreen XRGB32 stretch, shrink, color keys and self-overlap",
+          "state": "done",
+          "evidence": "docs/logs/stretch/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Explicit clip lists for XRGB32 offscreen copies and fills",
+          "state": "done",
+          "evidence": "docs/logs/stretch/ddraw-x86_64.log",
           "check": "ddraw-x86_64"
         }
       ]

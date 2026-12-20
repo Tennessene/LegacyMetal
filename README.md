@@ -1,16 +1,16 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports a windowed, full-client stretch plus XRGB32 offscreen copies, rectangular locks, fills and keyed Blt and BltFast. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports a windowed, full-client stretch plus XRGB32 offscreen scaling, explicit clip regions, rectangular locks, fills and keyed copies. This is an early development build. Games, exclusive mode, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
 
-**8.53% weighted** · 25 of 252 required subtasks complete
+**9.09% weighted** · 27 of 254 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 12/28 | 42.9% |
-| 1. DirectDraw | 20% | 13/51 | 25.5% |
+| 1. DirectDraw | 20% | 15/53 | 28.3% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover
 
-Verified transparent XRGB32 sprites in CrossOver on x86 and x64. Stored destination keys differ from the builtin control.
+CrossOver x86 and x64 passed offscreen stretching, keyed scaling, explicit region clipping and overlapping self-copies.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

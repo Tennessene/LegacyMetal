@@ -257,6 +257,8 @@ static int composite_sprite(void) {
     return 1;
 }
 
+int test_stretch(IDirectDraw *dd,int project);
+
 static int control(HWND win) {
     HMODULE dll = load("ddraw.dll");
     CreateDD create = dll ? (CreateDD)(void *)GetProcAddress(dll,"DirectDrawCreate") : NULL;
@@ -265,7 +267,7 @@ static int control(HWND win) {
     HR(create(NULL, &dd, NULL));
     if (project) CHECK(identity((IUnknown *)dd,&IID_IDirectDraw));
     HR(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
-    if (!stress) CHECK(offscreen());
+    if (!stress) CHECK(offscreen() && test_stretch(dd,project));
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};
     desc.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
     HR(IDirectDraw_CreateSurface(dd,&desc,&primary,NULL));

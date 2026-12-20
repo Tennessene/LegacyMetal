@@ -1,10 +1,10 @@
-# Session 4
+# Session 5
 
-The [missing GetColorKey failure](logs/keys/before.log) is resolved for XRGB32 offscreen blits. CrossOver x86 and x64 passed the [sprite tests](compatibility.md#color-keys-and-transparent-sprites). The builtin destination-key discrepancy and missing-key BltFast behavior need native Windows comparisons.
+The [unsupported offscreen stretch](logs/stretch/before.log) now has regression coverage for scaling, color keys, overlap and explicit clip lists. See [compatibility](compatibility.md#offscreen-stretch-and-clipping) and [implementation details](architecture.md#offscreen-stretch-and-clipping).
 
-- Passing commands were `make hosts test-ddraw crossover` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
-- Current gap — offscreen Blt still rejects differently sized rectangles. Next compare a 3×2 multicolor source stretched into a 7×5 destination with a one-pixel border. Check the sampling rule, unchanged border, keyed pixels and an overlapping self-stretch on the builtin control before implementing it.
-- Other gaps include primary clipping, 8-bit palettes, display modes, flip chains, GDI, other SDK revisions and additional runners. Native ARM64 Wine needs a verified window adapter.
+- Regression commands are `make hosts test-ddraw crossover`, `tools/audit.sh` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
+- Current gap — primary Blt still requires the entire client and a whole source. Next present a solid background, then update a small primary rectangle from an offset source, partially outside the client. Check preserved pixels, clipping at each edge and resize behavior. Keep the full-client upload fast path.
+- Other gaps include HWND clip-list queries, 8-bit palettes, display modes, flips, GDI and other API revisions. CrossOver key discrepancies still need a Windows baseline. Native ARM64 Wine needs its own verified driver adapter.
 
 ## Next game test
 

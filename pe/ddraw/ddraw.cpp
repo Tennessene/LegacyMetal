@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <ddraw.h>
 #include <new>
+#include <memory>
 #include <algorithm>
 #include <cstdio>
 #include "../../bridge/frame.h"
@@ -42,10 +43,71 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         *out = hwnd;
         return DD_OK;
     }
-    STUB(GetClipList,RECT *,RGNDATA *,DWORD *)
+    // Explicit RGNDATA contains horizontal bands of sorted, disjoint rectangles.
+    std::unique_ptr<RECT[]> regions;
+    DWORD count = 0;
+    bool hasList = false;
+
+    HRESULT WINAPI SetClipList(RGNDATA *data, DWORD flags) override {
+        if (hwnd) return DDERR_CLIPPERISUSINGHWND;
+        if (flags) return DDERR_INVALIDPARAMS;
+        if (!data) {
+            regions.reset();
+            count = 0;
+            hasList = false;
+            return DD_OK;
+        }
+        const auto &h = data->rdh;
+        if (h.dwSize != sizeof h || h.iType != RDH_RECTANGLES ||
+            h.nCount > (MAXDWORD-sizeof h)/sizeof(RECT) ||
+            h.nRgnSize < h.nCount*sizeof(RECT)) return DDERR_INVALIDPARAMS;
+        auto copy = std::unique_ptr<RECT[]>(new(std::nothrow) RECT[h.nCount]);
+        if (!copy) return DDERR_OUTOFMEMORY;
+        memcpy(copy.get(),data->Buffer,h.nCount*sizeof(RECT));
+        for (DWORD i=0;i<h.nCount;i++) {
+            const RECT &r = copy[i];
+            if (IsRectEmpty(&r)) return DDERR_INVALIDPARAMS;
+            if (!i) continue;
+            const RECT &prev = copy[i-1];
+            if (r.top < prev.bottom &&
+                (r.top!=prev.top || r.bottom!=prev.bottom || r.left<prev.right))
+                return DDERR_INVALIDPARAMS;
+        }
+        regions = std::move(copy);
+        count = h.nCount;
+        hasList = true;
+        return DD_OK;
+    }
+    HRESULT WINAPI GetClipList(RECT *filter, RGNDATA *out, DWORD *bytes) override {
+        if (!bytes) return DDERR_INVALIDPARAMS;
+        if (hwnd) return DDERR_UNSUPPORTED;
+        if (!hasList) return DDERR_NOCLIPLIST;
+        RGNDATAHEADER header{};
+        header.dwSize = sizeof header;
+        header.iType = RDH_RECTANGLES;
+        for (DWORD i=0;i<count;i++) {
+            RECT r = regions[i];
+            if (filter && !IntersectRect(&r,&regions[i],filter)) continue;
+            UnionRect(&header.rcBound,&header.rcBound,&r);
+            ++header.nCount;
+        }
+        header.nRgnSize = header.nCount*sizeof(RECT);
+        const DWORD capacity = out ? *bytes : 0;
+        *bytes = sizeof header + header.nRgnSize;
+        if (!out) return DD_OK;
+        if (capacity < *bytes) return DDERR_REGIONTOOSMALL;
+        out->rdh = header;
+        char *write = out->Buffer;
+        for (DWORD i=0;i<count;i++) {
+            RECT r = regions[i];
+            if (filter && !IntersectRect(&r,&regions[i],filter)) continue;
+            memcpy(write,&r,sizeof r);
+            write += sizeof r;
+        }
+        return DD_OK;
+    }
     STUB(Initialize,IDirectDraw *,DWORD)
     STUB(IsClipListChanged,BOOL *)
-    STUB(SetClipList,RGNDATA *,DWORD)
 };
 
 struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
@@ -248,11 +310,35 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 dstKey = &fx->ddckDestColorkey;
             }
         }
-        if (!contains(dst) || !src->contains(from)) return DDERR_INVALIDRECT;
+        if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
+            return DDERR_INVALIDRECT;
+        const LONG sw = from.right-from.left, sh = from.bottom-from.top;
+        if (!clipper && dst.right-dst.left==sw && dst.bottom-dst.top==sh) {
+            copyRows(dst,src,from,srcKey,dstKey);
+            return DD_OK;
+        }
+        const DWORD *input = src->pixel(from.left,from.top);
+        DWORD stride = src->desc.dwWidth;
+        std::unique_ptr<DWORD[]> snapshot;
+        RECT overlap;
+        if (src==this && IntersectRect(&overlap,&from,&dst)) {
+            // One snapshot for the whole operation, including all clip rectangles.
+            snapshot.reset(new(std::nothrow) DWORD[sw*sh]);
+            if (!snapshot) return DDERR_OUTOFMEMORY;
+            for (LONG y=0;y<sh;++y)
+                memcpy(snapshot.get()+y*sw,input+y*stride,sw*sizeof(DWORD));
+            input = snapshot.get();
+            stride = sw;
+        }
+        return visiblePieces(dst,[&](RECT piece) {
+            stretch(dst,piece,input,stride,sw,sh,srcKey,dstKey);
+        });
+    }
+
+    // Keep the common unscaled operation allocation-free, including overlapping rows.
+    void copyRows(RECT dst, Surface *src, RECT from, const DDCOLORKEY *srcKey,
+                  const DDCOLORKEY *dstKey) {
         const LONG width = dst.right-dst.left, height = dst.bottom-dst.top;
-        if (width != from.right-from.left || height != from.bottom-from.top)
-            return DDERR_UNSUPPORTED;
-        // For a downward self-copy preserve unread rows. memmove covers shared rows.
         const bool reverse = src==this && dst.top>from.top && dst.top<from.bottom;
         const bool backwards = src==this && dst.top==from.top && dst.left>from.left;
         for (LONG i=0;i<height;++i) {
@@ -263,6 +349,76 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             else if (!dstKey) keyedRow<true,false>(out,in,width,backwards,srcKey,nullptr);
             else if (!srcKey) keyedRow<false,true>(out,in,width,backwards,nullptr,dstKey);
             else keyedRow<true,true>(out,in,width,backwards,srcKey,dstKey);
+        }
+    }
+
+    // Clip in destination coordinates. Round the corresponding source interval
+    // outward before computing the truncated 16.16 step for each visible piece.
+    struct Axis {
+        uint32_t first, step;
+        Axis(LONG start, LONG end, LONG lo, LONG hi, LONG sourceSize) {
+            const uint64_t length = (int64_t)end-start;
+            first = ((int64_t)lo-start)*sourceSize/length;
+            const uint32_t last = (((int64_t)hi-start)*sourceSize+length-1)/length;
+            step = ((last-first)<<16)/(hi-lo);
+        }
+        uint32_t at(LONG index) const { return first + ((index*step)>>16); }
+    };
+
+    void stretch(RECT dst, RECT visible, const DWORD *src, DWORD stride, LONG sw, LONG sh,
+                 const DDCOLORKEY *srcKey, const DDCOLORKEY *dstKey) {
+        Axis sx(dst.left,dst.right,visible.left,visible.right,sw);
+        Axis sy(dst.top,dst.bottom,visible.top,visible.bottom,sh);
+        const LONG width = visible.right-visible.left;
+        for (LONG y=visible.top; y<visible.bottom; ++y) {
+            const DWORD *in = src + stride*sy.at(y-visible.top);
+            DWORD *out = pixel(visible.left,y);
+            if (!srcKey && !dstKey) {
+                if (sx.step==65536) memcpy(out,in+sx.first,width*sizeof(DWORD));
+                else for (LONG i=0;i<width;i++) out[i] = in[sx.at(i)];
+            } else {
+                for (LONG i=0;i<width;i++) {
+                    const DWORD color = in[sx.at(i)];
+                    if (srcKey && match(color,*srcKey)) continue;
+                    if (dstKey && !match(out[i],*dstKey)) continue;
+                    out[i] = color;
+                }
+            }
+        }
+    }
+
+    template<class Operation>
+    HRESULT visiblePieces(RECT dst, Operation apply) {
+        if (!clipper) {
+            if (!contains(dst)) return DDERR_INVALIDRECT;
+            apply(dst);
+            return DD_OK;
+        }
+        if (IsRectEmpty(&dst)) return DDERR_INVALIDRECT;
+        RECT screen = bounds(), visible;
+        if (!IntersectRect(&visible,&screen,&dst)) return DD_OK;
+
+        // Query through the public interface. Most regions fit in the inline buffer.
+        DWORD size = 0;
+        HRESULT hr = clipper->GetClipList(&visible,nullptr,&size);
+        if (FAILED(hr)) return hr;
+        if (size<sizeof(RGNDATAHEADER)) return DDERR_INVALIDPARAMS;
+        alignas(RGNDATA) BYTE local[sizeof(RGNDATAHEADER)+8*sizeof(RECT)];
+        std::unique_ptr<BYTE[]> heap;
+        if (size>sizeof local) {
+            heap.reset(new(std::nothrow) BYTE[size]);
+            if (!heap) return DDERR_OUTOFMEMORY;
+        }
+        auto data = reinterpret_cast<RGNDATA *>(heap ? heap.get() : local);
+        const DWORD capacity = size;
+        hr = clipper->GetClipList(&visible,data,&size);
+        if (FAILED(hr)) return hr;
+        if (size>capacity || size<sizeof(RGNDATAHEADER) ||
+            data->rdh.nCount>(size-sizeof(RGNDATAHEADER))/sizeof(RECT)) return DDERR_INVALIDPARAMS;
+        for (DWORD i=0;i<data->rdh.nCount;i++) {
+            RECT r, piece;
+            memcpy(&r,data->Buffer+i*sizeof r,sizeof r);
+            if (IntersectRect(&piece,&r,&visible)) apply(piece);
         }
         return DD_OK;
     }
@@ -295,16 +451,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
         if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL|keys)) return DDERR_UNSUPPORTED;
         if ((flags & keys) && (!frame || (flags & DDBLT_COLORFILL))) return DDERR_UNSUPPORTED;
-        if (frame && clipper) return DDERR_UNSUPPORTED;
         if (flags & DDBLT_COLORFILL) {
             if (!frame) return DDERR_UNSUPPORTED;
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
             if (locked) return DDERR_SURFACEBUSY;
-            RECT area = dst ? *dst : bounds();
-            if (!contains(area)) return DDERR_INVALIDRECT;
-            for (LONG y=area.top;y<area.bottom;++y)
-                std::fill_n(pixel(area.left,y),area.right-area.left,fx->dwFillColor);
-            return DD_OK;
+            return visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
+                for (LONG y=area.top;y<area.bottom;++y)
+                    std::fill_n(pixel(area.left,y),area.right-area.left,fx->dwFillColor);
+            });
         }
         Surface *source;
         HRESULT hr = validateSource(src,&source);

@@ -28,3 +28,9 @@ The host caches one Metal pipeline and rotates through three shared upload buffe
 - bridge/pe.c owns discovery of the Wine Unix dispatcher, with one-time initialization per module. The table still uses index zero. bridge/macdrv.h owns the private x86_64 view layout and lifetime. The host builds for both architectures from the same sources with `make hosts`. The CrossOver harness checks the Intel runner binary and stages only the Intel host.
 - The arm64 artifact is a compile check. Its window adapter fails closed pending ABI inspection on an actual native Wine runner. Confirm module discovery, guest call ABI, both dispatch tables, client view and teardown independently for each translator and guest architecture. Run the v1 probe before v2. FEX and CrossArch selection belongs to the runner.
 - Keep the x86 and ordinary x64 DLLs. Consider ARM64EC for x64 only after compatible runner and toolchain tests and matched profiles show appreciable frontend cost. Current timings do not isolate CPU translation overhead.
+
+### Offscreen stretch and clipping
+
+The CPU owns system-memory surfaces. Unclipped copies of equal size retain the row-copy path. Stretching uses a truncated 16.16 increment per axis, matching the observed CrossOver control on the tested ratios. For each destination clip rectangle the code rounds its source footprint outward and recomputes the increment. Source and destination keys are applied to individual samples. The presentation shader remains unchanged.
+
+A scaled or clipped self-copy snapshots the overlapping operation's source rectangle once, before any visible region writes. Explicit clip lists are copied at SetClipList and must contain sorted, non-overlapping horizontal bands. Up to eight returned rectangles fit inline. HWND clip lists and arbitrary primary-surface destinations are still separate work.
