@@ -56,3 +56,7 @@ The surface holds a reference to its palette. Offscreen fills, keyed copies and 
 Frame formats 2 and 3 carry X1R5G5B5 and R5G6B5 respectively. DirectDraw describes both with a 16-bit storage size. Each row rounds up to four pixels. Locks, fills, source keys and same-format copies use the original words. A copy between unlike offscreen layouts returns DDERR_UNSUPPORTED even when both have the same byte width.
 
 The Metal upload omits row padding and keeps two bytes per pixel. Each format has a separate fragment function. The shader ignores the unused RGB555 high bit, normalizes channels by 31 or 63 and writes opaque color to the BGRA8 target. The verification path independently rounds with integer arithmetic. The host caches pipelines on first use and releases them at detach.
+
+### Three-byte BGR rows
+
+Frame format 4 carries blue, green and red bytes in that order. The PE rounds each BGR24 row up to eight bytes. Stretch and overlapping copies advance by the actual byte pitch because a padded row can contain a fractional number of three-byte pixels. The host packs only the visible bytes and the Metal fragment function loads exactly three bytes per sample.

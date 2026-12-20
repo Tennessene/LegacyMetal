@@ -2,12 +2,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// XRGB32, padded RGB555/RGB565 or indexed rows follow the header.
+// XRGB32, padded RGB555/RGB565/BGR24 or indexed rows follow the header.
 // Indexed frames end with 256 four-byte RGB and flag entries. All rectangles are half-open.
 // LM_BLIT scales the entire source to the client. LM_PATCH uses clipped boxes.
 // LM_READ returns the requested client box in tightly packed rows.
 enum { LM_FRAME_VERSION=3, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_MAX_DIM=4096 };
-enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_FORMAT_COUNT=4, LM_PALETTE_BYTES=1024 };
+enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
 } Box;
@@ -24,10 +24,11 @@ _Static_assert(sizeof(Frame)==80 && _Alignof(Frame)==4 && offsetof(Frame, source
 #endif
 
 static inline uint32_t pixel_bytes(uint32_t format) {
-    return format==LM_XRGB32 ? 4 : format==LM_INDEX8 ? 1 : 2;
+    return format==LM_XRGB32 ? 4 : format==LM_INDEX8 ? 1 : format==LM_BGR24 ? 3 : 2;
 }
 
 static inline uint32_t row_pitch(uint32_t format,uint32_t width) {
+    if (format==LM_BGR24) return (width*3+7u)&~7u;
     return format==LM_XRGB32 ? width*4 : ((width+3u)&~3u)*pixel_bytes(format);
 }
 

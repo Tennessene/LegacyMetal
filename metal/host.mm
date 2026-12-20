@@ -215,6 +215,16 @@ int main() {
             r16.pitch=8;
             r16.size+=4;
         }
+        struct { Frame header; uint8_t pixels[32]; } bgr = {
+            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{}},{}
+        };
+        for (unsigned i=0;i<sizeof bgr.pixels;i++) bgr.pixels[i]=i*7;
+        auto &f24=bgr.header;
+        if (!valid_frame(&f24) || !encodeFrame(&f24,target,nil)) return 20;
+        f24.op=LM_PATCH;
+        f24.source={1,0,2,2};
+        f24.dest={3,4,11,7};
+        if (!valid_frame(&f24) || !encodeFrame(&f24,target,nil)) return 21;
     }
     r.op = LM_CLOSE;
     return handle(&r);

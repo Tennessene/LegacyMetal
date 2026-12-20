@@ -37,6 +37,11 @@ static bool createFrameLibrary() {
             uchar i = indices[source_index(p,params)];
             return float4(float3(palette[i].rgb)/255.0f,1.0f);
         }
+        fragment float4 bgr24(float4 p [[position]], device const uchar *src [[buffer(0)]],
+                              constant uint4 *params [[buffer(1)]]) {
+            uint i = 3 * source_index(p,params);
+            return float4(src[i+2],src[i+1],src[i],255) / 255.0f;
+        }
         fragment float4 rgb555(float4 p [[position]], device const ushort *src [[buffer(0)]],
                                constant uint4 *params [[buffer(1)]]) {
             uint c = src[source_index(p,params)];
@@ -62,7 +67,7 @@ static bool createFrameLibrary() {
 // Only create pipelines for formats the application actually presents.
 static id<MTLRenderPipelineState> pipelineFor(uint32_t format) {
     if (pipelines[format]) return pipelines[format];
-    static NSString *const names[] = {@"stretch",@"indexedStretch",@"rgb555",@"rgb565"};
+    static NSString *const names[] = {@"stretch",@"indexedStretch",@"rgb555",@"rgb565",@"bgr24"};
     static_assert(sizeof(names)/sizeof(names[0])==LM_FORMAT_COUNT);
     auto desc = [MTLRenderPipelineDescriptor new];
     desc.vertexFunction = [frameLibrary newFunctionWithName:@"fullscreen"];
@@ -260,6 +265,9 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
                 if (indexed) {
                     auto rgb = palette+4*row[u];
                     expected = 0xff000000u | (rgb[0]<<16) | (rgb[1]<<8) | rgb[2];
+                } else if (bpp==3) {
+                    auto c = row+3*u;
+                    expected = 0xff000000u | (c[2]<<16) | (c[1]<<8) | c[0];
                 } else if (bpp==2) {
                     uint16_t c = ((const uint16_t *)row)[u];
                     bool six = f->format==LM_RGB565;

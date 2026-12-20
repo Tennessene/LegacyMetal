@@ -91,6 +91,77 @@ static int test_format(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int 
     return 1;
 }
 
+static int test_bgr(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary) {
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_PIXELFORMAT,
+                     .dwWidth=W,.dwHeight=H};
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    DDPIXELFORMAT *p=&d.ddpfPixelFormat;
+    p->dwSize=sizeof *p;
+    p->dwFlags=DDPF_RGB;
+    p->dwRGBBitCount=24;
+    p->dwRBitMask=0xff0000;
+    p->dwGBitMask=0xff00;
+    p->dwBBitMask=0xff;
+    IDirectDrawSurface *a=NULL,*b=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&a,NULL));
+    OK(IDirectDraw_CreateSurface(dd,&d,&b,NULL));
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    OK(IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WRITEONLY|DDLOCK_WAIT,NULL));
+    printf("BGR24 pitch=%ld bits=%lu\n",l.lPitch,l.ddpfPixelFormat.dwRGBBitCount);
+    CHECK(l.lPitch==56 && l.ddpfPixelFormat.dwRGBBitCount==24);
+    CHECK(l.ddpfPixelFormat.dwRBitMask==0xff0000 && l.ddpfPixelFormat.dwGBitMask==0xff00 &&
+          l.ddpfPixelFormat.dwBBitMask==0xff);
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        BYTE *v=(BYTE *)l.lpSurface+y*l.lPitch+x*3;
+        v[0]=x+1; v[1]=y+32; v[2]=200-x-y;
+    }
+    OK(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    RECT part={1,1,W,H};
+    OK(IDirectDrawSurface_Lock(a,&part,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    BYTE *v=l.lpSurface;
+    CHECK(v[0]==2 && v[1]==33 && v[2]==198);
+    OK(IDirectDrawSurface_Unlock(a,l.lpSurface));
+    DDBLTFX fill={.dwSize=sizeof fill};
+    fill.dwFillColor=0x123456;
+    OK(IDirectDrawSurface_Blt(b,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fill));
+    DDCOLORKEY key={0xc62102,0xc62102};
+    OK(IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT,&key));
+    OK(IDirectDrawSurface_BltFast(b,1,1,a,&part,DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY));
+    POINT origin={0};
+    CHECK(ClientToScreen(win,&origin));
+    RECT dst={0,0,W,H};
+    OffsetRect(&dst,origin.x,origin.y);
+    OK(IDirectDrawSurface_Blt(primary,&dst,b,NULL,DDBLT_WAIT,NULL));
+    OK(IDirectDrawSurface_Lock(primary,&dst,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        DWORD color=((200-x-y)<<16)|((32+y)<<8)|(x+1);
+        if (!x || !y || (x==1 && y==1)) color=0x123456;
+        DWORD actual=((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]&0xffffff;
+        if (actual!=color) printf("BGR24 %d,%d %06lx expected %06lx\n",x,y,actual,color);
+        CHECK(actual==color);
+    }
+    OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
+    RECT from={2,1,6,3},to={3,1,11,5};
+    OK(IDirectDrawSurface_Blt(b,&to,a,&from,DDBLT_WAIT,NULL));
+    OK(IDirectDrawSurface_Blt(a,&to,a,&from,DDBLT_WAIT,NULL));
+    for (int self=0;self<2;self++) {
+        IDirectDrawSurface *surface=self?a:b;
+        OK(IDirectDrawSurface_Lock(surface,NULL,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+        for (int y=1;y<5;y++) for (int x=3;x<11;x++) {
+            int sx=2+(x-3)/2, sy=1+(y-1)/2;
+            BYTE *c=(BYTE *)l.lpSurface+y*l.lPitch+x*3;
+            CHECK(c[0]==sx+1 && c[1]==sy+32 && c[2]==200-sx-sy);
+        }
+        OK(IDirectDrawSurface_Unlock(surface,l.lpSurface));
+    }
+    puts("PASS BGR24 padded stretch and self-overlap");
+    IDirectDrawSurface_Release(b);
+    IDirectDrawSurface_Release(a);
+    puts("PASS BGR24 fill, keyed crop and 85 primary pixels");
+    return 1;
+}
+
 int test_packed(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project) {
-    return test_format(win,dd,primary,project,0) && test_format(win,dd,primary,project,1);
+    return test_format(win,dd,primary,project,0) && test_format(win,dd,primary,project,1)
+        && test_bgr(win,dd,primary);
 }

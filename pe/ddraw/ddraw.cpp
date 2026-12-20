@@ -190,6 +190,18 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
     STUB(WaitForVerticalBlank,DWORD,HANDLE)
 };
 
+struct BGR24 {
+    BYTE b,g,r;
+    operator DWORD() const { return b | (g<<8) | (r<<16); }
+    BGR24 &operator=(DWORD c) {
+        b=BYTE(c);
+        g=BYTE(c>>8);
+        r=BYTE(c>>16);
+        return *this;
+    }
+};
+static_assert(sizeof(BGR24)==3 && alignof(BGR24)==1);
+
 struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface> {
     Draw *draw;
     DDSURFACEDESC desc{};
@@ -226,7 +238,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             p.dwBBitMask = 0x001f;
             return;
         }
-        p.dwRGBBitCount = 32;
+        p.dwRGBBitCount = frame && frame->format==LM_BGR24 ? 24 : 32;
         p.dwRBitMask = 0xff0000;
         p.dwGBitMask = 0xff00;
         p.dwBBitMask = 0xff;
@@ -374,6 +386,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
         if (frame->format!=src->frame->format) return DDERR_UNSUPPORTED;
+        if (frame->format==LM_BGR24) return copyPixels<BGR24>(dst,src,from,srcKey,dstKey);
         if (pixel_bytes(frame->format)==2) return copyPixels<WORD>(dst,src,from,srcKey,dstKey);
         return indexed() ? copyPixels<BYTE>(dst,src,from,srcKey,dstKey)
                          : copyPixels<DWORD>(dst,src,from,srcKey,dstKey);
@@ -387,7 +400,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             return DD_OK;
         }
         const Pixel *input = src->pixel<Pixel>(from.left,from.top);
-        DWORD stride = src->frame->pitch/sizeof(Pixel);
+        DWORD stride = src->frame->pitch;
         std::unique_ptr<Pixel[]> snapshot;
         RECT overlap;
         if (src==this && IntersectRect(&overlap,&from,&dst)) {
@@ -395,9 +408,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             snapshot.reset(new(std::nothrow) Pixel[sw*sh]);
             if (!snapshot) return DDERR_OUTOFMEMORY;
             for (LONG y=0;y<sh;++y)
-                memcpy(snapshot.get()+y*sw,input+y*stride,sw*sizeof(Pixel));
+                memcpy(snapshot.get()+y*sw,reinterpret_cast<const BYTE *>(input)+y*stride,sw*sizeof(Pixel));
             input = snapshot.get();
-            stride = sw;
+            stride = sw*sizeof(Pixel);
         }
         return visiblePieces(dst,[&](RECT piece) {
             stretch(dst,piece,input,stride,sw,sh,srcKey,dstKey);
@@ -443,7 +456,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         Axis sy(dst.top,dst.bottom,visible.top,visible.bottom,sh);
         const LONG width = visible.right-visible.left;
         for (LONG y=visible.top; y<visible.bottom; ++y) {
-            const Pixel *in = src + stride*sy.at(y-visible.top);
+            const BYTE *row = reinterpret_cast<const BYTE *>(src) + stride*sy.at(y-visible.top);
+            const Pixel *in = reinterpret_cast<const Pixel *>(row);
             Pixel *out = pixel<Pixel>(visible.left,y);
             if (!srcKey && !dstKey) {
                 if (sx.step==65536) memcpy(out,in+sx.first,width*sizeof(Pixel));
@@ -531,6 +545,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 for (LONG y=area.top;y<area.bottom;++y) {
                     LONG width=area.right-area.left;
                     if (indexed()) memset(pixel<BYTE>(area.left,y),fx->dwFillColor,width);
+                    else if (frame->format==LM_BGR24)
+                        std::fill_n(pixel<BGR24>(area.left,y),width,fx->dwFillColor);
                     else if (pixel_bytes(frame->format)==2)
                         std::fill_n(pixel<WORD>(area.left,y),width,(WORD)fx->dwFillColor);
                     else std::fill_n(pixel<DWORD>(area.left,y),width,fx->dwFillColor);
@@ -691,6 +707,9 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
             if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
             if (p.dwRGBBitCount==8 && (p.dwFlags & ~DDPF_RGB)==DDPF_PALETTEINDEXED8)
                 format = LM_INDEX8;
+            else if (p.dwFlags==DDPF_RGB && p.dwRGBBitCount==24 && p.dwRBitMask==0xff0000 &&
+                     p.dwGBitMask==0xff00 && p.dwBBitMask==0xff)
+                format = LM_BGR24;
             else if (p.dwFlags==DDPF_RGB && p.dwRGBBitCount==16 && p.dwBBitMask==31) {
                 if (p.dwRBitMask==0x7c00 && p.dwGBitMask==0x03e0) format = LM_RGB555;
                 else if (p.dwRBitMask==0xf800 && p.dwGBitMask==0x07e0) format = LM_RGB565;
