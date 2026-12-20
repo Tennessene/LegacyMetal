@@ -51,6 +51,8 @@ run() {
         grep -q 'PASS BGR24 padded stretch and self-overlap' "$base/$label.log"
         grep -q 'PASS chain 2 buffers' "$base/$label.log"
         grep -q 'PASS chain 3 buffers' "$base/$label.log"
+        test "$(grep -c 'DC colors and last padded pixel' "$base/$label.log")" = 3
+        grep -q 'PASS shared palette, indexed DC refresh' "$base/$label.log"
         grep -q 'PASS GDI offscreen DC, lock, fill and 18 primary pixels' "$base/$label.log"
         grep -q 'PASS BGR24 fill, keyed crop and 85 primary pixels' "$base/$label.log"
         test "$(grep -c 'to XRGB32 conversion 85 pixels' "$base/$label.log")" = 3

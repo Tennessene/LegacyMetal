@@ -94,3 +94,7 @@ GetCaps validates both destinations before writing. The DX3, DX5, DX6 and DX7 la
 Version 5 adds a 64-bit content identifier as two 32-bit words. The PE resets it before any writable offscreen lock, copy or fill and on ReleaseDC. Flip rotates the stamp with the storage. The first full presentation after a write assigns a new identifier. A zero stamp prevents reuse.
 
 The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Indexed uploads additionally compare the saved palette. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A primary read or partial update materializes history and ends this reuse opportunity. Source writes still invalidate the whole upload.
+
+### Indexed and packed GDI access
+
+Each indexed DC acquisition reads the current attached palette into the DIB color table. RGB555 and RGB565 DIBs use explicit bitfields. The bitmap shares frame storage whenever the DWORD-aligned DIB pitch matches the DirectDraw pitch. Otherwise GetDC and ReleaseDC copy only the active bytes of each row to and from a cached DIB. Flip rotates that bitmap alongside the pixel storage.

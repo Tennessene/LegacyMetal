@@ -285,6 +285,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     void *locked = nullptr;
     HDC dc = nullptr;
     HBITMAP bitmap = nullptr;
+    BYTE *dibRows = nullptr; // Only needed for incompatible pitches.
     HANDLE mapping = nullptr;
     HMODULE module = nullptr;
     LONG (WINAPI *call)(Frame *) = nullptr;
@@ -337,8 +338,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (module) FreeLibrary(module);
         if (clipper) clipper->Release();
         if (dc) ReleaseDC(dc);
+        if (bitmap) DeleteObject(bitmap);
         if (mapping) {
-            DeleteObject(bitmap);
             UnmapViewOfFile(frame);
             CloseHandle(mapping);
         } else if (frame) HeapFree(GetProcessHeap(),0,frame);
@@ -864,6 +865,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         std::swap(frame,other->frame);
         std::swap(mapping,other->mapping);
         std::swap(bitmap,other->bitmap);
+        std::swap(dibRows,other->dibRows);
     }
     bool chainBusy() const {
         auto member=this;
@@ -903,8 +905,44 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         // System-memory copies finish before Blt returns. Primary submissions are asynchronous.
         return frame ? DD_OK : DDERR_UNSUPPORTED;
     }
-    // Migrate once on first GDI use. The DIB and the bridge share the same rows.
+    DWORD dibPitch() const {
+        return (desc.dwWidth*pixel_bytes(frame->format)+3u)&~3u;
+    }
+    // Most surfaces can use the section directly. Some narrow packed formats have
+    // more row padding than a DIB permits. Only those need copies at DC boundaries.
+    void syncBitmap(bool toBitmap) {
+        if (!dibRows) return;
+        DWORD pitch=dibPitch();
+        DWORD bytes=desc.dwWidth*pixel_bytes(frame->format);
+        for (DWORD y=0;y<desc.dwHeight;y++) {
+            BYTE *dib=dibRows+y*pitch;
+            BYTE *row=pixel<BYTE>(0,y);
+            if (toBitmap) memcpy(dib,row,bytes);
+            else memcpy(row,dib,bytes);
+        }
+    }
     HRESULT mapBitmap() {
+        struct { BITMAPINFOHEADER header; DWORD table[256]; } info{};
+        auto &h=info.header;
+        h.biSize=sizeof h;
+        h.biWidth=desc.dwWidth;
+        h.biHeight=-LONG(desc.dwHeight);
+        h.biPlanes=1;
+        h.biBitCount=WORD(desc.ddpfPixelFormat.dwRGBBitCount);
+        if (h.biBitCount==16) {
+            h.biCompression=BI_BITFIELDS;
+            info.table[0]=desc.ddpfPixelFormat.dwRBitMask;
+            info.table[1]=desc.ddpfPixelFormat.dwGBitMask;
+            info.table[2]=desc.ddpfPixelFormat.dwBBitMask;
+        }
+        auto bmi=reinterpret_cast<BITMAPINFO *>(&info);
+        void *bits=nullptr;
+        if (frame->pitch!=dibPitch()) {
+            bitmap=CreateDIBSection(nullptr,bmi,DIB_RGB_COLORS,&bits,nullptr,0);
+            if (!bitmap) return DDERR_CANTCREATEDC;
+            dibRows=static_cast<BYTE *>(bits);
+            return DD_OK;
+        }
         HANDLE section=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,frame->size,nullptr);
         if (!section) return DDERR_OUTOFMEMORY;
         auto view=static_cast<Frame *>(MapViewOfFile(section,FILE_MAP_WRITE,0,0,frame->size));
@@ -912,15 +950,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             CloseHandle(section);
             return DDERR_OUTOFMEMORY;
         }
-        BITMAPINFO info{};
-        info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
-        info.bmiHeader.biWidth=desc.dwWidth;
-        info.bmiHeader.biHeight=-LONG(desc.dwHeight);
-        info.bmiHeader.biPlanes=1;
-        info.bmiHeader.biBitCount=32;
-        info.bmiHeader.biCompression=BI_RGB;
-        void *bits=nullptr;
-        bitmap=CreateDIBSection(nullptr,&info,DIB_RGB_COLORS,&bits,section,sizeof(Frame));
+        bitmap=CreateDIBSection(nullptr,bmi,DIB_RGB_COLORS,&bits,section,sizeof(Frame));
         if (!bitmap) {
             UnmapViewOfFile(view);
             CloseHandle(section);
@@ -932,11 +962,23 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         mapping=section;
         return DD_OK;
     }
+    HRESULT loadPalette(HDC target) {
+        PALETTEENTRY entries[256];
+        HRESULT hr=palette->GetEntries(0,0,256,entries);
+        if (FAILED(hr)) return hr;
+        RGBQUAD table[256];
+        for (unsigned i=0;i<256;i++) {
+            const auto &c=entries[i];
+            table[i]={c.peBlue,c.peGreen,c.peRed,0};
+        }
+        return SetDIBColorTable(target,0,256,table)==256 ? DD_OK : DDERR_CANTCREATEDC;
+    }
     HRESULT WINAPI GetDC(HDC *out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         if (dc) return DDERR_DCALREADYCREATED;
         if (locked) return DDERR_SURFACEBUSY;
-        if (!frame || frame->format!=LM_XRGB32) return DDERR_UNSUPPORTED;
+        if (!frame) return DDERR_UNSUPPORTED;
+        if (indexed() && !palette) return DDERR_NOPALETTEATTACHED;
         if (!bitmap) {
             HRESULT hr=mapBitmap();
             if (FAILED(hr)) return hr;
@@ -947,6 +989,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             DeleteDC(next);
             return DDERR_CANTCREATEDC;
         }
+        if (indexed()) {
+            HRESULT hr=loadPalette(next);
+            if (FAILED(hr)) {
+                DeleteDC(next);
+                return hr;
+            }
+        }
+        syncBitmap(true);
         *out=dc=next;
         return DD_OK;
     }
@@ -954,6 +1004,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!dc) return DDERR_NODC;
         if (dc!=value) return DDERR_INVALIDPARAMS;
         GdiFlush();
+        syncBitmap(false);
         dirty();
         DeleteDC(dc);
         dc=nullptr;

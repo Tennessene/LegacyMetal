@@ -166,6 +166,31 @@ static int exercise(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirect
         OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
         puts("PASS palette snapshot after full stretch");
     }
+    OK(IDirectDrawSurface_SetPalette(b,pal));
+    OK(IDirectDrawSurface_BltFast(b,0,0,a,NULL,DDBLTFAST_WAIT));
+    HDC dc=NULL;
+    for (int pass=0;pass<2;pass++) {
+        PALETTEENTRY ink={(BYTE)(7+pass),119,212,0};
+        OK(IDirectDrawPalette_SetEntries(pal,0,2,1,&ink));
+        for (int i=0;i<2;i++) {
+            IDirectDrawSurface *surface=i?b:a;
+            OK(IDirectDrawSurface_GetDC(surface,&dc));
+            RGBQUAD entry;
+            CHECK(GetDIBColorTable(dc,2,1,&entry)==1);
+            printf("indexed DC %d %d table=%u,%u,%u pixel=%06lx\n",pass,i,
+                   entry.rgbRed,entry.rgbGreen,entry.rgbBlue,GetPixel(dc,2,0));
+            CHECK(entry.rgbRed==ink.peRed && entry.rgbGreen==ink.peGreen && entry.rgbBlue==ink.peBlue);
+            CHECK(GetPixel(dc,2,0)==RGB(ink.peRed,ink.peGreen,ink.peBlue));
+            if (i) CHECK(SetPixelV(dc,W-1,H-1,RGB(ink.peRed,ink.peGreen,ink.peBlue)));
+            OK(IDirectDrawSurface_ReleaseDC(surface,dc));
+        }
+        OK(IDirectDrawSurface_Lock(b,NULL,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+        CHECK(((BYTE *)l.lpSurface)[(H-1)*l.lPitch+W-1]==2);
+        OK(IDirectDrawSurface_Unlock(b,NULL));
+    }
+    OK(IDirectDrawSurface_SetPalette(b,NULL));
+    CHECK(indices(a,0));
+    puts("PASS shared palette, indexed DC refresh and native index writes");
     OK(IDirectDrawSurface_SetPalette(a,NULL));
     CHECK(IDirectDrawSurface_GetPalette(a,&got)==DDERR_NOPALETTEATTACHED);
     CHECK(IDirectDrawPalette_Release(pal)==0);

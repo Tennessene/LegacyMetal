@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Repeated full draws uploaded two source frames in a 30-draw probe. Both offscreen guests and asynchronous x86 passed. The visible suite still requires an awake screen.",
+  "session": "Verified GDI access to all five offscreen layouts on x86 and x64. The display-locked presentation suite still needs a rerun.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T15:58:29+00:00"
+      "recorded": "2026-12-20T16:00:41+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T15:58:29+00:00"
+      "recorded": "2026-12-20T16:00:41+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T15:58:29+00:00"
+      "recorded": "2026-12-20T16:00:42+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-20T15:58:49+00:00"
+      "recorded": "2026-12-20T16:01:02+00:00"
     }
   },
   "milestones": [
@@ -526,6 +526,12 @@
           "name": "Versioned upload reuse for repeated full-client Blt calls",
           "state": "done",
           "evidence": "docs/logs/reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "Indexed and packed offscreen GetDC, palette refresh and padded row writes",
+          "state": "done",
+          "evidence": "docs/logs/packed-dc/ddraw-i386.log",
           "check": "crossover-offscreen"
         }
       ]

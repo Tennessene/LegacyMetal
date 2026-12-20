@@ -123,3 +123,7 @@ The [control](logs/mixed/control.log), [x86](logs/mixed/ddraw-i386.log) and [x64
 In the first 30 draws of the 160×120 probe the source changes once, halfway through. The [previous x86](logs/mixed/ddraw-i386.log) and [previous x64](logs/mixed/ddraw-x86_64.log) runs each copied 2,304,000 bytes to Metal. The [new x86](logs/reuse/ddraw-i386.log) and [new x64](logs/reuse/ddraw-x86_64.log) runs each copied 153,600 bytes. All 30 draws were still rendered and compared, including a resize. This measures transfer bytes for a specific workload. It gives no game frame-rate estimate.
 
 The same probes checked invalidation after fills, writable locks, GDI changes and BltFast. The [native probe](logs/reuse/native.log) additionally changed only the high word of a content identifier and only the palette of an indexed frame. The [offscreen asynchronous x86 run](logs/reuse/async.log) exercised slot reuse and readback after releasing the source. Visible version 5 presentation still needs verification.
+
+## Indexed and packed GDI access
+
+The [x86 control](logs/packed-dc/control.log), [x86](logs/packed-dc/ddraw-i386.log) and [x64](logs/packed-dc/ddraw-x86_64.log) probes accessed two 13×5 indexed surfaces sharing a palette. After each edit both DCs returned the new color. A GDI write to the final pixel stored the expected index. The probes also checked every pixel after writing the last pixel of a 17×5 RGB555, RGB565 or BGR24 bitmap. Live palette edits during DC ownership and primary DCs remain open.

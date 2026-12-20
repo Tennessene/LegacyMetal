@@ -19,6 +19,28 @@ static DWORD expanded(int x,int y,int bits) {
     return (((r*255+15)/31)<<16) | (((g*255+maxGreen/2)/maxGreen)<<8) | ((b*255+15)/31);
 }
 
+static int packed_dc(IDirectDrawSurface *surface,int bits) {
+    DDBLTFX fx={.dwSize=sizeof fx};
+    fx.dwFillColor=bits==24 ? 0xff0000 : bits==16 ? 0xf800 : 0x7c00;
+    OK(IDirectDrawSurface_Blt(surface,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    HDC dc;
+    OK(IDirectDrawSurface_GetDC(surface,&dc));
+    CHECK(GetPixel(dc,0,0)==RGB(255,0,0) && GetPixel(dc,W-1,H-1)==RGB(255,0,0));
+    CHECK(SetPixelV(dc,W-1,H-1,RGB(0,255,0)));
+    OK(IDirectDrawSurface_ReleaseDC(surface,dc));
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    OK(IDirectDrawSurface_Lock(surface,NULL,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        BYTE *row=(BYTE *)l.lpSurface+y*l.lPitch;
+        DWORD color=bits==24 ? (DWORD)(row[x*3]|(row[x*3+1]<<8)|(row[x*3+2]<<16)) : ((WORD *)row)[x];
+        DWORD green=bits==24 ? 0x00ff00 : bits==16 ? 0x07e0 : 0x03e0;
+        CHECK(color==(x==W-1 && y==H-1 ? green : fx.dwFillColor));
+    }
+    OK(IDirectDrawSurface_Unlock(surface,NULL));
+    printf("PASS %d-bit DC colors and last padded pixel\n",bits);
+    return 1;
+}
+
 static int mixed(IDirectDraw *dd,IDirectDrawSurface *src,int bits,int project) {
     DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=W,.dwHeight=H};
     d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
@@ -134,6 +156,7 @@ static int test_format(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int 
         CHECK(IDirectDrawSurface_Blt(other,NULL,a,NULL,DDBLT_WAIT,NULL)==DDERR_UNSUPPORTED);
         IDirectDrawSurface_Release(other);
     }
+    CHECK(packed_dc(b,six?16:15));
     IDirectDrawSurface_Release(b);
     IDirectDrawSurface_Release(a);
     return 1;
@@ -204,6 +227,7 @@ static int test_bgr(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int pro
         OK(IDirectDrawSurface_Unlock(surface,l.lpSurface));
     }
     puts("PASS BGR24 padded stretch and self-overlap");
+    CHECK(packed_dc(b,24));
     IDirectDrawSurface_Release(b);
     IDirectDrawSurface_Release(a);
     puts("PASS BGR24 fill, keyed crop and 85 primary pixels");
