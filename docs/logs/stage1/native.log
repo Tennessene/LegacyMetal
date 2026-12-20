@@ -1,0 +1,5 @@
+build/pixels
+PASS pixels, padding, signed pitch and invalid layouts
+build/native
+Metal Apple M5 host=arm64 clear=ffff00ff (64/64)
+offscreen 0.000000 137x91 exact=12467 first=ff123456

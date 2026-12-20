@@ -2,7 +2,7 @@
 
 ## Handoff to the main coding chat
 
-Build a direct Metal graphics runtime for Windows games from the DirectX 1–9 era and Windows 3dfx Glide games running through Wine or CrossOver on macOS. Start with the first session below. Make working code and tests in small increments. Update this file as milestones pass. Session 1 built the stage 0 probe and verified direct Metal drawable presentation on CrossOver x86 and x64. See [session status](docs/status.md) and [compatibility logs](docs/compatibility.md). The first project DirectDraw export remains pending.
+Build a direct Metal graphics runtime for Windows games from the DirectX 1–9 era and Windows 3dfx Glide games running through Wine or CrossOver on macOS. Start with the first session below. Make working code and tests in small increments. Update this file as milestones pass. Session 1 built the stage 0 probe and verified direct Metal drawable presentation on CrossOver x86 and x64. See [session status](docs/status.md) and [compatibility logs](docs/compatibility.md). Session 2 verified the first project DirectDraw 1 windowed path on CrossOver x86 and x64. Stage 1 remains in progress.
 
 **Hard constraint** — Every supported graphics entry point must reach Metal directly through our own implementation. No runtime forwarding to a newer Direct3D version, DXGI, Vulkan, OpenGL, WineD3D, DXVK, MoltenVK, DXMT or D3DMetal for rendering. A Wine host bridge, shared internal state, shader compiler and Metal command encoder are necessary implementation details. They must never require another graphics API. CPU operations for surface access and exact legacy behavior are fine.
 
@@ -39,7 +39,7 @@ Default to C or C++ for Windows ABI shims and Objective-C++ for native Metal unl
 
 ## CPU architectures and the Wine bridge
 
-Continue Stage 1 with the x86 DirectDraw export in [session status](docs/status.md). Keep the existing Stage 0 probe as a regression test. ARM64 work can proceed independently of DirectDraw. Prioritize 32-bit x86 games, then x64. Native Windows ARM64 games are outside the current target.
+Continue Stage 1 with the next x86 DirectDraw test in [session status](docs/status.md). Keep the existing Stage 0 probe as a regression test. ARM64 work can proceed independently of DirectDraw. Prioritize 32-bit x86 games, then x64. Native Windows ARM64 games are outside the current target.
 
 CPU translation is the runner's responsibility. LegacyMetal translates graphics calls. The paths below show call flow. All builds share one Metal backend source tree, compiled for the host process architecture.
 
@@ -69,7 +69,7 @@ Only pursue this if profiling shows meaningful frontend overhead. Compare identi
 
 ## Milestones and exit tests
 
-Track each row independently on stock Wine, CrossOver and Schnitzel's own Wine engine. Stage 0 passed the CrossOver diagnostic. Stock Wine and Schnitzel remain untested. Stages 1–7 are pending. The order prioritizes shared presentation and a programmable path early.
+Track each row independently on stock Wine, CrossOver and Schnitzel's own Wine engine. Stage 0 passed the CrossOver diagnostic. Stock Wine and Schnitzel remain untested. Stage 1 has a verified CrossOver windowed subset. Stages 2–7 are pending. The order prioritizes shared presentation and a programmable path early.
 
 | Stage | Implement | Evidence required to advance |
 | --- | --- | --- |

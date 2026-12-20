@@ -12,3 +12,20 @@ Probe v1 on macOS 27.2.1, Apple M5. CrossOver 26.3.0.39832 with a fresh win10_64
 | Schnitzel | No app launch | Untested | [Notes](schnitzel.md) |
 
 For each Metal window the client moved from (104,150) to (234,210). Ten frames measured 492×356 and twenty measured 652×476. No tolerance was used. [Direct imports](logs/imports.log) exclude other graphics APIs from the project dependencies. A loaded-module trace, Metal capture and visual comparison after composition remain open. No games or project DirectDraw entry points tested.
+
+## Stage 1 session
+
+Same M5 and CrossOver version, new disposable win10_64 bottle. The earlier table describes the original Stage 0 run. Regression logs are available for the [builtin control](logs/stage1/control.log), [x86 bridge](logs/stage1/metal32.log) and [x64 bridge](logs/stage1/metal64.log).
+
+| Runner and translator | Guest → host | Selection and outcome |
+| --- | --- | --- |
+| CrossOver 26.3, Rosetta and WoW64 | x86 → x86_64 | [Game-local ddraw=n](logs/stage1/ddraw-i386.log), direct Metal. 30 exact presentations, COM tests and teardown passed |
+| CrossOver 26.3, Rosetta | x64 → x86_64 | [Game-local ddraw=n](logs/stage1/ddraw-x86_64.log), direct Metal. 30 exact presentations, COM tests and teardown passed |
+| CrossOver 26.3, Rosetta and WoW64 | x86 → x86_64 | [Async stress](logs/stage1/async.log), 140 successful Blt submissions and drain, no readback |
+| Native macOS | arm64 | [Clear and shader test](logs/stage1/native.log), 3×2 input to 137×91 texture, 12,467 exact pixels |
+| ARM64 Wine or CrossOver with FEX or CrossArch | x86 and x64 → arm64 | Untested for each combination. Host compiles, window ABI unverified |
+| Optional ARM64EC | x64 → arm64 | Untested. No matching runner or comparison profile |
+
+Both verified DirectDraw runs changed the first pixel after frame 15. The harness checked 15 red samples and 15 updated samples, two client sizes and a clean drain. Each presentation compared all GPU output pixels with the submitted XRGB rows using integer nearest-neighbor mapping. An initial Stage 0 attempt lacked a timestamp. Keeping the probe topmost and pumping startup messages resolved it in the final run. The exact cause remains unknown.
+
+The async measurement covers client rectangle lookup and Blt wall time including drawable backpressure. After 20 warmup submissions, 120 samples at 652×476 gave 16.5478 ms median and 16.8811 ms p99. This is one local observation, with one bridge submission per frame. It does not measure CPU time or prove a speedup. See [direct dependencies](logs/stage1/imports.log). No game, post-composition screenshot, driver trace or Metal capture was tested.

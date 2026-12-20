@@ -1,8 +1,8 @@
-# Session 1
+# Session 2
 
-CrossOver stage 0 passed the diagnostic probe on x86 and x64. See [results and logs](compatibility.md). The temporary bottles were removed after collecting logs. No global installation was made.
+The original [missing export](logs/next.log) is resolved. The first DirectDraw 1 windowed path passes on CrossOver x86 WoW64 and x64. See [compatibility and logs](compatibility.md#stage-1-session). No installation into an existing bottle or runner was required.
 
-- Passing integration command was `make all && tools/crossover.sh`, also available as `make crossover`. Local checks are `make test` and `tools/audit.sh`.
-- [Expected failure](logs/next.log) from `make test-ddraw` reports the missing x86 project ddraw.dll. The green control used Wine's own implementation.
-- Next, export DirectDrawCreate from a game-local x86 DLL. Check the loaded path with a native-only override in a fresh bottle, then verify IUnknown identity and balanced Release before implementing primary and offscreen surfaces. Generalize the diagnostic pattern check before accepting game pixels.
-- Stock Wine and Schnitzel remain untested. Final display inspection, module tracing, frame capture, exclusive Flip and game tests are open.
+- Passing commands were `make -j4 hosts all test-ddraw`, `make crossover`, `make test` and `tools/audit.sh`.
+- Supported scope is DirectDrawCreate by name and ordinal 6, IUnknown identity, normal cooperative level, one primary, HWND clipper, whole-surface XRGB32 system-memory locks and a full-client Blt. The normal path uses asynchronous Metal submissions. The diagnostic path checks every drawable pixel.
+- Remaining gap — offscreen destination Blt and rectangular locks return DDERR_UNSUPPORTED. The next x86 test should lock a 7×3 surface, write distinct columns, copy six columns one pixel right on the same surface, then verify the original six values and untouched left edge. Run it against the builtin control and the project DLL. Follow with source rectangles, destination clipping and BltFast.
+- Other formats, additional interfaces, loss/restore, exclusive Flip, GDI, games and non-CrossOver runners remain open. ARM64 Wine presentation needs a verified driver adapter. See [runner boundaries](architecture.md#runner-boundaries).

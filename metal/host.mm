@@ -4,25 +4,11 @@
 #include <dispatch/dispatch.h>
 #include "../bridge/protocol.h"
 
-// CrossOver 26.3 private macdrv ABI, x86_64. macdrv owns AppKit dispatch.
-struct WindowData { void *hwnd, *window, *view, *client; };
-struct Driver {
-    void *init;
-    WindowData *(*acquire)(void *);
-    void (*release)(WindowData *);
-    void *window, *device, *releaseDevice;
-    void *(*attach)(void *, void *);
-    void *(*layer)(void *);
-    void (*detach)(void *);
-};
+#include "../bridge/frame.h"
+#include "../bridge/macdrv.h"
 
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
-static Driver *driver;
-static void *view;
-static CAMetalLayer *layer;
-static uint32_t owner;
-
 static bool completed(id<MTLCommandBuffer> cmd) {
     if (!cmd) return false;
     [cmd commit];
@@ -63,31 +49,10 @@ static bool check() {
     return true;
 }
 
-static void closeView() {
-    layer = nil;
-    if (view) driver->detach(view);
-    view = nullptr;
-    owner = 0;
-}
-
 static bool present(Request *r) {
     unsigned w = r->width, h = r->height;
     if (!queue || !r->hwnd || !w || !h || w>4096 || h>4096) return false;
-    if (!view) {
-        driver = (Driver *)dlsym(RTLD_DEFAULT, "macdrv_functions");
-        if (!driver || !driver->attach || !driver->layer || !driver->detach) return false;
-        auto data = driver->acquire((void *)(uintptr_t)r->hwnd);
-        if (!data) return false;
-        if (data->client) view = driver->attach(data->client, (__bridge void *)device);
-        driver->release(data);
-        if (!view) return false;
-        layer = (__bridge CAMetalLayer *)driver->layer(view);
-        if (!layer) { closeView(); return false; }
-        owner = r->hwnd;
-        layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
-        layer.framebufferOnly = NO;
-    }
-    if (owner != r->hwnd) return false;
+    if (!attachView(r->hwnd,device)) return false;
     layer.drawableSize = CGSizeMake(w,h);
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width != w || drawable.texture.height != h) return false;
@@ -140,8 +105,14 @@ static bool present(Request *r) {
     return true;
 }
 
+#include "frame.inc"
+
 static int handle(void *arg) {
     @autoreleasepool {
+        if (arg && *(uint32_t *)arg == LM_FRAME_VERSION) {
+            Frame *frame = (Frame *)arg;
+            return valid_frame(frame) && submitFrame(frame) ? 0 : -5;
+        }
         Request *r = (Request *)arg;
         if (!r || r->version != LM_VERSION || r->size != sizeof(*r)) return -1;
         switch (r->op) {
@@ -164,10 +135,27 @@ extern "C" {
 int main() {
     Request r;
     init_request(&r);
-    r.version++;
+    r.version = 99;
     if (handle(&r) != -1) return 1;
-    r.version--;
+    r.version = LM_VERSION;
     if (handle(&r) || r.reply != ~r.nonce) return 2;
+    @autoreleasepool {
+        struct { Frame header; uint32_t pixels[6]; } test = {
+            {2,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0},
+            {0x123456,0xabcdef,0xff,0x102030,0xabcdef00,0}
+        };
+        auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                 width:137 height:91 mipmapped:NO];
+        desc.usage = MTLTextureUsageRenderTarget;
+        auto target = [device newTextureWithDescriptor:desc];
+        if (!valid_frame(&test.header) || !createPipeline() || !target ||
+            !encodeFrame(&test.header,target,nil)) return 3;
+        test.header.offset++;
+        if (valid_frame(&test.header)) return 4;
+        test.header.offset--;
+        test.header.size--;
+        if (valid_frame(&test.header)) return 5;
+    }
     r.op = LM_CLOSE;
     return handle(&r);
 }

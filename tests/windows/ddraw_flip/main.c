@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <ddraw.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "../../../bridge/protocol.h"
 
 typedef HRESULT (WINAPI *CreateDD)(GUID *, LPDIRECTDRAW *, IUnknown *);
@@ -11,7 +12,13 @@ static Call call;
 static IDirectDraw *dd;
 static IDirectDrawSurface *primary, *source;
 static IDirectDrawClipper *clipper;
-static int closing;
+static int closing, project, stress;
+enum { SAMPLES=120 };
+static double times[SAMPLES];
+static int compare_ms(const void *a, const void *b) {
+    double x = *(const double *)a, y = *(const double *)b;
+    return (x>y)-(x<y);
+}
 
 static LRESULT CALLBACK proc(HWND win, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_CLOSE) { closing = 1; return 0; }
@@ -29,16 +36,52 @@ static HMODULE load(const char *name) {
 #define HR(expr) do { HRESULT hr = (expr); printf("%s = %08lx\n", #expr, (unsigned long)hr); \
                       if (FAILED(hr)) return 0; } while (0)
 
+#define CHECK(expr) do { if (!(expr)) { printf("FAIL %s\n", #expr); return 0; } } while (0)
+
+static int identity(IUnknown *obj, REFIID own) {
+    IUnknown *self = NULL, *base = NULL;
+    void *other = obj;
+    CHECK(IUnknown_QueryInterface(obj,own,(void **)&self)==S_OK && self==obj);
+    CHECK(IUnknown_QueryInterface(self,&IID_IUnknown,(void **)&base)==S_OK && base==obj);
+    CHECK(IUnknown_QueryInterface(base,&IID_IDirectDraw7,&other)==E_NOINTERFACE && !other);
+    CHECK(IUnknown_Release(base)==2);
+    CHECK(IUnknown_Release(self)==1);
+    CHECK(IUnknown_AddRef(obj)==2 && IUnknown_Release(obj)==1);
+    puts("PASS COM identity and references");
+    return 1;
+}
+
+static int local_dll(HMODULE dll) {
+    char path[MAX_PATH], exe[MAX_PATH];
+    DWORD a = GetModuleFileNameA(dll,path,MAX_PATH), b = GetModuleFileNameA(NULL,exe,MAX_PATH);
+    CHECK(a && b && a<MAX_PATH && b<MAX_PATH);
+    char *file = strrchr(exe,'\\');
+    CHECK(file && (file-exe)+sizeof("\\ddraw.dll")<=MAX_PATH);
+    strcpy(file,"\\ddraw.dll");
+    CHECK(!_stricmp(exe,path));
+    CHECK(GetProcAddress(dll,"DirectDrawCreate")==GetProcAddress(dll,MAKEINTRESOURCEA(6)));
+    puts("PASS game-local export by name and ordinal");
+    return 1;
+}
+
 static int control(HWND win) {
     HMODULE dll = load("ddraw.dll");
     CreateDD create = dll ? (CreateDD)(void *)GetProcAddress(dll,"DirectDrawCreate") : NULL;
     if (!create) return 0;
+    if (project) CHECK(local_dll(dll));
     HR(create(NULL, &dd, NULL));
+    if (project) CHECK(identity((IUnknown *)dd,&IID_IDirectDraw));
     HR(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};
     desc.ddsCaps.dwCaps = DDSCAPS_PRIMARYSURFACE;
     HR(IDirectDraw_CreateSurface(dd,&desc,&primary,NULL));
+    if (project) {
+        CHECK(identity((IUnknown *)primary,&IID_IDirectDrawSurface));
+        IDirectDrawSurface *duplicate = primary;
+        CHECK(IDirectDraw_CreateSurface(dd,&desc,&duplicate,NULL)==DDERR_PRIMARYSURFACEALREADYEXISTS && !duplicate);
+    }
     HR(IDirectDraw_CreateClipper(dd,0,&clipper,NULL));
+    if (project) CHECK(identity((IUnknown *)clipper,&IID_IDirectDrawClipper));
     HR(IDirectDrawClipper_SetHWnd(clipper,0,win));
     HR(IDirectDrawSurface_SetClipper(primary,clipper));
     desc.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT;
@@ -48,6 +91,10 @@ static int control(HWND win) {
     HR(IDirectDraw_CreateSurface(dd,&desc,&source,NULL));
     DDSURFACEDESC lock = {.dwSize=sizeof lock};
     HR(IDirectDrawSurface_Lock(source,NULL,&lock,DDLOCK_WAIT,NULL));
+    if (project) {
+        DDSURFACEDESC again = {.dwSize=sizeof again};
+        CHECK(IDirectDrawSurface_Lock(source,NULL,&again,DDLOCK_WAIT,NULL)==DDERR_SURFACEBUSY);
+    }
     DDPIXELFORMAT p = lock.ddpfPixelFormat;
     unsigned bytes = (p.dwRGBBitCount+7)/8;
     printf("pitch=%ld bits=%lu masks=%08lx/%08lx/%08lx\n",lock.lPitch,p.dwRGBBitCount,
@@ -61,6 +108,7 @@ static int control(HWND win) {
         printf("corner[%d]=%08x\n",i,sample);
     }
     HR(IDirectDrawSurface_Unlock(source,lock.lpSurface));
+    if (project) CHECK(IDirectDrawSurface_Unlock(source,NULL)==DDERR_NOTLOCKED);
     return ok;
 }
 
@@ -81,6 +129,7 @@ static int show(HWND win) {
     POINT origin = {0};
     if (!ClientToScreen(win,&origin)) return 0;
     OffsetRect(&rect,origin.x,origin.y);
+    if (stress) return IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL)==DD_OK;
     printf("client %ux%u at %ld,%ld\n",req.width,req.height,origin.x,origin.y);
     if (call) return send_request(LM_PRESENT);
     HR(IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL));
@@ -93,13 +142,26 @@ int main(int argc, char **argv) {
     IsWow64Process(GetCurrentProcess(), &wow);
     printf("PE=%u wow64=%d\n",(unsigned)(8*sizeof(void *)),wow);
     int metal = argc==2 && !strcmp(argv[1],"--metal");
-    if (argc!=1 && !metal) return 2;
+    stress = argc==2 && !strcmp(argv[1],"--async");
+    project = stress || (argc==2 && !strcmp(argv[1],"--ddraw"));
+    if (argc!=1 && !metal && !project) return 2;
+    if (project) SetEnvironmentVariableA("LEGACYMETAL_VERIFY",!strcmp(argv[1],"--ddraw")?"1":"0");
     WNDCLASSA wc = {.lpfnWndProc=proc,.hInstance=GetModuleHandleA(NULL),.lpszClassName="LegacyMetal"};
     if (!RegisterClassA(&wc)) return 1;
-    HWND win = CreateWindowA(wc.lpszClassName,metal?"LegacyMetal - Metal":"LegacyMetal - Wine control",
+    HWND win = CreateWindowA(wc.lpszClassName,metal?"LegacyMetal - Metal":project?"LegacyMetal - DirectDraw":"LegacyMetal - Wine control",
                              WS_OVERLAPPEDWINDOW|WS_VISIBLE,100,120,500,390,NULL,NULL,wc.hInstance,NULL);
     if (!win) return 1;
+    // The presentation tests require a visible client for Metal timestamps.
+    SetWindowPos(win,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE);
     UpdateWindow(win);
+    for (int i=0; i<20; i++) {
+        MSG init;
+        while (PeekMessageA(&init,NULL,0,0,PM_REMOVE)) {
+            TranslateMessage(&init);
+            DispatchMessageA(&init);
+        }
+        Sleep(10);
+    }
     init_request(&req);
     req.hwnd = (uint32_t)(uintptr_t)win;
     int ok;
@@ -108,7 +170,10 @@ int main(int argc, char **argv) {
         call = m ? (Call)(void *)GetProcAddress(m,"LegacyMetalCall") : NULL;
         ok = call && send_request(LM_CHECK);
     } else ok = control(win);
-    for (int frame=0; ok && frame<30 && !closing; frame++) {
+    LARGE_INTEGER hz, start, end;
+    QueryPerformanceFrequency(&hz);
+    int frames = stress ? SAMPLES+20 : 30;
+    for (int frame=0; ok && frame<frames; frame++) {
         if (frame == 10) ok = MoveWindow(win,230,180,660,510,TRUE);
         MSG msg;
         while (PeekMessageA(&msg,NULL,0,0,PM_REMOVE)) {
@@ -116,14 +181,28 @@ int main(int argc, char **argv) {
             DispatchMessageA(&msg);
         }
         if (!ok || closing || IsIconic(win)) { ok = 0; break; }
+        if (project && (stress || frame==15)) {
+            DDSURFACEDESC update = {.dwSize=sizeof update};
+            if (FAILED(IDirectDrawSurface_Lock(source,NULL,&update,DDLOCK_WAIT,NULL))) { ok=0; break; }
+            *(DWORD *)update.lpSurface = stress ? (DWORD)frame : 0x123456;
+            if (FAILED(IDirectDrawSurface_Unlock(source,NULL))) { ok=0; break; }
+        }
+        QueryPerformanceCounter(&start);
         ok = show(win);
-        Sleep(100);
+        QueryPerformanceCounter(&end);
+        if (!stress) Sleep(100);
+        else if (frame>=20) times[frame-20] = (end.QuadPart-start.QuadPart)*1000.0/hz.QuadPart;
+    }
+    if (stress && ok) {
+        qsort(times,SAMPLES,sizeof(double),compare_ms);
+        printf("Blt submissions=%d warmup=20 samples=%d median_ms=%.4f p99_ms=%.4f\n",
+               frames,SAMPLES,(times[59]+times[60])/2,times[118]);
     }
     if (call && !send_request(LM_CLOSE)) ok = 0;
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);
     if (clipper) IDirectDrawClipper_Release(clipper);
-    if (dd) IDirectDraw_Release(dd);
+    if (dd && IDirectDraw_Release(dd) && project) ok = 0;
     if (!DestroyWindow(win)) ok = 0;
     puts(ok ? "PASS probe" : "FAIL probe");
     return ok ? 0 : 1;

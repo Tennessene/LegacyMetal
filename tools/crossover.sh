@@ -20,13 +20,17 @@ run() {
     head -8 "$base/$label.log"
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
-    if [[ $label == metal* ]]; then
+    if [[ $label == metal* || $label == ddraw-* ]]; then
         test "$(grep -c '^presented ' "$base/$label.log")" = 30
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
 }
 run control --dll ddraw=b "$base/probe32.exe"
-cp -R "$root/build/wine" "$bottle/lm"
+# Ship only the verified host slice for this runner.
+host="$cx/../lib/wine/x86_64-unix/wine"
+test "$(lipo -archs "$host")" = x86_64
+mkdir "$bottle/lm"
+cp -R "$root/build/wine/"{i386-windows,x86_64-windows,x86_64-unix} "$bottle/lm/"
 cat >> "$bottle/cxbottle.conf" <<'CONF'
 
 [Wine]
@@ -41,3 +45,18 @@ marker i386 syswow64
 marker x86_64 system32
 run metal32 "$base/probe32.exe" --metal
 run metal64 "$base/probe64.exe" --metal
+for arch in i386 x86_64; do
+    mkdir "$base/$arch"
+    cp "$root/build/$arch/"{probe.exe,ddraw.dll} "$base/$arch/"
+    label=ddraw-$arch
+    run "$label" --dll ddraw=n "$base/$arch/probe.exe" --ddraw
+    grep -q 'PASS game-local export' "$base/$label.log"
+    test "$(grep -c 'PASS COM' "$base/$label.log")" = 3
+    test "$(grep -c '^presented .*first=ffff0000' "$base/$label.log")" = 15
+    test "$(grep -c '^presented .*first=ff123456' "$base/$label.log")" = 15
+    grep -q 'drained=1' "$base/$label.log"
+done
+run async --dll ddraw=n "$base/i386/probe.exe" --async
+grep -q 'verify=0' "$base/async.log"
+grep -q 'drained=1' "$base/async.log"
+grep -q 'Blt submissions=140' "$base/async.log"
