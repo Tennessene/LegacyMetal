@@ -1,46 +1,46 @@
 {
   "schema": 1,
-  "session": "Verified XRGB32 offscreen GDI drawing and DirectDraw pixel sharing on CrossOver x86 and x64.",
+  "session": "Verified windowed source and destination color keys and combined overrides on CrossOver x86 and x64.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-20T15:38:26+00:00"
+      "recorded": "2026-12-20T15:42:13+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-20T15:38:26+00:00"
+      "recorded": "2026-12-20T15:42:13+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-20T15:38:26+00:00"
+      "recorded": "2026-12-20T15:42:13+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-20T15:39:10+00:00"
+      "recorded": "2026-12-20T15:43:00+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-20T15:39:10+00:00"
+      "recorded": "2026-12-20T15:43:00+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-20T15:39:10+00:00"
+      "recorded": "2026-12-20T15:43:00+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-20T15:39:10+00:00"
+      "recorded": "2026-12-20T15:43:00+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-20T15:39:10+00:00"
+      "recorded": "2026-12-20T15:43:00+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-20T15:39:10+00:00"
+      "recorded": "2026-12-20T15:43:00+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-20T15:39:10+00:00"
+      "recorded": "2026-12-20T15:43:00+00:00"
     }
   },
   "milestones": [
@@ -480,6 +480,12 @@
           "name": "XRGB32 offscreen GetDC, ReleaseDC and shared GDI pixels",
           "state": "done",
           "evidence": "docs/logs/gdi/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Windowed primary source and destination color keys with overrides",
+          "state": "done",
+          "evidence": "docs/logs/primary-keys/ddraw-i386.log",
           "check": "ddraw-i386"
         }
       ]

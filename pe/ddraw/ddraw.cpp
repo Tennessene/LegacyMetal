@@ -370,8 +370,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             out[x] = color;
         }
     }
-    HRESULT copy(RECT dst, Surface *src, RECT from, DWORD flags, const DDBLTFX *fx) {
-        const DDCOLORKEY *srcKey = nullptr, *dstKey = nullptr;
+    HRESULT resolveKeys(Surface *src, DWORD flags, const DDBLTFX *fx,
+                        const DDCOLORKEY *&srcKey, const DDCOLORKEY *&dstKey) {
         if (flags & DDBLT_KEYSRC) {
             if (!(src->desc.dwFlags & DDSD_CKSRCBLT)) return DDERR_INVALIDPARAMS;
             srcKey = &src->desc.ddckCKSrcBlt;
@@ -391,6 +391,15 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 dstKey = &fx->ddckDestColorkey;
             }
         }
+        if ((srcKey && srcKey->dwColorSpaceLowValue>srcKey->dwColorSpaceHighValue) ||
+            (dstKey && dstKey->dwColorSpaceLowValue>dstKey->dwColorSpaceHighValue))
+            return DDERR_INVALIDPARAMS;
+        return DD_OK;
+    }
+    HRESULT copy(RECT dst, Surface *src, RECT from, DWORD flags, const DDBLTFX *fx) {
+        const DDCOLORKEY *srcKey=nullptr, *dstKey=nullptr;
+        HRESULT hr=resolveKeys(src,flags,fx,srcKey,dstKey);
+        if (FAILED(hr)) return hr;
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
         if (frame->format!=src->frame->format) return DDERR_UNSUPPORTED;
@@ -544,7 +553,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
         constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
         if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL|keys)) return DDERR_UNSUPPORTED;
-        if ((flags & keys) && (!frame || (flags & DDBLT_COLORFILL))) return DDERR_UNSUPPORTED;
+        if ((flags & keys) && (flags & DDBLT_COLORFILL)) return DDERR_UNSUPPORTED;
         if (flags & DDBLT_COLORFILL) {
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
             if (locked || dc) return DDERR_SURFACEBUSY;
@@ -565,7 +574,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         HRESULT hr = validateSource(src,&source);
         if (FAILED(hr)) return hr;
         if (frame) return copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx);
-        return presentRect(dst,source,rect,0);
+        const DDCOLORKEY *key=nullptr, *destKey=nullptr;
+        hr=resolveKeys(source,flags,fx,key,destKey);
+        if (FAILED(hr)) return hr;
+        return presentRect(dst,source,rect,0,key,destKey);
     }
     std::unique_ptr<BYTE[]> staging;
     DWORD capacity = 0;
@@ -617,7 +629,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             capacity = bytes;
         }
         auto f = new(staging.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
-                                          sizeof(Frame),box.width*4,0,0,{},box};
+                                          sizeof(Frame),box.width*4,0,0,{},box,{}};
         if (!(flags&DDLOCK_WRITEONLY)) {
             hr = submit(f,client);
             if (FAILED(hr)) return hr;
@@ -644,7 +656,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 height==f->src_height ? LM_BLIT : LM_PATCH;
         return submit(f,client);
     }
-    HRESULT presentRect(RECT *dst, Surface *src, RECT *crop, DWORD fillColor) {
+    HRESULT presentRect(RECT *dst, Surface *src, RECT *crop, DWORD fillColor,
+                        const DDCOLORKEY *key=nullptr, const DDCOLORKEY *destKey=nullptr) {
         if (!dst) return DDERR_UNSUPPORTED;
         if (IsRectEmpty(dst) || (crop && !src->contains(*crop))) return DDERR_INVALIDRECT;
         RECT client, visible;
@@ -654,7 +667,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
 
         // A solid fill has a single source texel, independent of its output size.
         struct { Frame header; DWORD color; } fill = {
-            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{}},fillColor
+            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{}},fillColor
         };
         Frame *f = src ? src->frame : &fill.header;
         if (src && src->indexed()) {
@@ -664,7 +677,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             hr = src->palette->GetEntries(0,0,256,entries);
             if (FAILED(hr)) return hr;
         }
-        if (!crop && EqualRect(dst,&client)) {
+        f->keys={};
+        if (!key && !destKey && !crop && EqualRect(dst,&client)) {
             f->op = LM_BLIT;
             return submit(f,client);
         }
@@ -672,6 +686,16 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         Axis x(dst->left,dst->right,visible.left,visible.right,from.right-from.left);
         Axis y(dst->top,dst->bottom,visible.top,visible.bottom,from.bottom-from.top);
         f->op = LM_PATCH;
+        if (key) {
+            f->keys.flags |= LM_SOURCE_KEY;
+            f->keys.low=key->dwColorSpaceLowValue;
+            f->keys.high=key->dwColorSpaceHighValue;
+        }
+        if (destKey) {
+            f->keys.flags |= LM_DEST_KEY;
+            f->keys.destLow=destKey->dwColorSpaceLowValue;
+            f->keys.destHigh=destKey->dwColorSpaceHighValue;
+        }
         f->source = {DWORD(from.left)+x.first,DWORD(from.top)+y.first,x.span,y.span};
         f->dest = localBox(visible,client);
         return submit(f,client);
@@ -811,7 +835,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         storage = (Frame *)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,bytes);
         if (!storage) return DDERR_OUTOFMEMORY;
         *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),pitch,0,
-                    format,{},{}};
+                    format,{},{},{}};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
     *out = new(std::nothrow) Surface(this,caps,w,h,storage);

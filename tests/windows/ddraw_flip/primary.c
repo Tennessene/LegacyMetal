@@ -76,6 +76,66 @@ static int updates(HWND win, IDirectDrawSurface *primary, IDirectDrawSurface *sr
     RECT empty={client.left,client.top,client.left,client.bottom};
     CHECK(IDirectDrawSurface_Blt(primary,&empty,src,&from,0,NULL)==DDERR_INVALIDRECT);
 
+    RECT sprite={0,0,4,2}, patch={client.left+31,client.top+8,client.left+39,client.top+12};
+    DDCOLORKEY key={2,2};
+    OK(IDirectDrawSurface_SetColorKey(src,DDCKEY_SRCBLT,&key));
+    OK(IDirectDrawSurface_Blt(primary,&patch,src,&sprite,DDBLT_WAIT|DDBLT_KEYSRC,NULL));
+    for (int y=0;y<4;y++) for (int x=0;x<8;x++) {
+        DWORD c=1+x/2+16*(y/2);
+        if (c!=2) expected[(y+8)*w+x+31]=c;
+    }
+    CHECK(compare(primary,client,expected,"source key stretch"));
+    OK(IDirectDrawSurface_SetColorKey(src,DDCKEY_SRCBLT,NULL));
+    RECT override={client.left-1,client.top+26,client.left+3,client.top+28};
+    fx.ddckSrcColorkey=(DDCOLORKEY){2,3};
+    OK(IDirectDrawSurface_Blt(primary,&override,src,&sprite,DDBLT_WAIT|DDBLT_KEYSRCOVERRIDE,&fx));
+    for (int y=0;y<2;y++) for (int x=0;x<3;x++) {
+        DWORD c=2+x+16*y;
+        if (c>3) expected[(y+26)*w+x]=c;
+    }
+    CHECK(compare(primary,client,expected,"source override crop"));
+
+    RECT mask={client.left+32,client.top+9,client.left+36,client.top+11};
+    fx.dwFillColor=0x5863ac;
+    OK(IDirectDrawSurface_Blt(primary,&mask,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    for (int y=9;y<11;y++) for (int x=32;x<36;x++) expected[y*w+x]=0x5863ac;
+    DDCOLORKEY destKey={0x5863ac,0x5863ac};
+    OK(IDirectDrawSurface_SetColorKey(primary,DDCKEY_DESTBLT,&destKey));
+    OK(IDirectDrawSurface_Blt(primary,&patch,src,&sprite,DDBLT_WAIT|DDBLT_KEYDEST,NULL));
+    int unchanged=0;
+    if (!project) {
+        OK(IDirectDrawSurface_Lock(primary,&mask,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+        unchanged=(*(DWORD *)l.lpSurface&0xffffff)==0x5863ac;
+        OK(IDirectDrawSurface_Unlock(primary,NULL));
+    }
+    if (unchanged) {
+        CHECK(compare(primary,client,expected,"unchanged destination control"));
+        puts("DIVERGENCE builtin destination key left primary unchanged");
+    } else {
+        for (int y=0;y<4;y++) for (int x=0;x<8;x++) {
+            DWORD *c=&expected[(y+8)*w+x+31];
+            if (*c==0x5863ac) *c=1+x/2+16*(y/2);
+        }
+        CHECK(compare(primary,client,expected,"destination key"));
+    }
+    OK(IDirectDrawSurface_SetColorKey(primary,DDCKEY_DESTBLT,NULL));
+    fx.dwFillColor=INK;
+    if (project) {
+        fx.ddckDestColorkey=(DDCOLORKEY){1,4};
+        fx.ddckSrcColorkey=(DDCOLORKEY){17,18};
+        RECT second={0,1,4,3};
+        OK(IDirectDrawSurface_Blt(primary,&patch,src,&second,DDBLT_WAIT|DDBLT_KEYDESTOVERRIDE|DDBLT_KEYSRCOVERRIDE,&fx));
+        for (int y=0;y<4;y++) for (int x=0;x<8;x++) {
+            DWORD *c=&expected[(y+8)*w+x+31];
+            DWORD s=17+x/2+16*(y/2);
+            if (*c>=1 && *c<=4 && s>18) *c=s;
+        }
+        CHECK(compare(primary,client,expected,"combined key overrides"));
+        CHECK(IDirectDrawSurface_Blt(primary,&patch,src,&sprite,DDBLT_KEYDEST,NULL)==DDERR_INVALIDPARAMS);
+        fx.ddckSrcColorkey=(DDCOLORKEY){3,1};
+        CHECK(IDirectDrawSurface_Blt(primary,&patch,src,&sprite,DDBLT_KEYSRCOVERRIDE,&fx)==DDERR_INVALIDPARAMS);
+    }
+
     RECT write={client.left+7,client.top+9,client.left+18,client.top+12};
     OK(IDirectDrawSurface_Lock(primary,&write,&l,DDLOCK_WAIT|DDLOCK_WRITEONLY,NULL));
     CHECK(l.lPitch>=44);

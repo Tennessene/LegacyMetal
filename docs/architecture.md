@@ -19,7 +19,7 @@ See [pinned sources](references.md).
 
 The game loads the ordinary PE ddraw.dll locally with a native-only override. IDirectDraw, IDirectDrawSurface and IDirectDrawClipper version 1 use the public SDK vtables. Reference counts are atomic. A surface holds its parent, and the primary retains its clipper. This first implementation assumes one submitting thread, one primary, one window and a trusted in-process caller. Concurrent devices and mixed diagnostic and application streams are unsupported.
 
-The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 80-byte version 3 header. Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
+The PE owns X8R8G8B8 system-memory rows. Lock exposes storage immediately after a 100-byte version 4 header. Unlock stays local. A full-client Blt updates dimensions in place and makes one synchronous host call. The header carries fixed-width fields including a 32-bit window handle, total length, offset and pitch. Both sides check dimensions and layout. A host copy captures source pixels before the application can lock and change them again. No PE pointer persists in Metal work.
 
 The host caches one Metal pipeline and rotates through three shared upload buffers. Before overwriting a slot it checks completion of the previous command. A full-screen triangle samples integer source coordinates using nearest-neighbor scaling and forces opaque alpha. Normal full-client submission uses framebuffer-only drawables and returns after commit. Detach drains outstanding commands. Verification mode uses a readable drawable, waits for a presentation timestamp and checks every pixel against the submitted rows. Stage 0 retains its separate v1 CPU expansion and independent expected pattern.
 
@@ -47,7 +47,7 @@ Explicit read-only client locks copy the selected region into a shared buffer, w
 
 ### Indexed offscreen surfaces
 
-The v3 format word uses zero for XRGB32 and one for 8-bit indices. Indexed rows have DWORD-aligned pitch and a trailing 256-entry palette in red, green, blue, flags order. Both architectures use the same inline layout. Indexed reads from the primary are unsupported.
+The format word uses zero for XRGB32 and one for 8-bit indices. Indexed rows have DWORD-aligned pitch and a trailing 256-entry palette in red, green, blue, flags order. Both architectures use the same inline layout. Indexed reads from the primary are unsupported.
 
 The surface holds a reference to its palette. Offscreen fills, keyed copies and stretching operate on indices. At each visible primary Blt the PE copies the current palette into the frame. The host packs the 1,024-byte table followed by the visible indices in one upload slot, omitting row padding. A dedicated Metal fragment shader looks up the sampled index and outputs opaque RGB. XRGB32 draws keep their own shader. Capturing both arrays together lets a later primary read reconstruct the original colors even after SetEntries.
 
@@ -68,3 +68,7 @@ A primary surface reuses one staging allocation sized for the largest client loc
 ### XRGB32 offscreen GDI access
 
 On the first GetDC the PE moves the frame into a page-file-backed section. A top-down 32-bit DIB maps the same section at the pixel offset, leaving the frame header outside the bitmap. Subsequent GetDC calls select the cached bitmap into a fresh memory DC. ReleaseDC flushes GDI writes and deletes the DC. No per-call pixel copy is required. The application can draw into its surface using GDI, while DirectDraw still presents through Metal.
+
+### Windowed color keys
+
+Version 4 appends source and destination key flags and inclusive ranges. Each keyed Blt uses a partial update even when it covers the client, preserving previous colors for rejected pixels. Metal compares the source in its native representation before conversion and fetches the existing attachment color for destination tests. Function constants specialize pipelines by format and enabled keys. Unkeyed shaders omit the destination input. Stage 0 retains its original request layout.

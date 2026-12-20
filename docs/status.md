@@ -1,11 +1,12 @@
-# Session 11
+# Session 12
 
-The [GDI probes](compatibility.md#offscreen-gdi-access) passed in disposable CrossOver bottles.
+The [windowed color key probes](compatibility.md#windowed-color-keys) passed in disposable CrossOver bottles.
 
 - Passed `make test hosts test-ddraw`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. Run `make dashboard` for the [local dashboard](http://127.0.0.1:8765/).
 - Palette edits apply on the next Blt to the RGB primary. Indexed primary modes, automatic recoloring on SetEntries and mixed-format offscreen copies remain open.
-- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, keyed primary writes, HWND clip-list queries, display modes and flips remain open.
-- GetDC and ReleaseDC work only on XRGB32 offscreen surfaces. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers. Next, implement source color keys on windowed primary blits.
+- Primary locks require a client-contained rectangle. Write-only callers must overwrite the whole lock. Whole-screen locks, HWND clip-list queries, display modes and flips remain open.
+- GetDC and ReleaseDC work only on XRGB32 offscreen surfaces. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
+- Rebuild the PE and host for bridge v4. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change. Next, verify double and triple offscreen flip chains with windowed presentation. The control requires exclusive mode for a primary flip chain.
 
 ## Next game test
 

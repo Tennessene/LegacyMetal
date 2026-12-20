@@ -141,7 +141,7 @@ int main() {
     if (handle(&r) || r.reply != ~r.nonce) return 2;
     @autoreleasepool {
         struct { Frame header; uint32_t pixels[6]; } test = {
-            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{}},
+            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{},{}},
             {0x123456,0xabcdef,0xff,0x102030,0xabcdef00,0}
         };
         auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -154,6 +154,17 @@ int main() {
         test.header.source={1,0,2,2};
         test.header.dest={132,88,5,3};
         if (!valid_frame(&test.header) || !encodeFrame(&test.header,target,nil)) return 6;
+        test.header.keys.flags=LM_SOURCE_KEY;
+        test.header.keys.low=0x100000;
+        test.header.keys.high=0xabcdef;
+        test.header.dest={12,4,11,9};
+        if (!valid_frame(&test.header) || !encodeFrame(&test.header,target,nil)) return 22;
+        test.header.keys.high=0;
+        if (valid_frame(&test.header)) return 23;
+        test.header.keys={LM_DEST_KEY,0,0,0,0x123456};
+        if (!valid_frame(&test.header) || !encodeFrame(&test.header,target,nil)) return 27;
+        test.header.keys={};
+        test.header.dest={132,88,5,3};
         test.header.dest.x=UINT32_MAX;
         if (valid_frame(&test.header)) return 7;
         test.header.dest.x=132;
@@ -172,7 +183,7 @@ int main() {
         if (valid_frame(&test.header)) return 5;
 
         struct { Frame header; uint8_t indices[8], palette[256][4]; } indexed = {
-            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{}},
+            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{},{}},
             {0,1,255,239,2,0,1,239}, {{1,2,3,0},{50,60,70,0},{100,110,120,0}}
         };
         indexed.palette[255][0]=237;
@@ -183,6 +194,10 @@ int main() {
         f.dest={2,3,7,5};
         indexed.palette[1][2]=201;
         if (!valid_frame(&f) || !encodeFrame(&f,target,nil)) return 12;
+        f.keys.flags=LM_SOURCE_KEY;
+        f.keys.low=f.keys.high=1;
+        f.dest={8,8,7,5};
+        if (!valid_frame(&f) || !encodeFrame(&f,target,nil)) return 24;
         f.size--;
         if (valid_frame(&f)) return 13;
         f.size++;
@@ -197,18 +212,23 @@ int main() {
         if (valid_frame(&f)) return 16;
 
         struct { Frame header; uint16_t pixels[8]; } rgb = {
-            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{}},
+            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{},{}},
             {0x8000,0x7c00,0xffff,0xdead,0x1234,0x07e0,0x001f,0xbeef}
         };
         auto &r16 = rgb.header;
         for (auto format : {LM_RGB555,LM_RGB565}) {
             r16.format=format;
+            r16.keys={};
             r16.op=LM_BLIT;
             if (!valid_frame(&r16) || !encodeFrame(&r16,target,nil)) return 17;
             r16.op=LM_PATCH;
             r16.source={1,0,2,2};
             r16.dest={3,5,11,7};
             if (!valid_frame(&r16) || !encodeFrame(&r16,target,nil)) return 18;
+            r16.keys.flags=LM_SOURCE_KEY;
+            r16.keys.low=r16.keys.high=0x7c00;
+            r16.dest={19,14,13,11};
+            if (!valid_frame(&r16) || !encodeFrame(&r16,target,nil)) return 25;
             r16.pitch=6;
             r16.size-=4;
             if (valid_frame(&r16)) return 19;
@@ -216,7 +236,7 @@ int main() {
             r16.size+=4;
         }
         struct { Frame header; uint8_t pixels[32]; } bgr = {
-            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{}},{}
+            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{},{}},{}
         };
         for (unsigned i=0;i<sizeof bgr.pixels;i++) bgr.pixels[i]=i*7;
         auto &f24=bgr.header;
@@ -225,6 +245,10 @@ int main() {
         f24.source={1,0,2,2};
         f24.dest={3,4,11,7};
         if (!valid_frame(&f24) || !encodeFrame(&f24,target,nil)) return 21;
+        f24.keys.flags=LM_SOURCE_KEY;
+        f24.keys.low=f24.keys.high=0x231c15;
+        f24.dest={17,3,11,7};
+        if (!valid_frame(&f24) || !encodeFrame(&f24,target,nil)) return 26;
     }
     r.op = LM_CLOSE;
     return handle(&r);

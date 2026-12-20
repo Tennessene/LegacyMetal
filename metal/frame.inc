@@ -3,7 +3,7 @@
 
 // Stage 1. One window and one submitting thread per process for now.
 static id<MTLLibrary> frameLibrary;
-static id<MTLRenderPipelineState> pipelines[LM_FORMAT_COUNT];
+static id<MTLRenderPipelineState> pipelines[4][LM_FORMAT_COUNT];
 struct Upload {
     id<MTLBuffer> buffer;
     id<MTLCommandBuffer> last;
@@ -26,35 +26,55 @@ static bool createFrameLibrary() {
         vertex float4 fullscreen(uint i [[vertex_id]]) {
             return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1);
         }
+        constant bool keyed [[function_constant(0)]];
+        constant bool destKeyed [[function_constant(1)]];
+        void test_key(uint value, constant uint4 *params, float4 prior) {
+            if (destKeyed) {
+                uint3 rgb = uint3(round(prior.rgb*255.0f));
+                uint dest = (rgb.r<<16) | (rgb.g<<8) | rgb.b;
+                if (dest<params[2].z || dest>params[2].w) discard_fragment();
+            }
+            if (keyed && value>=params[2].x && value<=params[2].y) discard_fragment();
+        }
         uint source_index(float4 p, constant uint4 *params) {
             uint4 size = params[0], box = params[1];
             uint2 xy = box.z ? ((uint2(p.xy) - box.xy) * box.zw) >> 16
                              : uint2(p.xy) * size.zw / size.xy;
             return xy.y * size.z + xy.x;
         }
-        fragment float4 indexedStretch(float4 p [[position]], device const uchar *indices [[buffer(0)]],
+        fragment float4 indexedStretch(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
+                                device const uchar *indices [[buffer(0)]],
                                        constant uint4 *params [[buffer(1)]], device const uchar4 *palette [[buffer(2)]]) {
             uchar i = indices[source_index(p,params)];
+            test_key(i,params,destKeyed ? prior : float4(0));
             return float4(float3(palette[i].rgb)/255.0f,1.0f);
         }
-        fragment float4 bgr24(float4 p [[position]], device const uchar *src [[buffer(0)]],
+        fragment float4 bgr24(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
+                                device const uchar *src [[buffer(0)]],
                               constant uint4 *params [[buffer(1)]]) {
             uint i = 3 * source_index(p,params);
+            test_key(uint(src[i]) | uint(src[i+1])<<8 | uint(src[i+2])<<16,params,destKeyed ? prior : float4(0));
             return float4(src[i+2],src[i+1],src[i],255) / 255.0f;
         }
-        fragment float4 rgb555(float4 p [[position]], device const ushort *src [[buffer(0)]],
+        fragment float4 rgb555(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
+                                device const ushort *src [[buffer(0)]],
                                constant uint4 *params [[buffer(1)]]) {
             uint c = src[source_index(p,params)];
+            test_key(c & 0xffffffu,params,destKeyed ? prior : float4(0));
             return float4(float3((c >> 10) & 31, (c >> 5) & 31, c & 31) / 31.0f, 1.0f);
         }
-        fragment float4 rgb565(float4 p [[position]], device const ushort *src [[buffer(0)]],
+        fragment float4 rgb565(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
+                                device const ushort *src [[buffer(0)]],
                                constant uint4 *params [[buffer(1)]]) {
             uint c = src[source_index(p,params)];
+            test_key(c & 0xffffffu,params,destKeyed ? prior : float4(0));
             return float4(float3(c >> 11, (c >> 5) & 63, c & 31) / float3(31,63,31), 1.0f);
         }
-        fragment float4 stretch(float4 p [[position]], device const uint *src [[buffer(0)]],
+        fragment float4 stretch(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
+                                device const uint *src [[buffer(0)]],
                                 constant uint4 *params [[buffer(1)]]) {
             uint c = src[source_index(p,params)];
+            test_key(c & 0xffffffu,params,destKeyed ? prior : float4(0));
             return float4((c >> 16) & 255, (c >> 8) & 255, c & 255, 255) / 255.0f;
         }
     )msl";
@@ -65,18 +85,23 @@ static bool createFrameLibrary() {
 }
 
 // Only create pipelines for formats the application actually presents.
-static id<MTLRenderPipelineState> pipelineFor(uint32_t format) {
-    if (pipelines[format]) return pipelines[format];
+static id<MTLRenderPipelineState> pipelineFor(uint32_t format,uint32_t flags) {
+    bool keyed=flags & LM_SOURCE_KEY, destKeyed=flags & LM_DEST_KEY;
+    if (pipelines[flags][format]) return pipelines[flags][format];
     static NSString *const names[] = {@"stretch",@"indexedStretch",@"rgb555",@"rgb565",@"bgr24"};
     static_assert(sizeof(names)/sizeof(names[0])==LM_FORMAT_COUNT);
     auto desc = [MTLRenderPipelineDescriptor new];
     desc.vertexFunction = [frameLibrary newFunctionWithName:@"fullscreen"];
-    desc.fragmentFunction = [frameLibrary newFunctionWithName:names[format]];
-    desc.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
     NSError *error = nil;
-    pipelines[format] = [device newRenderPipelineStateWithDescriptor:desc error:&error];
-    if (!pipelines[format]) NSLog(@"LegacyMetal %@",error);
-    return pipelines[format];
+    auto values = [MTLFunctionConstantValues new];
+    [values setConstantValue:&keyed type:MTLDataTypeBool atIndex:0];
+    [values setConstantValue:&destKeyed type:MTLDataTypeBool atIndex:1];
+    desc.fragmentFunction = [frameLibrary newFunctionWithName:names[format] constantValues:values error:&error];
+    if (!desc.fragmentFunction) { NSLog(@"LegacyMetal %@",error); return nil; }
+    desc.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+    pipelines[flags][format] = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+    if (!pipelines[flags][format]) NSLog(@"LegacyMetal %@",error);
+    return pipelines[flags][format];
 }
 
 // A full draw keeps its last upload slot until another draw replaces it.
@@ -89,7 +114,7 @@ static unsigned refWidth, refHeight;
 
 static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> buffer,
                  const Frame &f, MTLLoadAction load) {
-    auto pipeline = pipelineFor(f.format);
+    auto pipeline = pipelineFor(f.format,f.keys.flags);
     if (!pipeline) return false;
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     auto color = pass.colorAttachments[0];
@@ -103,7 +128,8 @@ static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> 
     Box box = patch ? f.dest : Box{0,0,f.width,f.height};
     uint32_t sizes[] = {box.width,box.height,f.src_width,f.src_height,
                         box.x,box.y,patch ? (f.source.width<<16)/box.width : 0,
-                        patch ? (f.source.height<<16)/box.height : 0};
+                        patch ? (f.source.height<<16)/box.height : 0,
+                        f.keys.low,f.keys.high,f.keys.destLow,f.keys.destHigh};
     bool indexed = f.format==LM_INDEX8;
     [encoder setRenderPipelineState:pipeline];
     [encoder setScissorRect:MTLScissorRect{box.x,box.y,
@@ -262,6 +288,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
                 unsigned u=patch ? ((x-box.x)*stepX)>>16 : x*src.width/box.width;
                 unsigned v=patch ? ((y-box.y)*stepY)>>16 : y*src.height/box.height;
                 auto row = pixels+v*f->pitch;
+                uint32_t background=expected;
                 if (indexed) {
                     auto rgb = palette+4*row[u];
                     expected = 0xff000000u | (rgb[0]<<16) | (rgb[1]<<8) | rgb[2];
@@ -276,6 +303,16 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
                     expected = 0xff000000u | (expand((c>>(10+six))&31,31)<<16)
                                | (expand((c>>5)&mask,mask)<<8) | expand(c&31,31);
                 } else expected = ((const uint32_t *)row)[u] | 0xff000000;
+                if (f->keys.flags & LM_SOURCE_KEY) {
+                    uint32_t raw=0;
+                    memcpy(&raw,row+u*bpp,bpp);
+                    raw &= 0xffffff;
+                    if (raw>=f->keys.low && raw<=f->keys.high) expected=background;
+                }
+                if (f->keys.flags & LM_DEST_KEY) {
+                    uint32_t dest=background&0xffffff;
+                    if (dest<f->keys.destLow || dest>f->keys.destHigh) expected=background;
+                }
             }
             if (actual[y*stride+x]!=expected) {
                 fprintf(stderr,"Mismatched pixel %u,%u: %08x expected %08x\n",x,y,actual[y*stride+x],expected);
@@ -307,7 +344,7 @@ static bool submitFrame(Frame *f) {
         refWidth = refHeight = 0;
         std::vector<uint32_t>().swap(reference);
         closeView();
-        for (auto &pipeline : pipelines) pipeline = nil;
+        for (auto &group : pipelines) for (auto &pipeline : group) pipeline = nil;
         frameLibrary = nil;
         queue = nil;
         device = nil;

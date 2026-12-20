@@ -6,21 +6,26 @@
 // Indexed frames end with 256 four-byte RGB and flag entries. All rectangles are half-open.
 // LM_BLIT scales the entire source to the client. LM_PATCH uses clipped boxes.
 // LM_READ returns the requested client box in tightly packed rows.
-enum { LM_FRAME_VERSION=3, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_MAX_DIM=4096 };
+enum { LM_FRAME_VERSION=4, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_MAX_DIM=4096 };
 enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
 } Box;
+enum { LM_SOURCE_KEY=1, LM_DEST_KEY=2 };
+typedef struct {
+    uint32_t flags, low, high, destLow, destHigh;
+} FrameKeys;
 typedef struct {
     uint32_t version, size, op, hwnd;
     uint32_t width, height, src_width, src_height;
     uint32_t offset, pitch, verify, format;
     Box source, dest;
+    FrameKeys keys;
 } Frame;
 #ifdef __cplusplus
-static_assert(sizeof(Frame)==80 && alignof(Frame)==4 && offsetof(Frame, source)==48);
+static_assert(sizeof(Frame)==100 && alignof(Frame)==4 && offsetof(Frame, source)==48);
 #else
-_Static_assert(sizeof(Frame)==80 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
+_Static_assert(sizeof(Frame)==100 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
 #endif
 
 static inline uint32_t pixel_bytes(uint32_t format) {
@@ -39,6 +44,7 @@ static inline int inside_box(Box b, uint32_t width, uint32_t height) {
 
 static inline int valid_frame(const Frame *f) {
     if (!f || f->version != LM_FRAME_VERSION || !f->hwnd || f->format>=LM_FORMAT_COUNT || f->verify>1) return 0;
+    if (f->op!=LM_PATCH && f->keys.flags) return 0;
     const int indexed = f->format==LM_INDEX8;
     if (f->op == LM_DETACH) return f->format==LM_XRGB32 && f->size == sizeof(Frame);
     if (!f->width || !f->height || !f->src_width || !f->src_height ||
@@ -50,5 +56,8 @@ static inline int valid_frame(const Frame *f) {
     if (!inside_box(f->dest,f->width,f->height)) return 0;
     if (f->op==LM_READ)
         return f->format==LM_XRGB32 && f->dest.width==f->src_width && f->dest.height==f->src_height;
+    if (f->keys.flags & ~(LM_SOURCE_KEY|LM_DEST_KEY)) return 0;
+    if ((f->keys.flags & LM_SOURCE_KEY) && f->keys.low>f->keys.high) return 0;
+    if ((f->keys.flags & LM_DEST_KEY) && f->keys.destLow>f->keys.destHigh) return 0;
     return f->op==LM_PATCH && inside_box(f->source,f->src_width,f->src_height);
 }
