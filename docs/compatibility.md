@@ -199,3 +199,13 @@ The [builtin x86 control](logs/device2/control.log), [x86](logs/device2/ddraw-i3
 Both LegacyMetal guests set a logical 640×480 RGB565 mode through version 2, select the current refresh rate, reject an unavailable rate and unsupported flags, then verify the unchanged mode through version 1. The control skips mode changes. The project checks zero reported video memory against GetCaps and rejects system-memory queries. No physical refresh change, VGA emulation or video-memory allocation was tested. Shared unsupported device methods remain open.
 
 Stage 0 also passed on [x86](logs/device2/metal32.log) and [x64](logs/device2/metal64.log). See the [import audit](logs/device2/imports.log).
+
+## Shared offscreen duplicates and surface enumeration
+
+The [initial builtin x86 test](logs/duplicates/control-first.log) returned success for DuplicateSurface but read zero after writing 0x00112233 to the original. The [follow-up control](logs/duplicates/control.log) also recorded the reverse direction. Writing 0x00556677 to the duplicate left the original at 0x00112233. The control checks creation and lifetime and reports both pixel values. LegacyMetal requires shared pixels, following the [DirectDraw duplication semantics](https://learn.microsoft.com/en-us/windows/win32/api/ddraw/nf-ddraw-idirectdraw7-duplicatesurface).
+
+The [x86](logs/duplicates/ddraw-i386.log), [x64](logs/duplicates/ddraw-x86_64.log) and [asynchronous x86](logs/duplicates/async.log) probes cover both device interfaces, both release orders, lock and DC exclusion, GDI remapping, independent keys and overlapping row and stretch copies. The probe rejects duplication of the primary. Duplicate tests cover XRGB32 system memory. Packed and indexed duplicates need separate tests.
+
+The same project probes enumerate existing surfaces, select and exclude matches by dimensions and caps, cancel early and drop application references inside a callback. Each delivered surface follows the [DirectDraw enumeration reference rule](https://learn.microsoft.com/en-us/windows/win32/api/ddraw/nf-ddraw-idirectdraw7-enumsurfaces). CANBECREATED is unsupported. Native Windows parity remains unverified.
+
+Stage 0 passed on [x86](logs/duplicates/metal32.log) and [x64](logs/duplicates/metal64.log). See the [import audit](logs/duplicates/imports.log).

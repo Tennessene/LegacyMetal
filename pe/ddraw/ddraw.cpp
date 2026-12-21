@@ -232,6 +232,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
 
     HWND hwnd = nullptr;
     Surface *primary = nullptr;
+    Surface *surfaces = nullptr;
     Mode mode{};
     FullscreenWindow fullscreen;
     bool exclusive = false;
@@ -319,12 +320,12 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         *out=palette;
         return DD_OK;
     }
-    STUB(DuplicateSurface,IDirectDrawSurface *,IDirectDrawSurface **)
+    HRESULT WINAPI DuplicateSurface(IDirectDrawSurface *,IDirectDrawSurface **) override;
     HRESULT WINAPI EnumDisplayModes(DWORD flags,DDSURFACEDESC *filter,void *ctx,
                                     LPDDENUMMODESCALLBACK cb) override {
         return enumerateModes(flags,filter,ctx,cb);
     }
-    STUB(EnumSurfaces,DWORD,DDSURFACEDESC *,void *,LPDDENUMSURFACESCALLBACK)
+    HRESULT WINAPI EnumSurfaces(DWORD,DDSURFACEDESC *,void *,LPDDENUMSURFACESCALLBACK) override;
     STUB(FlipToGDISurface)
     HRESULT WINAPI GetCaps(DDCAPS *driver,DDCAPS *software) override {
         auto valid=[](const DDCAPS *out) {
@@ -441,18 +442,34 @@ struct BGR24 {
 };
 static_assert(sizeof(BGR24)==3 && alignof(BGR24)==1);
 
+// Aliases share the upload stamp and GDI mapping even when GetDC relocates the frame.
+struct SurfacePixels {
+    LONG refs=1;
+    Frame *frame=nullptr;
+    Surface *owner=nullptr; // Active lock or DC
+    HBITMAP bitmap=nullptr;
+    BYTE *dibRows=nullptr;
+    HANDLE mapping=nullptr;
+    ~SurfacePixels() {
+        if (bitmap) DeleteObject(bitmap);
+        if (mapping) {
+            UnmapViewOfFile(frame);
+            CloseHandle(mapping);
+        } else if (frame) HeapFree(GetProcessHeap(),0,frame);
+    }
+};
+
 struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface> {
     Draw *draw;
     DDSURFACEDESC desc{};
     IDirectDrawClipper *clipper = nullptr;
     IDirectDrawPalette *palette = nullptr;
-    Frame *frame = nullptr; // Only a desktop primary lacks native pixel storage.
+    Surface *following=nullptr, **link=nullptr;
+    SurfacePixels *pixels;
+    bool busy() const { return pixels->owner!=nullptr; }
     void *locked = nullptr;
     Surface *clientBitmap = nullptr;
     HDC dc = nullptr;
-    HBITMAP bitmap = nullptr;
-    BYTE *dibRows = nullptr; // Only needed for incompatible pitches.
-    HANDLE mapping = nullptr;
     // The ring owns its members collectively. Attachment links never AddRef each other.
     Surface *root = nullptr, *next = nullptr;
     LONG chainRefs = 1;
@@ -476,18 +493,22 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return count;
     }
 
-    Surface(Draw *parent, DWORD caps, DWORD w, DWORD h, Frame *storage)
-        : draw(parent), frame(storage) {
+    Surface(Draw *parent, DWORD caps, DWORD w, DWORD h, SurfacePixels *storage)
+        : draw(parent), following(parent->surfaces), link(&parent->surfaces), pixels(storage) {
+        if (following) following->link=&this->following;
+        *link=this;
         draw->AddRef();
         desc.dwSize = sizeof desc;
         desc.dwFlags = DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT | DDSD_PITCH;
         desc.ddsCaps.dwCaps = caps;
         desc.dwWidth = w;
         desc.dwHeight = h;
-        desc.lPitch = frame ? frame->pitch : w*4;
-        desc.ddpfPixelFormat=pixelFormat(frame ? frame->format : DWORD(LM_XRGB32));
+        desc.lPitch = pixels->frame ? pixels->frame->pitch : w*4;
+        desc.ddpfPixelFormat=pixelFormat(pixels->frame ? pixels->frame->format : DWORD(LM_XRGB32));
     }
     ~Surface() {
+        *link=following;
+        if (following) following->link=link;
         if (draw->primary==this) {
             draw->primary=nullptr;
             draw->resetPrimary();
@@ -496,11 +517,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (clipper) clipper->Release();
         if (clientBitmap) clientBitmap->Release();
         else if (dc) ReleaseDC(dc);
-        if (bitmap) DeleteObject(bitmap);
-        if (mapping) {
-            UnmapViewOfFile(frame);
-            CloseHandle(mapping);
-        } else if (frame) HeapFree(GetProcessHeap(),0,frame);
+        if (pixels->owner==this) pixels->owner=nullptr;
+        if (!InterlockedDecrement(&pixels->refs)) delete pixels;
         draw->Release();
     }
     HRESULT WINAPI GetSurfaceDesc(DDSURFACEDESC *out) override {
@@ -519,7 +537,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     void dirty() {
-        frame->stampLo=frame->stampHi=0;
+        pixels->frame->stampLo=pixels->frame->stampHi=0;
     }
     static void stamp(Frame *f) {
         if (f->stampLo || f->stampHi) return;
@@ -533,15 +551,20 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
             return DDERR_UNSUPPORTED;
-        if (locked || dc) return DDERR_SURFACEBUSY;
+        if (busy()) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
-        if (!frame) return lockPrimary(rect,out,flags);
+        if (!pixels->frame) {
+            hr=lockPrimary(rect,out,flags);
+            if (SUCCEEDED(hr)) pixels->owner=this;
+            return hr;
+        }
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
         writable=!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY);
         if (writable) dirty();
-        locked = frame+1;
-        if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(frame->format),rect->top);
+        pixels->owner=this;
+        locked = pixels->frame+1;
+        if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(pixels->frame->format),rect->top);
         out->lpSurface = locked;
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
@@ -550,7 +573,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!locked) return DDERR_NOTLOCKED;
         if (ptr && ptr != locked) return DDERR_INVALIDPARAMS;
         locked = nullptr;
-        if (!frame && writable) return flushPrimary(reinterpret_cast<Frame *>(staging.get()));
+        pixels->owner=nullptr;
+        if (!pixels->frame && writable) return flushPrimary(reinterpret_cast<Frame *>(staging.get()));
         return writable || pendingPalette ? publish() : DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
@@ -575,7 +599,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     template<class Pixel>
     Pixel *pixel(LONG x, LONG y) const {
-        return reinterpret_cast<Pixel *>(reinterpret_cast<BYTE *>(frame+1)+y*frame->pitch)+x;
+        return reinterpret_cast<Pixel *>(reinterpret_cast<BYTE *>(pixels->frame+1)+y*pixels->frame->pitch)+x;
     }
     HRESULT WINAPI SetColorKey(DWORD flags, DDCOLORKEY *key) override {
         const DWORD type = flags & ~DDCKEY_COLORSPACE;
@@ -653,12 +677,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
         dirty();
-        if (frame->format!=src->frame->format) {
-            if (frame->format!=LM_XRGB32) return DDERR_UNSUPPORTED;
+        if (pixels->frame->format!=src->pixels->frame->format) {
+            if (pixels->frame->format!=LM_XRGB32) return DDERR_UNSUPPORTED;
             return convertToRGB(dst,src,from,srcKey,dstKey);
         }
-        if (frame->format==LM_BGR24) return copyPixels<BGR24>(dst,src,from,srcKey,dstKey);
-        if (pixel_bytes(frame->format)==2) return copyPixels<WORD>(dst,src,from,srcKey,dstKey);
+        if (pixels->frame->format==LM_BGR24) return copyPixels<BGR24>(dst,src,from,srcKey,dstKey);
+        if (pixel_bytes(pixels->frame->format)==2) return copyPixels<WORD>(dst,src,from,srcKey,dstKey);
         return indexed() ? copyPixels<BYTE>(dst,src,from,srcKey,dstKey)
                          : copyPixels<DWORD>(dst,src,from,srcKey,dstKey);
     }
@@ -671,10 +695,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             return DD_OK;
         }
         const Pixel *input = src->pixel<Pixel>(from.left,from.top);
-        DWORD stride = src->frame->pitch;
+        DWORD stride = src->pixels->frame->pitch;
         std::unique_ptr<Pixel[]> snapshot;
         RECT overlap;
-        if (src==this && IntersectRect(&overlap,&from,&dst)) {
+        if (pixels==src->pixels && IntersectRect(&overlap,&from,&dst)) {
             // One snapshot for the whole operation, including all clip rectangles.
             snapshot.reset(new(std::nothrow) Pixel[sw*sh]);
             if (!snapshot) return DDERR_OUTOFMEMORY;
@@ -693,8 +717,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     void copyRows(RECT dst, Surface *src, RECT from, const DDCOLORKEY *srcKey,
                   const DDCOLORKEY *dstKey) {
         const LONG width = dst.right-dst.left, height = dst.bottom-dst.top;
-        const bool reverse = src==this && dst.top>from.top && dst.top<from.bottom;
-        const bool backwards = src==this && dst.top==from.top && dst.left>from.left;
+        const bool reverse = pixels==src->pixels && dst.top>from.top && dst.top<from.bottom;
+        const bool backwards = pixels==src->pixels && dst.top==from.top && dst.left>from.left;
         for (LONG i=0;i<height;++i) {
             LONG y = reverse ? height-1-i : i;
             Pixel *out = pixel<Pixel>(dst.left,dst.top+y);
@@ -751,7 +775,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return (((r*255+15)/31)<<16) | (((g*255+mask/2)/mask)<<8) | ((b*255+15)/31);
     }
     HRESULT convertToRGB(RECT dst,Surface *src,RECT from,const DDCOLORKEY *sk,const DDCOLORKEY *dk) {
-        switch (src->frame->format) {
+        switch (src->pixels->frame->format) {
             case LM_RGB555: return convertRows<WORD>(dst,src,from,sk,dk,[](DWORD c){ return unpack<false>(c); });
             case LM_RGB565: return convertRows<WORD>(dst,src,from,sk,dk,[](DWORD c){ return unpack<true>(c); });
             case LM_BGR24: return convertRows<BGR24>(dst,src,from,sk,dk,[](DWORD c){ return c; });
@@ -834,15 +858,15 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (memcmp(static_cast<IDirectDrawSurface *>(this),src,sizeof(void *)) != 0)
             return DDERR_INVALIDOBJECT;
         auto source = static_cast<Surface *>(src);
-        if (source->draw != draw || !source->frame) return DDERR_INVALIDPARAMS;
+        if (source->draw != draw || !source->pixels->frame) return DDERR_INVALIDPARAMS;
         if (source->surfaceLost()) return DDERR_SURFACELOST;
-        if (locked || dc || source->locked || source->dc) return DDERR_SURFACEBUSY;
+        if (busy() || source->busy()) return DDERR_SURFACEBUSY;
         *out = source;
         return DD_OK;
     }
     HRESULT WINAPI BltFast(DWORD x,DWORD y,IDirectDrawSurface *src,RECT *rect,DWORD flags) override {
         if (surfaceLost()) return DDERR_SURFACELOST;
-        if (!frame || flags & ~(DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY)) return DDERR_UNSUPPORTED;
+        if (!pixels->frame || flags & ~(DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY)) return DDERR_UNSUPPORTED;
         if (clipper) return DDERR_BLTFASTCANTCLIP;
         Surface *source;
         HRESULT hr = validateSource(src,&source);
@@ -862,16 +886,16 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if ((flags & keys) && (flags & DDBLT_COLORFILL)) return DDERR_UNSUPPORTED;
         if (flags & DDBLT_COLORFILL) {
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
-            if (locked || dc) return DDERR_SURFACEBUSY;
-            if (!frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
+            if (busy()) return DDERR_SURFACEBUSY;
+            if (!pixels->frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
             dirty();
             return publish(visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
                 for (LONG y=area.top;y<area.bottom;++y) {
                     LONG width=area.right-area.left;
                     if (indexed()) memset(pixel<BYTE>(area.left,y),fx->dwFillColor,width);
-                    else if (frame->format==LM_BGR24)
+                    else if (pixels->frame->format==LM_BGR24)
                         std::fill_n(pixel<BGR24>(area.left,y),width,fx->dwFillColor);
-                    else if (pixel_bytes(frame->format)==2)
+                    else if (pixel_bytes(pixels->frame->format)==2)
                         std::fill_n(pixel<WORD>(area.left,y),width,(WORD)fx->dwFillColor);
                     else std::fill_n(pixel<DWORD>(area.left,y),width,fx->dwFillColor);
                 }
@@ -880,7 +904,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         Surface *source;
         HRESULT hr = validateSource(src,&source);
         if (FAILED(hr)) return hr;
-        if (frame) return publish(copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx));
+        if (pixels->frame) return publish(copy(dst ? *dst : bounds(),source,rect ? *rect : source->bounds(),flags,fx));
         const DDCOLORKEY *key=nullptr, *destKey=nullptr;
         hr=resolveKeys(source,flags,fx,key,destKey);
         if (FAILED(hr)) return hr;
@@ -954,7 +978,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // presentation target and the host desktop mode is never changed.
     bool pendingPalette=false, published=false;
     HRESULT publish(HRESULT hr=DD_OK) {
-        if (FAILED(hr) || draw->primary!=this || !frame) return hr;
+        if (FAILED(hr) || draw->primary!=this || !pixels->frame) return hr;
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (locked || dc) {
             pendingPalette=true;
@@ -972,17 +996,17 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (FAILED(hr)) return hr;
         }
         pendingPalette=false;
-        frame->keys={};
-        frame->op=LM_BLIT;
-        stamp(frame);
-        hr=submit(frame,client);
+        pixels->frame->keys={};
+        pixels->frame->op=LM_BLIT;
+        stamp(pixels->frame);
+        hr=submit(pixels->frame,client);
         if (SUCCEEDED(hr)) published=true;
         return hr;
     }
     HRESULT snapshotPalette() {
         if (!palette) return DDERR_NOPALETTEATTACHED;
         auto entries=reinterpret_cast<PALETTEENTRY *>(
-            reinterpret_cast<BYTE *>(frame)+frame->size-LM_PALETTE_BYTES);
+            reinterpret_cast<BYTE *>(pixels->frame)+pixels->frame->size-LM_PALETTE_BYTES);
         return palette->GetEntries(0,0,256,entries);
     }
     HRESULT presentRect(RECT *dst, Surface *src, RECT *crop, DWORD fillColor,
@@ -998,7 +1022,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         struct { Frame header; DWORD color; } fill = {
             {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{},0,0},fillColor
         };
-        Frame *f = src ? src->frame : &fill.header;
+        Frame *f = src ? src->pixels->frame : &fill.header;
         if (src && src->indexed()) {
             hr=src->snapshotPalette();
             if (FAILED(hr)) return hr;
@@ -1071,10 +1095,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     STUB(EnumOverlayZOrders,DWORD,void *,LPDDENUMSURFACESCALLBACK)
     void swapStorage(Surface *other) {
-        std::swap(frame,other->frame);
-        std::swap(mapping,other->mapping);
-        std::swap(bitmap,other->bitmap);
-        std::swap(dibRows,other->dibRows);
+        std::swap(pixels,other->pixels);
     }
     bool chainBusy() const {
         auto member=this;
@@ -1114,19 +1135,19 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (flags!=DDGBS_CANBLT && flags!=DDGBS_ISBLTDONE) return DDERR_INVALIDPARAMS;
         // System-memory copies finish before Blt returns. Primary submissions are asynchronous.
-        return frame ? DD_OK : DDERR_UNSUPPORTED;
+        return pixels->frame ? DD_OK : DDERR_UNSUPPORTED;
     }
     DWORD dibPitch() const {
-        return (desc.dwWidth*pixel_bytes(frame->format)+3u)&~3u;
+        return (desc.dwWidth*pixel_bytes(pixels->frame->format)+3u)&~3u;
     }
     // Most surfaces can use the section directly. Some narrow packed formats have
     // more row padding than a DIB permits. Only those need copies at DC boundaries.
     void syncBitmap(bool toBitmap) {
-        if (!dibRows) return;
+        if (!pixels->dibRows) return;
         DWORD pitch=dibPitch();
-        DWORD bytes=desc.dwWidth*pixel_bytes(frame->format);
+        DWORD bytes=desc.dwWidth*pixel_bytes(pixels->frame->format);
         for (DWORD y=0;y<desc.dwHeight;y++) {
-            BYTE *dib=dibRows+y*pitch;
+            BYTE *dib=pixels->dibRows+y*pitch;
             BYTE *row=pixel<BYTE>(0,y);
             if (toBitmap) memcpy(dib,row,bytes);
             else memcpy(row,dib,bytes);
@@ -1148,29 +1169,29 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         auto bmi=reinterpret_cast<BITMAPINFO *>(&info);
         void *bits=nullptr;
-        if (frame->pitch!=dibPitch()) {
-            bitmap=CreateDIBSection(nullptr,bmi,DIB_RGB_COLORS,&bits,nullptr,0);
-            if (!bitmap) return DDERR_CANTCREATEDC;
-            dibRows=static_cast<BYTE *>(bits);
+        if (pixels->frame->pitch!=dibPitch()) {
+            pixels->bitmap=CreateDIBSection(nullptr,bmi,DIB_RGB_COLORS,&bits,nullptr,0);
+            if (!pixels->bitmap) return DDERR_CANTCREATEDC;
+            pixels->dibRows=static_cast<BYTE *>(bits);
             return DD_OK;
         }
-        HANDLE section=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,frame->size,nullptr);
+        HANDLE section=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,pixels->frame->size,nullptr);
         if (!section) return DDERR_OUTOFMEMORY;
-        auto view=static_cast<Frame *>(MapViewOfFile(section,FILE_MAP_WRITE,0,0,frame->size));
+        auto view=static_cast<Frame *>(MapViewOfFile(section,FILE_MAP_WRITE,0,0,pixels->frame->size));
         if (!view) {
             CloseHandle(section);
             return DDERR_OUTOFMEMORY;
         }
-        bitmap=CreateDIBSection(nullptr,bmi,DIB_RGB_COLORS,&bits,section,sizeof(Frame));
-        if (!bitmap) {
+        pixels->bitmap=CreateDIBSection(nullptr,bmi,DIB_RGB_COLORS,&bits,section,sizeof(Frame));
+        if (!pixels->bitmap) {
             UnmapViewOfFile(view);
             CloseHandle(section);
             return DDERR_CANTCREATEDC;
         }
-        memcpy(view,frame,frame->size);
-        HeapFree(GetProcessHeap(),0,frame);
-        frame=view;
-        mapping=section;
+        memcpy(view,pixels->frame,pixels->frame->size);
+        HeapFree(GetProcessHeap(),0,pixels->frame);
+        pixels->frame=view;
+        pixels->mapping=section;
         return DD_OK;
     }
     HRESULT loadPalette(HDC target) {
@@ -1207,7 +1228,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         hr=clientBitmap->GetDC(&handle);
         if (FAILED(hr)) return hr;
         // The DIB is client-sized, but primary GDI calls use screen coordinates.
-        Frame *f=clientBitmap->frame;
+        Frame *f=clientBitmap->pixels->frame;
         f->op=LM_READ;
         f->dest=box;
         hr=submit(f,client);
@@ -1215,6 +1236,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             clientBitmap->ReleaseDC(handle);
             return FAILED(hr) ? hr : DDERR_CANTCREATEDC;
         }
+        pixels->owner=this;
         *out=dc=handle;
         return DD_OK;
     }
@@ -1222,16 +1244,16 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (!out) return DDERR_INVALIDPARAMS;
         if (dc) return DDERR_DCALREADYCREATED;
-        if (locked) return DDERR_SURFACEBUSY;
-        if (!frame) return primaryDC(out);
+        if (busy()) return DDERR_SURFACEBUSY;
+        if (!pixels->frame) return primaryDC(out);
         if (indexed() && !palette) return DDERR_NOPALETTEATTACHED;
-        if (!bitmap) {
+        if (!pixels->bitmap) {
             HRESULT hr=mapBitmap();
             if (FAILED(hr)) return hr;
         }
         auto next=CreateCompatibleDC(nullptr);
         if (!next) return DDERR_CANTCREATEDC;
-        if (!SelectObject(next,bitmap)) {
+        if (!SelectObject(next,pixels->bitmap)) {
             DeleteDC(next);
             return DDERR_CANTCREATEDC;
         }
@@ -1243,22 +1265,25 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             }
         }
         syncBitmap(true);
+        pixels->owner=this;
         *out=dc=next;
         return DD_OK;
     }
     HRESULT WINAPI ReleaseDC(HDC value) override {
         if (!dc) return DDERR_NODC;
         if (dc!=value) return DDERR_INVALIDPARAMS;
-        if (!frame) {
+        if (!pixels->frame) {
             HRESULT hr=clientBitmap->ReleaseDC(value);
             if (FAILED(hr)) return hr;
+            pixels->owner=nullptr;
             dc=nullptr;
-            return flushPrimary(clientBitmap->frame);
+            return flushPrimary(clientBitmap->pixels->frame);
         }
         GdiFlush();
         syncBitmap(false);
         dirty();
         DeleteDC(dc);
+        pixels->owner=nullptr;
         dc=nullptr;
         return publish();
     }
@@ -1270,7 +1295,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return chainBusy() ? DDERR_WASSTILLDRAWING : DD_OK;
     }
     STUB(GetOverlayPosition,LONG *,LONG *)
-    bool indexed() const { return frame && frame->format==LM_INDEX8; }
+    bool indexed() const { return pixels->frame && pixels->frame->format==LM_INDEX8; }
     HRESULT WINAPI GetPalette(IDirectDrawPalette **out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         *out=palette;
@@ -1293,7 +1318,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DDERR_ALREADYINITIALIZED;
     }
     HRESULT WINAPI Restore() override {
-        if (!frame) return DDERR_UNSUPPORTED;
+        if (!pixels->frame) return DDERR_UNSUPPORTED;
         if (!surfaceLost()) return DD_OK;
         if (root && root!=this) return DDERR_IMPLICITLYCREATED;
         if (inactive()) return DDERR_NOEXCLUSIVEMODE;
@@ -1317,6 +1342,82 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
 HRESULT Palette::changed() {
     auto front=parent->primary;
     return front && front->palette==this ? front->publish() : DD_OK;
+}
+
+static bool matchesSurface(const DDSURFACEDESC &d,const DDSURFACEDESC &filter) {
+    const DWORD fields=filter.dwFlags;
+    if (fields & ~d.dwFlags) return false;
+    if ((fields & DDSD_WIDTH) && filter.dwWidth!=d.dwWidth) return false;
+    if ((fields & DDSD_HEIGHT) && filter.dwHeight!=d.dwHeight) return false;
+    if ((fields & DDSD_PITCH) && filter.lPitch!=d.lPitch) return false;
+    if ((fields & DDSD_BACKBUFFERCOUNT) && filter.dwBackBufferCount!=d.dwBackBufferCount) return false;
+    if ((fields & DDSD_CAPS) && (filter.ddsCaps.dwCaps & ~d.ddsCaps.dwCaps)) return false;
+    if ((fields & DDSD_PIXELFORMAT) &&
+        memcmp(&d.ddpfPixelFormat,&filter.ddpfPixelFormat,sizeof(DDPIXELFORMAT))) return false;
+    if ((fields & DDSD_CKSRCBLT) &&
+        memcmp(&d.ddckCKSrcBlt,&filter.ddckCKSrcBlt,sizeof(DDCOLORKEY))) return false;
+    if ((fields & DDSD_CKDESTBLT) &&
+        memcmp(&d.ddckCKDestBlt,&filter.ddckCKDestBlt,sizeof(DDCOLORKEY))) return false;
+    return true;
+}
+
+HRESULT WINAPI Draw::EnumSurfaces(DWORD flags,DDSURFACEDESC *filter,void *ctx,
+                                  LPDDENUMSURFACESCALLBACK callback) {
+    const DWORD kind=flags & (DDENUMSURFACES_DOESEXIST|DDENUMSURFACES_CANBECREATED);
+    const DWORD match=flags & ~kind;
+    if (!callback || (kind!=DDENUMSURFACES_DOESEXIST && kind!=DDENUMSURFACES_CANBECREATED) ||
+        (match!=DDENUMSURFACES_ALL && match!=DDENUMSURFACES_MATCH && match!=DDENUMSURFACES_NOMATCH))
+        return DDERR_INVALIDPARAMS;
+    if (match!=DDENUMSURFACES_ALL && (!filter || filter->dwSize!=sizeof *filter))
+        return DDERR_INVALIDPARAMS;
+    if (kind==DDENUMSURFACES_CANBECREATED) return DDERR_UNSUPPORTED;
+
+    // Callbacks may create or release surfaces. Hold the selected set before calling out.
+    size_t count=0;
+    for (auto s=surfaces;s;s=s->following) ++count;
+    if (!count) return DD_OK;
+    std::unique_ptr<Surface *[]> snapshot(new(std::nothrow) Surface *[count]);
+    if (!snapshot) return DDERR_OUTOFMEMORY;
+    size_t used=0;
+    for (auto s=surfaces;s;s=s->following) {
+        if (primary && s==primary->clientBitmap) continue;
+        if (match!=DDENUMSURFACES_ALL && matchesSurface(s->desc,*filter)!=(match==DDENUMSURFACES_MATCH))
+            continue;
+        s->AddRef();
+        snapshot[used++]=s;
+    }
+    for (size_t i=0;i<used;++i) {
+        // Each delivered reference belongs to the callback, including on cancellation.
+        auto desc=snapshot[i]->desc;
+        if (callback(snapshot[i],&desc,ctx)==DDENUMRET_CANCEL) {
+            while (++i<used) snapshot[i]->Release();
+            break;
+        }
+    }
+    return DD_OK;
+}
+
+HRESULT WINAPI Draw::DuplicateSurface(IDirectDrawSurface *src, IDirectDrawSurface **out) {
+    if (!out) return DDERR_INVALIDPARAMS;
+    *out=nullptr;
+    if (!src) return DDERR_INVALIDPARAMS;
+    // Check membership before reading private fields from a caller-supplied interface.
+    Surface *original=surfaces;
+    while (original && original!=src) original=original->following;
+    if (!original) return DDERR_INVALIDOBJECT;
+    if (original==primary || original->root) return DDERR_CANTDUPLICATE;
+    const auto &d=original->desc;
+    auto copy=new(std::nothrow) Surface(this,d.ddsCaps.dwCaps,d.dwWidth,d.dwHeight,original->pixels);
+    if (!copy) return DDERR_OUTOFMEMORY;
+    InterlockedIncrement(&copy->pixels->refs);
+    copy->desc=d;
+    copy->SetClipper(original->clipper);
+    if (original->palette) {
+        copy->palette=original->palette;
+        copy->palette->AddRef();
+    }
+    *out=copy;
+    return DD_OK;
 }
 
 HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *outer) {
@@ -1418,9 +1519,15 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
                     format,{},{},{},0,0};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
-    *out = new(std::nothrow) Surface(this,caps,w,h,storage);
-    if (!*out) {
+    auto pixels=new(std::nothrow) SurfacePixels;
+    if (!pixels) {
         if (storage) HeapFree(GetProcessHeap(),0,storage);
+        return DDERR_OUTOFMEMORY;
+    }
+    pixels->frame=storage;
+    *out = new(std::nothrow) Surface(this,caps,w,h,pixels);
+    if (!*out) {
+        delete pixels;
         return DDERR_OUTOFMEMORY;
     }
     if (front) primary = static_cast<Surface *>(*out);

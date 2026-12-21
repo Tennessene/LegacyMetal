@@ -45,7 +45,11 @@ run() {
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
     if [[ $label == ddraw-* || $label == async || $label == control ]]; then
-        if [[ $label != control ]]; then
+        if [[ $label == control ]]; then
+            grep -q 'PASS control duplicate creation and release orders' "$base/$label.log"
+        else
+            grep -q 'PASS duplicate shared pixels, GDI, overlap and both release orders' "$base/$label.log"
+            grep -q 'PASS surface enumeration filters, cancellation and callback releases' "$base/$label.log"
             grep -q 'PASS adapter enumeration ordinals 9-12 and callback device creation' "$base/$label.log"
             grep -q 'PASS explicit and hidden HWND clip change polling' "$base/$label.log"
         fi

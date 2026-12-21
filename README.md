@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
 
-Session 33 verified DirectDraw 2 discovery, shared COM identity, video memory queries, cross-version blits and logical mode selection on CrossOver x86 and x64. Both device versions still have unsupported methods.
+Session 34 verified shared XRGB32 offscreen duplicates and existing-surface enumeration through DirectDraw 1 and 2 on CrossOver x86 and x64. Both interfaces remain partial.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

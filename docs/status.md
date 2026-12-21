@@ -1,9 +1,11 @@
-# Session 33
+# Session 34
 
-[DirectDraw 2 device](compatibility.md#directdraw-2-device) passed discovery, identity, a video memory query and a cross-version blit on the builtin x86 control and LegacyMetal x86 and x64. The project also passed logical mode and refresh validation through version 2 with version 1 readback.
+[Shared offscreen duplicates and surface enumeration](compatibility.md#shared-offscreen-duplicates-and-surface-enumeration) passed on CrossOver x86 and x64. Both device versions expose DuplicateSurface and EnumSurfaces for existing surfaces.
 
-- Passed `make test hosts test-ddraw`, `make windows`, `make crossover`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`. No new test failures.
-- DirectDraw 2 remains partial. Video memory is reported as zero, system-memory queries and VGA flags are unsupported, and both device versions still lack methods including DuplicateSurface and EnumSurfaces. Next, test DuplicateSurface on an x86 system-memory surface, including shared writes and release order.
+- Passed `make test hosts test-ddraw`, `make windows`, `make crossover`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
+- The initial builtin x86 control failed the shared-write assertion. Its second run also showed independent pixels. The control now records this divergence. LegacyMetal still requires shared writes in both directions, independent keys and valid storage in both release orders.
+- Only XRGB32 duplicates were verified. Primary and flip-chain duplication are rejected. CANBECREATED and several device methods remain unsupported. Next, duplicate a narrow indexed surface, attach different palettes, alternate DC writes and check each conversion to XRGB32.
+- DirectDraw 2 reports zero video memory. System-memory queries and VGA flags remain unsupported.
 - Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.

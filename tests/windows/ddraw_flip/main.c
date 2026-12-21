@@ -260,6 +260,8 @@ static int composite_sprite(void) {
 int test_palette(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int project);
 int test_adapters(HMODULE dll);
 int test_clipper(HMODULE dll,HWND win,int project);
+int test_enumeration(IDirectDraw *dd);
+int test_duplicate(IDirectDraw *dd,int project);
 int test_device2(IDirectDraw *dd,int project);
 int test_caps(IDirectDraw *dd,int project);
 int test_virtual(HWND win,IDirectDraw *dd);
@@ -283,6 +285,8 @@ static int control(HWND win) {
     CHECK(test_modes(dd,project));
     CHECK(test_caps(dd,project));
     CHECK(test_device2(dd,project));
+    CHECK(test_duplicate(dd,project));
+    if (project) CHECK(test_enumeration(dd));
     CHECK(test_clipper(dll,win,project));
     if (!stress) CHECK(offscreen() && test_stretch(dd,project));
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};
@@ -291,6 +295,8 @@ static int control(HWND win) {
     if (project) {
         CHECK(identity((IUnknown *)primary,&IID_IDirectDrawSurface));
         IDirectDrawSurface *duplicate = primary;
+        CHECK(IDirectDraw_DuplicateSurface(dd,primary,&duplicate)==DDERR_CANTDUPLICATE && !duplicate);
+        duplicate=primary;
         CHECK(IDirectDraw_CreateSurface(dd,&desc,&duplicate,NULL)==DDERR_PRIMARYSURFACEALREADYEXISTS && !duplicate);
     }
     HR(IDirectDraw_CreateClipper(dd,0,&clipper,NULL));
