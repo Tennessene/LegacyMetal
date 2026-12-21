@@ -104,9 +104,8 @@ static int minimized_start(HWND win,IDirectDraw *dd) {
     CHECK(wait_state(win,0));
     CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
     OK(IDirectDrawSurface_Restore(front));
-    // Restore just resized the normal window to fullscreen. Dispatch the
-    // resulting messages before checking the settled client and first fill.
-    CHECK(wait_state(win,0) && covers_monitor(win));
+    // Intentionally do not pump messages between Restore and the first Blt.
+    CHECK(covers_monitor(win));
     OK(IDirectDrawSurface_Lock(front,NULL,&d,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
     CHECK(d.dwWidth==320 && d.dwHeight==200 && d.lPitch==1280);
     for (int i=0;i<320*200;i++) CHECK(((DWORD *)d.lpSurface)[i]==0);
@@ -115,7 +114,7 @@ static int minimized_start(HWND win,IDirectDraw *dd) {
     OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
     CHECK(IDirectDrawSurface_Release(front)==0);
     OK(IDirectDraw_RestoreDisplayMode(dd));
-    puts("PASS minimized startup, deferred fullscreen and RGB fill");
+    puts("PASS minimized startup, deferred fullscreen and immediate RGB fill");
     return 1;
 }
 

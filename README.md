@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
 
-Session 31 verified minimized startup and indexed flip-chain recovery after window transitions settled on x86 and x64. Immediate first draws after deferred fullscreen placement remain unreliable.
+Session 32 verified immediate post-restore fills on x86 and x64 in two fresh CrossOver bottles. The Metal view waits one refresh interval on reattachment. General loss and restore remains partial.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -1,54 +1,54 @@
 {
   "schema": 1,
-  "session": "Session 31 verified minimized startup and indexed flip-chain recovery after window transitions settled on x86 and x64. Immediate first draws after deferred fullscreen placement remain unreliable.",
+  "session": "Session 32 verified immediate post-restore fills on x86 and x64 in two fresh CrossOver bottles. The Metal view waits one refresh interval on reattachment. General loss and restore remains partial.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-21T02:19:59+00:00"
+      "recorded": "2026-12-21T02:54:27+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-21T02:19:54+00:00"
+      "recorded": "2026-12-21T02:53:18+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-21T02:19:54+00:00"
+      "recorded": "2026-12-21T02:53:18+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:09+00:00"
+      "recorded": "2026-12-21T02:55:27+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:09+00:00"
+      "recorded": "2026-12-21T02:55:27+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:09+00:00"
+      "recorded": "2026-12-21T02:55:27+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:09+00:00"
+      "recorded": "2026-12-21T02:55:27+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:09+00:00"
+      "recorded": "2026-12-21T02:55:27+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:09+00:00"
+      "recorded": "2026-12-21T02:55:27+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:09+00:00"
+      "recorded": "2026-12-21T02:55:27+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-21T02:20:26+00:00"
+      "recorded": "2026-12-21T02:53:50+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-21T02:21:49+00:00"
+      "recorded": "2026-12-21T02:56:05+00:00"
     }
   },
   "milestones": [
@@ -383,7 +383,7 @@
         {
           "name": "Loss and restore",
           "state": "partial",
-          "evidence": "docs/logs/minimize/ddraw-i386.log",
+          "evidence": "docs/logs/refresh/ddraw-i386.log",
           "check": "ddraw-i386"
         },
         {

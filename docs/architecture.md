@@ -144,3 +144,9 @@ Stage 0 and DirectDraw use the same size check before requesting a drawable. Whe
 Only a logical primary and its implicit flip buffers track minimization. IsIconic takes precedence over activation because the minimized window can remain active. When the application calls DirectDraw during minimization, the front latches loss and sends one header-only LM_SUSPEND_VIEW request. A v5 host releases the Wine presentation view while retaining ownership of the HWND, the Metal queue, pipelines, uploaded pixels and verification history. Older hosts rejecting the request fall back to a full detach. The next publication attaches a fresh view.
 
 A mode selected while minimized leaves the window alone. A primary created then starts lost. After the game reopens its window, Restore applies deferred fullscreen placement. If the front has already presented an image, Restore resubmits it. A new primary waits for the first application draw, avoiding an extra upload of blank pixels. A failed publication leaves the chain lost. There is no animation delay on the runtime path.
+
+### First drawable after reattachment
+
+When a suspended view reattaches on the tested Intel host, the main queue finds the NSView backing the Metal layer or one of its ancestors. On macOS 14 or later a temporary CADisplayLink signals the submitting thread on its second callback. This allows a full refresh interval even if a callback was already pending. The link is invalidated on completion or timeout. The two-second attachment deadline remains in place. Normal frame submission and fresh attachments skip this wait.
+
+A caller on the AppKit thread cannot block its own run loop. That path, systems before macOS 14 and views without a suitable delegate retain the transaction flush alone. Immediate post-restore draws on those fallback paths remain unverified.

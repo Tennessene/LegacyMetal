@@ -1,10 +1,10 @@
-# Session 31
+# Session 32
 
-[Minimize and restore](compatibility.md#minimized-exclusive-windows) passed with settled Win32 transitions on CrossOver x86 and x64. The Metal view detaches during minimization. The renderer retains its queue and indexed pixels. A primary created while minimized waits for the first application draw after restoration.
+[Immediate redraw after Restore](compatibility.md#immediate-redraw-after-restore) passed in two fresh CrossOver bottles on x86 and x64. The test no longer waits or processes messages after DirectDraw applies its deferred fullscreen placement. It still pumps messages during the earlier system minimize and reopen animations.
 
-- Passed `make test hosts test-ddraw`, `make crossover`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
-- Retaining the old view timed out. Detaching only after reopening also missed a timestamp. The visible probes now exercise both minimize cases and check 55 full presentations and 26 updates per guest. Only the test harness waits for system animations.
-- An immediate color fill following deferred fullscreen placement can still lose its first presentation timestamp. Loss and restore remains partial. Next, test an immediate first draw against a signal that the resized view is ready.
+- Passed `make test hosts test-ddraw`, `make crossover` twice, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
+- The x64 first fill missed its timestamp despite a matching 1470×956 layer size. Waiting for a single callback also failed. Two focused runs stopped on foreground or minimize preconditions. The final implementation waits through a complete refresh interval only on reattachment. Both full runs passed with the original pixel and timestamp checks.
+- Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested. Next, verify DirectDraw 2 discovery through QueryInterface and shared COM identity.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.

@@ -105,7 +105,7 @@ run() {
             edits=5
             count=14
             delayed=" first=ff2478ac first=ff215783"
-            grep -q 'PASS minimized startup, deferred fullscreen and RGB fill' "$base/$label.log"
+            grep -q 'PASS minimized startup, deferred fullscreen and immediate RGB fill' "$base/$label.log"
             grep -q 'PASS minimized indexed chain and retained front' "$base/$label.log"
             grep -q 'PASS delayed fullscreen and device release restoration' "$base/$label.log"
             restored=" first=ff352c23 first=ff352c23 first=ff352c23"

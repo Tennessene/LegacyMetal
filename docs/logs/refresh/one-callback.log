@@ -1,0 +1,6 @@
+fullscreen client 1470x956 at 0,0
+Metal waiting on restored view refresh
+No drawable presentation timestamp (nonpositive time, 1470x956)
+FAIL virtual IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx) 80004005
+FAIL virtual 208 minimized_start(win,dd)
+FAIL probe

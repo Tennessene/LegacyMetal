@@ -1,0 +1,11 @@
+fullscreen client 1470x956 at 0,0
+View WineMetalLayer 1470x956 presentation=1 1470x956 hidden=0 opacity=1.0 animations=0
+View NSViewBackingLayer 1470x956 presentation=1 1470x956 hidden=0 opacity=1.0 animations=0
+View NSViewBackingLayer 1470x956 presentation=1 1470x956 hidden=0 opacity=1.0 animations=0
+View NSViewBackingLayer 1470x956 presentation=1 1470x956 hidden=0 opacity=1.0 animations=0
+View CALayer 0x0 presentation=1 0x0 hidden=0 opacity=1.0 animations=0
+View CALayer 1470x956 presentation=1 1470x956 hidden=0 opacity=1.0 animations=0
+No drawable presentation timestamp (nonpositive time, 1470x956)
+FAIL virtual IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx) 80004005
+FAIL virtual 208 minimized_start(win,dd)
+FAIL probe
