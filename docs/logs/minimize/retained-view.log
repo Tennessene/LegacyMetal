@@ -1,0 +1,8 @@
+PASS cross-process loss, locked back buffer and foreground restoration
+settled minimized=1 visible=1 active=1 foreground=1
+settled minimized=0 visible=1 active=1 foreground=1
+No drawable presentation timestamp (callback timeout, 1470x956)
+FAIL virtual IDirectDrawSurface_Restore(front) 80004005
+FAIL virtual 158 minimize_chain(win,front,back)
+FAIL virtual 182 indexed(win,dd)
+FAIL probe

@@ -30,7 +30,7 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=79
+        local targets=81
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
             targets=76
@@ -40,7 +40,7 @@ run() {
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=53; fi
+        if [[ $label == ddraw-* ]]; then frames=55; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -102,13 +102,15 @@ run() {
         local full=offscreen edits=2 count=9 restored="" delayed=""
         if [[ $hidden == 0 ]]; then
             if [[ $offscreen == 0 ]]; then full=presented; fi
-            edits=4
-            count=12
-            delayed=" first=ff215783"
+            edits=5
+            count=14
+            delayed=" first=ff2478ac first=ff215783"
+            grep -q 'PASS minimized startup, deferred fullscreen and RGB fill' "$base/$label.log"
+            grep -q 'PASS minimized indexed chain and retained front' "$base/$label.log"
             grep -q 'PASS delayed fullscreen and device release restoration' "$base/$label.log"
-            restored=" first=ff352c23 first=ff352c23"
+            restored=" first=ff352c23 first=ff352c23 first=ff352c23"
             grep -q 'PASS exclusive fullscreen flips and window restoration' "$base/$label.log"
-            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=12) exit 1}' "$base/$label.log"
+            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=14) exit 1}' "$base/$label.log"
             grep -q 'PASS cross-process loss, locked back buffer and foreground restoration' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi

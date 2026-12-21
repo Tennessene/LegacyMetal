@@ -1,0 +1,29 @@
+PASS cross-process loss, locked back buffer and foreground restoration
+LegacyMetal drained=1
+settled minimized=1 visible=1 active=0 foreground=0
+settled minimized=0 visible=1 active=1 foreground=1
+LegacyMetal Apple M5 host=x86_64 verify=1
+presented 62908.618329 1470x956 exact=1405320 first=ff352c23 upload=65024
+fullscreen client 1470x956 at 0,0
+PASS minimized indexed chain and retained front
+presented 62908.651661 1470x956 exact=1405320 first=ff08111a upload=65024
+PASS virtual indexed primary, palette-only redraw and flip
+presented 62908.684994 1470x956 exact=1405320 first=ff00ff00 upload=614400
+presented 62908.718328 1470x956 exact=1405320 first=ff563412 upload=921600
+presented 62908.751661 1470x956 exact=1405320 first=ff563412 upload=1228800
+LegacyMetal drained=1
+settled minimized=1 visible=1 active=1 foreground=1
+settled minimized=0 visible=1 active=1 foreground=1
+LegacyMetal Apple M5 host=x86_64 verify=1
+presented 62911.868326 1470x956 exact=1405320 first=ff000000 upload=256000
+fullscreen client 1470x956 at 0,0
+presented 62911.901659 1470x956 exact=1405320 first=ff2478ac upload=256000
+PASS minimized startup, deferred fullscreen and RGB fill
+fullscreen client 1470x956 at 0,0
+PASS exclusive fullscreen flips and window restoration
+PASS virtual RGB modes and desktop query restoration
+presented 62912.001659 1470x956 exact=1405320 first=ff215783 upload=256000
+fullscreen client 1470x956 at 0,0
+LegacyMetal drained=1
+PASS delayed fullscreen and device release restoration
+PASS probe

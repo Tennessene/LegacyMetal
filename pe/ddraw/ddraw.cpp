@@ -924,7 +924,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     // A logical display owns native pixels. The application window remains the
     // presentation target and the host desktop mode is never changed.
-    bool pendingPalette=false;
+    bool pendingPalette=false, published=false;
     HRESULT publish(HRESULT hr=DD_OK) {
         if (FAILED(hr) || draw->primary!=this || !frame) return hr;
         if (surfaceLost()) return DDERR_SURFACELOST;
@@ -947,7 +947,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         frame->keys={};
         frame->op=LM_BLIT;
         stamp(frame);
-        return submit(frame,client);
+        hr=submit(frame,client);
+        if (SUCCEEDED(hr)) published=true;
+        return hr;
     }
     HRESULT snapshotPalette() {
         if (!palette) return DDERR_NOPALETTEATTACHED;
@@ -999,9 +1001,15 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     // Only the logical primary and its implicit buffers follow activation.
     // Sample the owning thread. A loading thread can have no active window.
-    bool lost=false, observedActive=false;
+    bool lost=false, observedActive=false, suspended=false;
     DWORD windowThread=0;
     bool inactive() {
+        // A minimized HWND can remain active on its own input queue.
+        if (IsIconic(draw->hwnd)) {
+            if (!suspended && !draw->releaseFrame(LM_SUSPEND_VIEW)) draw->detach();
+            suspended=true;
+            return true;
+        }
         if (GetCurrentThreadId()!=windowThread) {
             GUITHREADINFO state{};
             state.cbSize=sizeof state;
@@ -1016,7 +1024,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     bool surfaceLost() {
         Surface *front=root ? root : this;
         if (!front->windowThread) return false;
-        if (!front->lost && front->inactive()) front->lost=true;
+        if (!front->suspended && front->inactive()) front->lost=true;
         return front->lost;
     }
     HRESULT WINAPI IsLost() override { return surfaceLost() ? DDERR_SURFACELOST : DD_OK; }
@@ -1262,7 +1270,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (root && root!=this) return DDERR_IMPLICITLYCREATED;
         if (inactive()) return DDERR_NOEXCLUSIVEMODE;
         if (chainBusy()) return DDERR_SURFACEBUSY;
+        // A primary created while minimized has no previous image to show.
+        // Restore its placement and storage, then let the first draw present.
+        if (!published && !draw->fullscreen.enter(draw->hwnd)) return DDERR_UNSUPPORTED;
         lost=false;
+        suspended=false;
+        if (!published) return DD_OK;
         HRESULT hr=publish();
         if (FAILED(hr)) lost=true;
         return hr;
@@ -1304,7 +1317,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         } while (member && member!=primary);
         primary->desc.ddsCaps.dwCaps |= DDSCAPS_PRIMARYSURFACE;
         primary->windowThread=GetWindowThreadProcessId(hwnd,nullptr);
-        primary->inactive();
+        primary->lost=primary->inactive();
         return DD_OK;
     }
     if ((caps & DDSCAPS_PRIMARYSURFACE) && (caps & DDSCAPS_FLIP)) return DDERR_NOEXCLUSIVEMODE;

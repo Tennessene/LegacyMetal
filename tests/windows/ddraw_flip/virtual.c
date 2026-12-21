@@ -53,6 +53,72 @@ static int covers_monitor(HWND win) {
     return 1;
 }
 
+static int wait_state(HWND win,int minimized) {
+    DWORD start=GetTickCount();
+    do {
+        MSG msg;
+        while (PeekMessageW(&msg,NULL,0,0,PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        // Pump messages through both system animations before testing the
+        // settled state. A Win32 style change can precede the macOS transition.
+        if (GetTickCount()-start>=750 && !!IsIconic(win)==minimized &&
+            (minimized || GetActiveWindow()==win)) return 1;
+        Sleep(5);
+    } while (GetTickCount()-start<5000);
+    return 0;
+}
+
+static int minimize_chain(HWND win,IDirectDrawSurface *front,IDirectDrawSurface *back) {
+    ShowWindow(win,SW_SHOWMINIMIZED);
+    CHECK(IsIconic(win));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_IsLost(back)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Flip(front,NULL,DDFLIP_WAIT)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(front)==DDERR_NOEXCLUSIVEMODE);
+    CHECK(wait_state(win,1));
+    ShowWindow(win,SW_RESTORE);
+    CHECK(wait_state(win,0));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    OK(IDirectDrawSurface_Restore(front));
+    OK(IDirectDrawSurface_IsLost(back));
+    CHECK(covers_monitor(win));
+    puts("PASS minimized indexed chain and retained front");
+    return 1;
+}
+
+static int minimized_start(HWND win,IDirectDraw *dd) {
+    CHECK(wait_state(win,0));
+    ShowWindow(win,SW_SHOWMINIMIZED);
+    CHECK(IsIconic(win));
+    OK(IDirectDraw_SetDisplayMode(dd,320,200,32));
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS};
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE;
+    IDirectDrawSurface *front=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    CHECK(IsIconic(win) && IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(front)==DDERR_NOEXCLUSIVEMODE);
+    CHECK(wait_state(win,1));
+    ShowWindow(win,SW_RESTORE);
+    CHECK(wait_state(win,0));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    OK(IDirectDrawSurface_Restore(front));
+    // Restore just resized the normal window to fullscreen. Dispatch the
+    // resulting messages before checking the settled client and first fill.
+    CHECK(wait_state(win,0) && covers_monitor(win));
+    OK(IDirectDrawSurface_Lock(front,NULL,&d,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    CHECK(d.dwWidth==320 && d.dwHeight==200 && d.lPitch==1280);
+    for (int i=0;i<320*200;i++) CHECK(((DWORD *)d.lpSurface)[i]==0);
+    OK(IDirectDrawSurface_Unlock(front,NULL));
+    DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0x2478ac};
+    OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    CHECK(IDirectDrawSurface_Release(front)==0);
+    OK(IDirectDraw_RestoreDisplayMode(dd));
+    puts("PASS minimized startup, deferred fullscreen and RGB fill");
+    return 1;
+}
+
 static int indexed(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_SetDisplayMode(dd,320,200,8));
     if (IsWindowVisible(win)) CHECK(covers_monitor(win));
@@ -92,6 +158,7 @@ static int indexed(HWND win,IDirectDraw *dd) {
     if (IsWindowVisible(win)) {
         CHECK(focus_cycle(win,front,back));
         CHECK(test_process_activation(win,front,back));
+        CHECK(minimize_chain(win,front,back));
     }
     OK(IDirectDrawSurface_Flip(front,back,DDFLIP_WAIT));
     OK(IDirectDrawSurface_Lock(back,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
@@ -138,6 +205,11 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_RestoreDisplayMode(dd));
     CHECK(GetWindowRect(win,&after) && EqualRect(&before,&after));
     CHECK(GetWindowLongW(win,GWL_STYLE)==style && GetWindowLongW(win,GWL_EXSTYLE)==ex);
+    if (style & WS_VISIBLE) {
+        CHECK(minimized_start(win,dd));
+        CHECK(GetWindowRect(win,&after) && EqualRect(&before,&after));
+        CHECK(GetWindowLongW(win,GWL_STYLE)==style && GetWindowLongW(win,GWL_EXSTYLE)==ex);
+    }
     OK(IDirectDraw_SetDisplayMode(dd,640,480,16));
     if (style & WS_VISIBLE) CHECK(covers_monitor(win));
     OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));

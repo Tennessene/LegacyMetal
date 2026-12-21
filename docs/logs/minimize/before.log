@@ -1,0 +1,6 @@
+PASS cross-process loss, locked back buffer and foreground restoration
+No drawable presentation timestamp (callback timeout, 1470x956)
+FAIL virtual IDirectDrawSurface_Restore(front) 80004005
+FAIL virtual 148 minimize_chain(win,front,back)
+FAIL virtual 172 indexed(win,dd)
+FAIL probe

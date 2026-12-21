@@ -41,10 +41,12 @@ struct FullscreenWindow {
         if (changing) return false;
         if (window) return window==target;
         if (!IsWindow(target)) return false;
-        if (!IsWindowVisible(target)) return true;
+        // A minimized window has no usable client. Defer placement until
+        // Restore publishes the primary after the game reopens its window.
+        if (!IsWindowVisible(target) || IsIconic(target)) return true;
         style=GetWindowLongW(target,GWL_STYLE);
         extended=GetWindowLongW(target,GWL_EXSTYLE);
-        if (style & (WS_CHILD|WS_MINIMIZE|WS_MAXIMIZE)) return false;
+        if (style & (WS_CHILD|WS_MAXIMIZE)) return false;
         MONITORINFO info{};
         info.cbSize=sizeof info;
         if (!GetWindowRect(target,&bounds) ||

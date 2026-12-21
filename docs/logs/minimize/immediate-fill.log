@@ -1,0 +1,14 @@
+PASS cross-process loss, locked back buffer and foreground restoration
+presented 63280.834826 1470x956 exact=1405320 first=ff352c23 upload=1024
+fullscreen client 1470x956 at 0,0
+PASS minimized indexed chain and retained front
+presented 63280.868159 1470x956 exact=1405320 first=ff08111a upload=65024
+PASS virtual indexed primary, palette-only redraw and flip
+presented 63280.901492 1470x956 exact=1405320 first=ff00ff00 upload=614400
+presented 63280.934826 1470x956 exact=1405320 first=ff563412 upload=921600
+presented 63280.968159 1470x956 exact=1405320 first=ff563412 upload=1228800
+fullscreen client 1470x956 at 0,0
+No drawable presentation timestamp (nonpositive time, 1470x956)
+FAIL virtual IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx) 80004005
+FAIL virtual 207 minimized_start(win,dd)
+FAIL probe

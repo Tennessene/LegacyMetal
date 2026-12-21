@@ -341,6 +341,15 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
 
 static bool submitFrame(Frame *f) {
     if (owner && owner != f->hwnd) return false;
+    if (f->op == LM_SUSPEND_VIEW) {
+        // A minimized Wine client can lose its presentation view. Keep its
+        // queue, upload slots, retained pixels and ownership for restoration.
+        if (view) {
+            closeView();
+            owner = f->hwnd;
+        }
+        return true;
+    }
     if (f->op == LM_RESET_PRIMARY) {
         // In-flight commands retain their resources. The next primary starts
         // with no readable history, but can reuse this window's view and queue.

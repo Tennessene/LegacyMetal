@@ -1,0 +1,8 @@
+PASS cross-process loss, locked back buffer and foreground restoration
+LegacyMetal drained=1
+LegacyMetal Apple M5 host=x86_64 verify=1
+No drawable presentation timestamp (nonpositive time, 1470x956)
+FAIL virtual IDirectDrawSurface_Restore(front) 80004005
+FAIL virtual 155 minimize_chain(win,front,back)
+FAIL virtual 179 indexed(win,dd)
+FAIL probe

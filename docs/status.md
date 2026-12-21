@@ -1,10 +1,11 @@
-# Session 30
+# Session 31
 
-[Visible presentation retest](compatibility.md#visible-presentation-retest) passed twice in separate bottles on CrossOver x86 and x64. Both paths verified the Stage 0 pattern and DirectDraw fullscreen flips, cross-process activation and restoration. The asynchronous x86 probe completed 140 submissions and drained.
+[Minimize and restore](compatibility.md#minimized-exclusive-windows) passed with settled Win32 transitions on CrossOver x86 and x64. The Metal view detaches during minimization. The renderer retains its queue and indexed pixels. A primary created while minimized waits for the first application draw after restoration.
 
-- Early attempts missed the first timestamp on x86 DirectDraw, x64 DirectDraw and x86 Stage 0. A size flush alone still produced a nonpositive timestamp on repeat. The host now also flushes the main thread’s pending view attachment before requesting the first drawable. No timing thresholds or pixel checks changed. The intermittent failure’s cause remains unproven.
-- Passed `make test hosts test-ddraw`, `make crossover`, `tools/audit.sh` and `make progress check-progress`. The independent offscreen and activation results are from Session 29. Next, test restoring a minimized exclusive window.
-- The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized, minimized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
+- Passed `make test hosts test-ddraw`, `make crossover`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
+- Retaining the old view timed out. Detaching only after reopening also missed a timestamp. The visible probes now exercise both minimize cases and check 55 full presentations and 26 updates per guest. Only the test harness waits for system animations.
+- An immediate color fill following deferred fullscreen placement can still lose its first presentation timestamp. Loss and restore remains partial. Next, test an immediate first draw against a signal that the resized view is ready.
+- The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.

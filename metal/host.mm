@@ -201,6 +201,15 @@ int main() {
         if (valid_frame(&reset)) return 31;
         reset.size=sizeof reset;
         auto activeQueue=queue;
+        Frame suspend=reset;
+        suspend.op=LM_SUSPEND_VIEW;
+        suspend.size++;
+        if (valid_frame(&suspend)) return 34;
+        suspend.size--;
+        auto retained=history;
+        if (!retained || handle(&suspend) || queue!=activeQueue || history!=retained ||
+            !readPrimary(&test.header) || test.pixels[0]!=0xffabcdef) return 35;
+        fprintf(stderr,"PASS view suspension preserves retained pixels and queue\n");
         if (handle(&reset) || history || lastFull || !reference.empty() ||
             !queue || queue!=activeQueue || !readPrimary(&test.header)) return 32;
         for (auto pixel : test.pixels) if (pixel!=0xff000000) return 33;
