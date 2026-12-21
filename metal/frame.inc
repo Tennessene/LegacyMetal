@@ -163,7 +163,9 @@ static id<MTLTexture> materialize(id<MTLCommandBuffer> cmd,const Frame &f) {
     desc.usage = MTLTextureUsageRenderTarget;
     auto texture = [device newTextureWithDescriptor:desc];
     if (!texture) return nil;
-    if (lastFull) {
+    // After readback, resize the retained client pixels instead of stretching
+    // the original upload again at the new dimensions.
+    if (!history && lastFull) {
         if (!draw(cmd,texture,lastFull->buffer,lastLayout,lastPalette,MTLLoadActionClear)) return nil;
     } else {
         auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -202,7 +204,9 @@ static bool readPrimary(Frame *f) {
         destinationOffset:0 destinationBytesPerRow:stride destinationBytesPerImage:stride*f->dest.height];
     [blit endEncoding];
     if (!completed(cmd)) return false;
-    remember(texture,cmd);
+    // The synchronous read finished without modifying the source upload.
+    // Preserve it for a matching full draw, including a palette-only change.
+    history = texture;
     for (unsigned y=0;y<f->dest.height;++y)
         memcpy((uint8_t *)f+f->offset+y*f->pitch,(uint8_t *)result.contents+y*stride,f->pitch);
     return true;

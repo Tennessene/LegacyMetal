@@ -58,6 +58,57 @@ static int colors(IDirectDrawSurface *primary, RECT r, const PALETTEENTRY *table
     return 1;
 }
 
+static int indexed_duplicate(IDirectDraw *dd,IDirectDrawSurface *primary,RECT full,
+                             IDirectDrawSurface *a,IDirectDrawSurface *converted,
+                             IDirectDrawPalette *original,const PALETTEENTRY *table) {
+    IDirectDrawSurface *alias=NULL;
+    IDirectDrawPalette *other=NULL,*attached=NULL;
+    PALETTEENTRY alt[256];
+    for (int i=0;i<256;i++) alt[i]=(PALETTEENTRY){41,(BYTE)(19+i),70,0};
+    OK(IDirectDraw_DuplicateSurface(dd,a,&alias));
+    OK(IDirectDrawSurface_GetPalette(alias,&attached));
+    CHECK(attached==original);
+    IDirectDrawPalette_Release(attached);
+    OK(IDirectDraw_CreatePalette(dd,DDPCAPS_8BIT|DDPCAPS_ALLOW256,alt,&other,NULL));
+    OK(IDirectDrawSurface_SetPalette(alias,other));
+    OK(IDirectDrawSurface_GetPalette(a,&attached));
+    CHECK(attached==original);
+    IDirectDrawPalette_Release(attached);
+
+    RECT area={0,0,W,H},one={0,0,1,1};
+    DWORD actual[W*H];
+    BYTE first=0;
+    for (int pass=0;pass<3;pass++) {
+        IDirectDrawSurface *src=pass==1 ? a : alias;
+        const PALETTEENTRY *colors=pass==1 ? table : alt;
+        OK(IDirectDrawSurface_Blt(converted,NULL,src,NULL,DDBLT_WAIT,NULL));
+        CHECK(read_colors(converted,area,actual));
+        for (int y=0;y<H;y++) for (int x=0;x<W;x++)
+            CHECK(actual[y*W+x]==rgb(colors[x||y ? index_at(x,y) : first]));
+        OK(IDirectDrawSurface_Blt(primary,&full,src,NULL,DDBLT_WAIT,NULL));
+        HDC dc=NULL;
+        OK(IDirectDrawSurface_GetDC(src,&dc));
+        PALETTEENTRY c=colors[first];
+        CHECK(GetPixel(dc,0,0)==RGB(c.peRed,c.peGreen,c.peBlue));
+        first=pass==0 ? 2 : pass==1 ? 3 : 0;
+        c=colors[first];
+        CHECK(SetPixelV(dc,0,0,RGB(c.peRed,c.peGreen,c.peBlue)));
+        OK(IDirectDrawSurface_ReleaseDC(src,dc));
+        IDirectDrawSurface *peer=src==a ? alias : a;
+        DDSURFACEDESC l={.dwSize=sizeof l};
+        OK(IDirectDrawSurface_Lock(peer,&one,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+        CHECK(*(BYTE *)l.lpSurface==first);
+        OK(IDirectDrawSurface_Unlock(peer,l.lpSurface));
+    }
+    OK(IDirectDrawSurface_SetPalette(alias,NULL));
+    CHECK(IDirectDrawSurface_Blt(converted,NULL,alias,NULL,0,NULL)==DDERR_NOPALETTEATTACHED);
+    OK(IDirectDrawSurface_Blt(converted,NULL,a,NULL,0,NULL));
+    CHECK(IDirectDrawPalette_Release(other)==0);
+    CHECK(IDirectDrawSurface_Release(alias)==0);
+    puts("PASS indexed duplicate independent palettes, alternating DC writes and XRGB32 conversion");
+    return 1;
+}
+
 static int exercise(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectDrawSurface *a,
                     IDirectDrawSurface *b,int project) {
     PALETTEENTRY table[256],read[256];
@@ -152,19 +203,23 @@ static int exercise(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirect
             BYTE index=index_at(x,y);
             CHECK(result[y*W+x]==(index==2 ? 0x987654 : rgb(table[index])));
         }
-        IDirectDrawSurface_Release(rgbSurface);
         puts("PASS indexed to XRGB32 keyed BltFast");
         RECT full;
         CHECK(GetClientRect(win,&full));
         OffsetRect(&full,origin.x,origin.y);
         OK(IDirectDrawSurface_Blt(primary,&full,a,NULL,DDBLT_WAIT,NULL));
         // A later palette edit cannot retroactively change a completed RGB blit.
-        OK(IDirectDrawPalette_SetEntries(pal,0,0,2,next));
+        // Keep all four colors distinct so GDI maps each write to one index.
+        PALETTEENTRY edit[2]={{119,18,204,0},{51,77,99,0}};
+        OK(IDirectDrawPalette_SetEntries(pal,0,0,2,edit));
         RECT one={origin.x,origin.y,origin.x+1,origin.y+1};
         OK(IDirectDrawSurface_Lock(primary,&one,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
         CHECK((*(DWORD *)l.lpSurface&0xffffff)==rgb(table[0]));
         OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
         puts("PASS palette snapshot after full stretch");
+        memcpy(table,edit,sizeof edit);
+        CHECK(indexed_duplicate(dd,primary,full,a,rgbSurface,pal,table));
+        IDirectDrawSurface_Release(rgbSurface);
     }
     OK(IDirectDrawSurface_SetPalette(b,pal));
     OK(IDirectDrawSurface_BltFast(b,0,0,a,NULL,DDBLTFAST_WAIT));

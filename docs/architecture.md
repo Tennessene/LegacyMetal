@@ -97,7 +97,7 @@ GetCaps validates both destinations before writing. The DX3, DX5, DX6 and DX7 la
 
 Version 5 adds a 64-bit content identifier as two 32-bit words. The PE resets it before any writable offscreen lock, copy or fill and on ReleaseDC. Flip rotates the stamp with the storage. The first full presentation after a write assigns a new identifier. A zero stamp prevents reuse.
 
-The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Palette edits only replace the inline table, so an unchanged index buffer can be reused. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A primary read or partial update materializes history and ends this reuse opportunity. Source writes still invalidate the whole upload.
+The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Palette edits only replace the inline table, so an unchanged index buffer can be reused. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A synchronous primary read saves a private texture while keeping the last full upload eligible for reuse. If the client resizes, the saved texture takes precedence when reconstructing the client so exposed pixels stay black. Partial updates end full-upload reuse. Source writes through any duplicate still invalidate the whole upload.
 
 ### Indexed and packed GDI access
 

@@ -1,0 +1,4 @@
+offscreen 0.000000 137x91 exact=12467 first=ff010203 upload=1030
+offscreen 0.000000 137x91 exact=12467 first=ff010203 upload=1024
+offscreen 0.000000 137x91 exact=12467 first=ff010203 upload=1030
+make: *** [verify-native] Error 32

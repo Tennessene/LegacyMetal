@@ -209,3 +209,11 @@ The [x86](logs/duplicates/ddraw-i386.log), [x64](logs/duplicates/ddraw-x86_64.lo
 The same project probes enumerate existing surfaces, select and exclude matches by dimensions and caps, cancel early and drop application references inside a callback. Each delivered surface follows the [DirectDraw enumeration reference rule](https://learn.microsoft.com/en-us/windows/win32/api/ddraw/nf-ddraw-idirectdraw7-enumsurfaces). CANBECREATED is unsupported. Native Windows parity remains unverified.
 
 Stage 0 passed on [x86](logs/duplicates/metal32.log) and [x64](logs/duplicates/metal64.log). See the [import audit](logs/duplicates/imports.log).
+
+## Indexed duplicates and primary readback
+
+The native Metal probe [reproduced the extra upload](logs/indexed-duplicates/native-before.log) after readback. The [updated probe](logs/indexed-duplicates/native-after.log) reads a pixel, enlarges the client and verifies both the old edge and the newly exposed black column. Reusing six unchanged indices after the read now transfers only the 1,024-byte palette.
+
+The initial [x86 GDI check](logs/indexed-duplicates/ambiguous.log) assigned identical RGB values to indices 1 and 3. Using distinct colors removes that ambiguity while retaining exact index comparisons. On [x86](logs/indexed-duplicates/ddraw-i386.log) and [x64](logs/indexed-duplicates/ddraw-x86_64.log), two surfaces share 13×5 indices and use different palettes. The test checks all 65 converted XRGB32 pixels on each pass. The first draw after readback uploads only the alternate palette. After each of two GDI writes, the next draw through the peer transfers 1,089 bytes. The byte counts measure data submitted to Metal, not frame rate.
+
+The [asynchronous probe](logs/indexed-duplicates/async.log) also checks the GDI and CPU results. RGB555, RGB565 and BGR24 tests write the final pixel through a duplicate and verify all 85 pixels through the original after releasing the writer. The [builtin control](logs/indexed-duplicates/control.log) uses a single surface for those writes because of its earlier duplication divergence. See [Stage 0 x86](logs/indexed-duplicates/metal32.log), [Stage 0 x64](logs/indexed-duplicates/metal64.log) and the [import audit](logs/indexed-duplicates/imports.log).

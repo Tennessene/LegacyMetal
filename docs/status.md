@@ -1,10 +1,11 @@
-# Session 34
+# Session 35
 
-[Shared offscreen duplicates and surface enumeration](compatibility.md#shared-offscreen-duplicates-and-surface-enumeration) passed on CrossOver x86 and x64. Both device versions expose DuplicateSurface and EnumSurfaces for existing surfaces.
+[Indexed duplicates and primary readback](compatibility.md#indexed-duplicates-and-primary-readback) passed on CrossOver x86 and x64. Both guests verified 58 full presentations and 26 partial updates. GDI writes through duplicates now have coverage for all five offscreen formats.
 
-- Passed `make test hosts test-ddraw`, `make windows`, `make crossover`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
-- The initial builtin x86 control failed the shared-write assertion. Its second run also showed independent pixels. The control now records this divergence. LegacyMetal still requires shared writes in both directions, independent keys and valid storage in both release orders.
-- Only XRGB32 duplicates were verified. Primary and flip-chain duplication are rejected. CANBECREATED and several device methods remain unsupported. Next, duplicate a narrow indexed surface, attach different palettes, alternate DC writes and check each conversion to XRGB32.
+- Passed `make test hosts test-ddraw`, `make windows`, `make crossover-offscreen`, `make crossover`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
+- The native regression initially failed with exit 32 because primary readback discarded a reusable upload. The host now preserves that upload and resizes from the saved client texture. The first visible and hidden x86 runs failed an exact GDI index check when two palette entries matched. Distinct test colors resolved the ambiguity.
+- Unchanged indices can survive primary reads and alternate palettes. Writes still invalidate the entire upload. Next, instrument a one-pixel offscreen write after a full draw and verify a bounded update against exact full-client pixels, including the same write through a duplicate.
+- The builtin x86 control showed independent pixels for DuplicateSurface in session 34. LegacyMetal requires shared pixels. Primary and flip-chain duplication and CANBECREATED enumeration remain unsupported.
 - DirectDraw 2 reports zero video memory. System-memory queries and VGA flags remain unsupported.
 - Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.

@@ -230,8 +230,21 @@ int main() {
         if (!valid_frame(&f) || !encodeFrame(&f,target,nil)) return 11;
         saved=cursor;
         if (!encodeFrame(&f,target,nil) || cursor!=saved) return 31;
+        struct { Frame header; uint32_t pixel; } readback = {
+            {LM_FRAME_VERSION,sizeof(readback),LM_READ,1,137,91,1,1,sizeof(Frame),4,1,
+             LM_XRGB32,{},{0,0,1,1},{},0,0},0
+        };
+        if (!valid_frame(&readback.header) || !readPrimary(&readback.header) ||
+            readback.pixel!=0xff010203) return 36;
+        // A read followed by a resize must preserve the old client intersection.
+        readback.header.width=138;
+        readback.header.dest.x=137;
+        if (!readPrimary(&readback.header) || readback.pixel!=0xff000000) return 37;
+        readback.header.dest.x=136;
+        if (!readPrimary(&readback.header) || readback.pixel!=0xffed0000) return 38;
         indexed.palette[1][0]=238;
         if (!encodeFrame(&f,target,nil) || cursor!=saved) return 32;
+        fprintf(stderr,"PASS indexed upload reused after primary readback\n");
         f.op=LM_PATCH;
         f.source={1,0,2,2};
         f.dest={2,3,7,5};

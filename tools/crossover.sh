@@ -30,17 +30,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=81
+        local targets=84
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=76
+            targets=79
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=55; fi
+        if [[ $label == ddraw-* ]]; then frames=58; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -83,6 +83,7 @@ run() {
     fi
     if [[ $label == ddraw-* || $label == async ]]; then
         test "$(grep -c 'PASS palette RGB 65 pixels' "$base/$label.log")" = 2
+        grep -q 'PASS indexed duplicate independent palettes, alternating DC writes and XRGB32 conversion' "$base/$label.log"
         grep -q 'PASS palette snapshot after full stretch' "$base/$label.log"
         grep -q 'PASS primary destination key' "$base/$label.log"
         grep -q 'PASS primary combined key overrides' "$base/$label.log"
@@ -104,10 +105,10 @@ run() {
     if [[ $label == ddraw-* ]]; then
         test "$(grep -c 'upload=0$' "$base/$label.log")" = 30
         test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
-        local full=offscreen edits=2 count=9 restored="" delayed=""
+        local full=offscreen edits=3 count=9 restored="" delayed=""
         if [[ $hidden == 0 ]]; then
             if [[ $offscreen == 0 ]]; then full=presented; fi
-            edits=5
+            edits=6
             count=14
             delayed=" first=ff2478ac first=ff215783"
             grep -q 'PASS minimized startup, deferred fullscreen and immediate RGB fill' "$base/$label.log"
@@ -137,7 +138,10 @@ run() {
         test "$(grep -c "^$update .*upload=132$" "$base/$label.log")" = 2
         grep -q "^$update .*upload=255$" "$base/$label.log"
         test "$(grep -c "^$update .*upload=170$" "$base/$label.log")" = 2
-        test "$(grep -c '^.*upload=1089$' "$base/$label.log")" = 3
+        test "$(grep -c '^.*upload=1089$' "$base/$label.log")" = 5
+        grep -q "^$full .*first=ff291346 upload=1024$" "$base/$label.log"
+        grep -q "^$full .*first=fff8630c upload=1089$" "$base/$label.log"
+        grep -q "^$full .*first=ff291646 upload=1089$" "$base/$label.log"
         if [[ $offscreen == 0 ]]; then
             test "$(grep -c '^presented .*first=ff173b58' "$base/$label.log")" = 1
         fi

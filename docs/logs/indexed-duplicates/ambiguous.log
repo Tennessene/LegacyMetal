@@ -1,0 +1,6 @@
+PASS palette snapshot after full stretch
+presented 84676.586744 652x476 exact=310352 first=ff291346 upload=1024
+presented 84676.620077 652x476 exact=310352 first=fff8630c upload=1089
+FAIL palette 100 *(BYTE *)l.lpSurface==first
+FAIL palette 219 indexed_duplicate(dd,primary,full,a,rgbSurface,pal,table)
+FAIL probe
