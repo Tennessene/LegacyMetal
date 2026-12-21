@@ -1,10 +1,10 @@
-# Session 32
+# Session 33
 
-[Immediate redraw after Restore](compatibility.md#immediate-redraw-after-restore) passed in two fresh CrossOver bottles on x86 and x64. The test no longer waits or processes messages after DirectDraw applies its deferred fullscreen placement. It still pumps messages during the earlier system minimize and reopen animations.
+[DirectDraw 2 device](compatibility.md#directdraw-2-device) passed discovery, identity, a video memory query and a cross-version blit on the builtin x86 control and LegacyMetal x86 and x64. The project also passed logical mode and refresh validation through version 2 with version 1 readback.
 
-- Passed `make test hosts test-ddraw`, `make crossover` twice, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
-- The x64 first fill missed its timestamp despite a matching 1470×956 layer size. Waiting for a single callback also failed. Two focused runs stopped on foreground or minimize preconditions. The final implementation waits through a complete refresh interval only on reattachment. Both full runs passed with the original pixel and timestamp checks.
-- Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested. Next, verify DirectDraw 2 discovery through QueryInterface and shared COM identity.
+- Passed `make test hosts test-ddraw`, `make windows`, `make crossover`, `make crossover-offscreen`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`. No new test failures.
+- DirectDraw 2 remains partial. Video memory is reported as zero, system-memory queries and VGA flags are unsupported, and both device versions still lack methods including DuplicateSurface and EnumSurfaces. Next, test DuplicateSurface on an x86 system-memory surface, including shared writes and release order.
+- Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.

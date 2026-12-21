@@ -218,7 +218,18 @@ struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette
 };
 static_assert(sizeof(PALETTEENTRY)*256==LM_PALETTE_BYTES);
 
-struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
+struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
+    // Both SDK vtables share the original device's IUnknown and lifetime.
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
+        if (id!=IID_IDirectDraw2) return Object::QueryInterface(id,out);
+        if (!out) return E_POINTER;
+        *out=static_cast<IDirectDraw2 *>(this);
+        AddRef();
+        return S_OK;
+    }
+    ULONG WINAPI AddRef() override { return Object::AddRef(); }
+    ULONG WINAPI Release() override { return Object::Release(); }
+
     HWND hwnd = nullptr;
     Surface *primary = nullptr;
     Mode mode{};
@@ -376,6 +387,11 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
         return DD_OK;
     }
     HRESULT WINAPI SetDisplayMode(DWORD width,DWORD height,DWORD bits) override {
+        return SetDisplayMode(width,height,bits,0,0);
+    }
+    HRESULT WINAPI SetDisplayMode(DWORD width,DWORD height,DWORD bits,DWORD refresh,DWORD flags) override {
+        if (flags & ~DDSDM_STANDARDVGAMODE) return DDERR_INVALIDPARAMS;
+        if (flags) return DDERR_UNSUPPORTED;
         if (!exclusive) return DDERR_NOEXCLUSIVEMODE;
         if (fullscreen.changing) return DDERR_SURFACEBUSY;
         if (!width || !height || width>LM_MAX_DIM || height>LM_MAX_DIM) return DDERR_INVALIDMODE;
@@ -387,15 +403,27 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw> {
             case 32: format=LM_XRGB32; break;
             default: return DDERR_INVALIDMODE;
         }
+        if (refresh) {
+            DWORD current=0;
+            if (FAILED(GetMonitorFrequency(&current)) || refresh!=current) return DDERR_INVALIDMODE;
+        }
         if (mode.width==width && mode.height==height && mode.format==format) return DD_OK;
         if (primary) return DDERR_SURFACEBUSY;
-        DWORD hz=0;
-        GetMonitorFrequency(&hz);
+        DWORD hz=refresh;
+        if (!hz) GetMonitorFrequency(&hz);
         if (!fullscreen.enter(hwnd)) return DDERR_UNSUPPORTED;
         mode={width,height,format,hz};
         return DD_OK;
     }
     STUB(WaitForVerticalBlank,DWORD,HANDLE)
+    HRESULT WINAPI GetAvailableVidMem(DDSCAPS *caps,DWORD *total,DWORD *available) override {
+        if (!caps || (!total && !available)) return DDERR_INVALIDPARAMS;
+        if (caps->dwCaps & DDSCAPS_SYSTEMMEMORY) return DDERR_UNSUPPORTED;
+        // GetCaps advertises no video heap. Surface storage is system memory.
+        if (total) *total=0;
+        if (available) *available=0;
+        return DD_OK;
+    }
 };
 
 Palette::Palette(Draw *draw,DWORD caps) : flags(caps), parent(draw) { parent->AddRef(); }

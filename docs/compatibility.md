@@ -191,3 +191,11 @@ For startup while minimized, the probes checked deferred fullscreen placement, z
 The [x64 geometry trace](logs/refresh/geometry.log) recorded matching layer and presentation bounds while the first color fill missed its timestamp. [One display callback](logs/refresh/one-callback.log) also left an intermittent failure. The restored view now waits through one complete display interval before acquiring its first drawable on the tested host.
 
 The [control](logs/refresh/control.log), [Stage 0 x86](logs/refresh/metal32.log), [Stage 0 x64](logs/refresh/metal64.log), [DirectDraw x86](logs/refresh/ddraw-i386.log), [DirectDraw x64](logs/refresh/ddraw-x86_64.log) and [asynchronous x86](logs/refresh/async.log) passed on CrossOver 26.3 and Apple M5. A [second fresh bottle](logs/refresh/repeat.log) repeated the passes. Both DirectDraw guests verified 55 full presentations and 26 updates per run. Each logged two completed refresh waits, one per restored view. The startup case verified zeroed storage and a first fill of 0x2478ac without pumping messages or sleeping between Restore and Blt. Minimize and reopen animations still have time to settle before Restore.
+
+## DirectDraw 2 device
+
+The [builtin x86 control](logs/device2/control.log), [x86](logs/device2/ddraw-i386.log), [x64](logs/device2/ddraw-x86_64.log) and [asynchronous x86](logs/device2/async.log) probes round-trip between device versions, compare IUnknown pointers and query video memory. After releasing the version 2 interface, they copy a pixel from its offscreen surface into a version 1 surface and read it back.
+
+Both LegacyMetal guests set a logical 640×480 RGB565 mode through version 2, select the current refresh rate, reject an unavailable rate and unsupported flags, then verify the unchanged mode through version 1. The control skips mode changes. The project checks zero reported video memory against GetCaps and rejects system-memory queries. No physical refresh change, VGA emulation or video-memory allocation was tested. Shared unsupported device methods remain open.
+
+Stage 0 also passed on [x86](logs/device2/metal32.log) and [x64](logs/device2/metal64.log). See the [import audit](logs/device2/imports.log).

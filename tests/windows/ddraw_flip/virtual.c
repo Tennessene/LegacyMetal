@@ -182,6 +182,21 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     CHECK(IDirectDraw_SetDisplayMode(dd,0,480,16)==DDERR_INVALIDMODE);
     CHECK(IDirectDraw_SetDisplayMode(dd,640,480,12)==DDERR_INVALIDMODE);
     CHECK(indexed(win,dd));
+    IDirectDraw2 *two=NULL;
+    OK(IDirectDraw_QueryInterface(dd,&IID_IDirectDraw2,(void **)&two));
+    DWORD hz=0;
+    OK(IDirectDraw2_GetMonitorFrequency(two,&hz));
+    OK(IDirectDraw2_SetDisplayMode(two,640,480,16,0,0));
+    OK(IDirectDraw2_SetDisplayMode(two,640,480,16,hz,0));
+    CHECK(IDirectDraw2_SetDisplayMode(two,640,480,16,hz+1,0)==DDERR_INVALIDMODE);
+    CHECK(IDirectDraw2_SetDisplayMode(two,320,200,8,0,2)==DDERR_INVALIDPARAMS);
+    CHECK(IDirectDraw2_SetDisplayMode(two,320,200,8,0,DDSDM_STANDARDVGAMODE)==DDERR_UNSUPPORTED);
+    DDSURFACEDESC shared={.dwSize=sizeof shared};
+    OK(IDirectDraw_GetDisplayMode(dd,&shared));
+    CHECK(shared.dwWidth==640 && shared.dwHeight==480 && shared.dwRefreshRate==hz &&
+          shared.ddpfPixelFormat.dwRGBBitCount==16);
+    IDirectDraw2_Release(two);
+    puts("PASS DirectDraw 2 shared logical mode, refresh and flags");
     for (int bits=16;bits<=32;bits+=8) {
         OK(IDirectDraw_SetDisplayMode(dd,640,480,bits));
         DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS};

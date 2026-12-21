@@ -1,6 +1,6 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Games can enumerate the primary adapter, query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. All five offscreen formats and the windowed primary client support GDI drawing. Exclusive DirectDraw modes use a borderless monitor-sized window and preserve the desktop resolution. Indexed primaries redraw on palette edits. Windowed RGB blits retain their original colors. This is an early development build. Games, other DirectDraw revisions, Direct3D and Glide still need work.
+LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Early DirectDraw 2 support shares the DirectDraw 1 device, surfaces and logical display mode. Games can enumerate the primary adapter, query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. All five offscreen formats and the windowed primary client support GDI drawing. Exclusive DirectDraw modes use a borderless monitor-sized window and preserve the desktop resolution. Indexed primaries redraw on palette edits. Windowed RGB blits retain their original colors. This is an early development build. Games, other DirectDraw revisions, Direct3D and Glide still need work.
 
 <!-- progress:start -->
 ## Implementation progress
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
 
-Session 32 verified immediate post-restore fills on x86 and x64 in two fresh CrossOver bottles. The Metal view waits one refresh interval on reattachment. General loss and restore remains partial.
+Session 33 verified DirectDraw 2 discovery, shared COM identity, video memory queries, cross-version blits and logical mode selection on CrossOver x86 and x64. Both device versions still have unsupported methods.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
