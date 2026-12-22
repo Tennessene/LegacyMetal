@@ -1,54 +1,54 @@
 {
   "schema": 1,
-  "session": "Session 35 verified Metal upload reuse after primary readback, independent palettes on shared indexed surfaces and GDI writes through packed duplicates on CrossOver x86 and x64. Source writes still invalidate the entire upload.",
+  "session": "Session 36 replaced full source uploads with bounded updates after small locks, fills and copies, verified on CrossOver x86 and x64 through bridge v6. GDI writes and flip chains still upload the full source.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-21T03:23:28+00:00"
+      "recorded": "2026-12-22T02:37:10+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-21T03:23:19+00:00"
+      "recorded": "2026-12-22T02:36:15+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-21T03:23:19+00:00"
+      "recorded": "2026-12-22T02:36:36+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-21T03:24:28+00:00"
+      "recorded": "2026-12-22T02:38:07+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-21T03:24:28+00:00"
+      "recorded": "2026-12-22T02:38:07+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-21T03:24:28+00:00"
+      "recorded": "2026-12-22T02:38:07+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-21T03:24:28+00:00"
+      "recorded": "2026-12-22T02:38:07+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-21T03:24:28+00:00"
+      "recorded": "2026-12-22T02:38:07+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-21T03:24:28+00:00"
+      "recorded": "2026-12-22T02:38:07+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-21T03:24:28+00:00"
+      "recorded": "2026-12-22T02:38:07+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-21T03:23:43+00:00"
+      "recorded": "2026-12-22T02:37:02+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-21T03:25:04+00:00"
+      "recorded": "2026-12-22T02:38:39+00:00"
     }
   },
   "milestones": [
@@ -418,7 +418,9 @@
         },
         {
           "name": "Dirty rectangles and staging readback",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/bounded/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Compare exact pixels and HRESULTs for supported operations",
@@ -570,6 +572,12 @@
           "name": "Reuse indexed Metal uploads across palette-only updates",
           "state": "done",
           "evidence": "docs/logs/palette-reuse/ddraw-i386.log",
+          "check": "crossover-offscreen"
+        },
+        {
+          "name": "Bounded source uploads after small locks, fills and copies",
+          "state": "done",
+          "evidence": "docs/logs/bounded/private-i386.log",
           "check": "crossover-offscreen"
         }
       ]

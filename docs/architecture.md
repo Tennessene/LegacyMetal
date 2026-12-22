@@ -95,9 +95,19 @@ GetCaps validates both destinations before writing. The DX3, DX5, DX6 and DX7 la
 
 ### Full-client upload reuse
 
-Version 5 adds a 64-bit content identifier as two 32-bit words. The PE resets it before any writable offscreen lock, copy or fill and on ReleaseDC. Flip rotates the stamp with the storage. The first full presentation after a write assigns a new identifier. A zero stamp prevents reuse.
+Version 5 adds a 64-bit content identifier as two 32-bit words. The PE clears it before any writable offscreen lock, copy or fill and on ReleaseDC. Flip rotates the stamp with the storage. The first full presentation after a write assigns a new identifier. A zero stamp prevents reuse.
 
-The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Palette edits only replace the inline table, so an unchanged index buffer can be reused. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A synchronous primary read saves a private texture while keeping the last full upload eligible for reuse. If the client resizes, the saved texture takes precedence when reconstructing the client so exposed pixels stay black. Partial updates end full-upload reuse. Source writes through any duplicate still invalidate the whole upload.
+The Metal host reuses only the preceding full upload with identical content, source dimensions and format. Palette edits only replace the inline table, so an unchanged index buffer can be reused. A reused upload remains immutable. The same serial command queue reads it again, and its latest command protects the slot from overwrite. A synchronous primary read saves a private texture while keeping the last full upload eligible for reuse. If the client resizes, the saved texture takes precedence when reconstructing the client so exposed pixels stay black. Partial updates end full-upload reuse. Source writes through any duplicate share one stamp and one written region.
+
+### Bounded source uploads
+
+Version 6 adds a base identifier and a dirty box to the frame. When stamped content is written, the PE moves the current stamp to the base and records the locked, filled or copied rectangle. Later writes grow one bounding box until the next stamp. GDI writes have no known extent, so they clear the base and the whole source uploads again. The region lives in shared storage, which covers duplicates and follows a flip.
+
+If the base matches the retained upload in dimensions and format, the host copies one contiguous run of packed bytes, from the first changed pixel to the last, into the next upload slot. A blit in the same command buffer applies it to the retained buffer before the draw. The CPU never writes to a buffer that is in flight. Copies round outward to four bytes as macOS requires. A tall, narrow or widely separated edit therefore also uploads the unchanged pixels between its rows.
+
+Any mismatch uploads the full source. That covers another source, an intervening partial client draw, a primary reset and a version that never reached the host. The host forgets the retained identifier while a bounded update is outstanding and restores it on success, so a failed submission cannot serve as a base.
+
+The box relies on the DirectDraw rule that callers write only inside the rectangle they locked. A game that breaks it could show stale pixels until the next full upload. No game has been tested for this.
 
 ### Indexed and packed GDI access
 
@@ -119,7 +129,7 @@ DirectDrawEnumerateA/W and DirectDrawEnumerateExA/W expose one primary device wi
 
 ### Primary replacement
 
-The DirectDraw object keeps its bridge module and Metal view while the same HWND is in use. Releasing the primary sends the header-only v5 LM_RESET_PRIMARY operation. It forgets the last upload, retained texture and verification pixels. The existing queue, pipelines and upload slots survive. In-flight slots still wait before reuse. Changing HWND or releasing the device drains and detaches. An older v5 host that rejects reset falls back to detaching. Use matching builds to get the fix.
+The DirectDraw object keeps its bridge module and Metal view while the same HWND is in use. Releasing the primary sends the header-only LM_RESET_PRIMARY operation. It forgets the last upload, retained texture and verification pixels. The existing queue, pipelines and upload slots survive. In-flight slots still wait before reuse. Changing HWND or releasing the device drains and detaches. A failed reset falls back to detaching. The PE and host must come from matching builds.
 
 ### Logical primary activation
 

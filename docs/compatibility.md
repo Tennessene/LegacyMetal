@@ -217,3 +217,21 @@ The native Metal probe [reproduced the extra upload](logs/indexed-duplicates/nat
 The initial [x86 GDI check](logs/indexed-duplicates/ambiguous.log) assigned identical RGB values to indices 1 and 3. Using distinct colors removes that ambiguity while retaining exact index comparisons. On [x86](logs/indexed-duplicates/ddraw-i386.log) and [x64](logs/indexed-duplicates/ddraw-x86_64.log), two surfaces share 13×5 indices and use different palettes. The test checks all 65 converted XRGB32 pixels on each pass. The first draw after readback uploads only the alternate palette. After each of two GDI writes, the next draw through the peer transfers 1,089 bytes. The byte counts measure data submitted to Metal, not frame rate.
 
 The [asynchronous probe](logs/indexed-duplicates/async.log) also checks the GDI and CPU results. RGB555, RGB565 and BGR24 tests write the final pixel through a duplicate and verify all 85 pixels through the original after releasing the writer. The [builtin control](logs/indexed-duplicates/control.log) uses a single surface for those writes because of its earlier duplication divergence. See [Stage 0 x86](logs/indexed-duplicates/metal32.log), [Stage 0 x64](logs/indexed-duplicates/metal64.log) and the [import audit](logs/indexed-duplicates/imports.log).
+
+## Bounded source uploads
+
+CrossOver 26.3 on Apple M5, in disposable win10_64 bottles. A probe edits a 16×8 XRGB32 source and redraws the full client after each step. The [previous runtime](logs/bounded/before.log) produced correct pixels but copied all 512 bytes after every edit.
+
+| Step before the full draw | Before | After |
+| --- | ---: | ---: |
+| One pixel | 512 | 4 |
+| One pixel through a duplicate | 512 | 4 |
+| Two distant pixels, one through each duplicate | 512 | 312 |
+| 4×2 fill | 512 | 80 |
+| One pixel after primary readback | 512 | 4 |
+| One pixel after drawing another source | 512 | 512 |
+| One pixel through GDI | 512 | 512 |
+
+Unchanged draws and read-only locks still copy nothing. Visible [x86](logs/bounded/ddraw-i386.log) and [x64](logs/bounded/ddraw-x86_64.log) runs each verified 70 full presentations and 26 partial updates. Hidden [x86](logs/bounded/private-i386.log) and [x64](logs/bounded/private-x86_64.log) and activation [x86](logs/bounded/activation-i386.log) and [x64](logs/bounded/activation-x86_64.log) runs matched the same sizes. The [asynchronous x86](logs/bounded/async.log) run checked the resulting pixels through primary readback. Stage 0 passed on [x86](logs/bounded/metal32.log) and [x64](logs/bounded/metal64.log). See the [builtin control](logs/bounded/control.log) and [import audit](logs/bounded/imports.log).
+
+The [native ARM64 test](logs/bounded/native.log) covers all five formats, unaligned rows, palette-only edits, rejected and abandoned versions, alternating sources, a partial client draw, a primary reset and 200 randomized draws per format, most still in flight. These are transfer sizes. Frame time was not compared.
