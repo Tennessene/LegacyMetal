@@ -5,7 +5,8 @@
 - Passed `make test hosts test-ddraw` and the Direct3D 9 suites on the three engines, hidden and visible. The hidden DirectDraw suites pass as well, and its visible ones were not rerun.
 - Blood splats are decals and were turned off as well. With decals on, the owner sees alien blood.
 - Halo's low settings are [its own defaults](compatibility.md#halo-combat-evolved) and do not depend on the graphics card that LegacyMetal reports.
-- Next, measure speed, and try fullscreen and the other two engines.
+- Measured [Halo's speed](compatibility.md#halo-combat-evolved) with its own benchmark. LegacyMetal averages 49 to 52 frames per second and CrossOver's own Direct3D 38.
+- Next, try fullscreen and the other two engines, and find out what the Windows side costs.
 
 # Session 61
 

@@ -1,0 +1,13 @@
+Halo 1.0.10 -timedemo on CrossOver, Apple M5 on battery, window 800x600, no vsync, 4700 frames, December 22, 2026, in the order run.
+Specular, shadows and decals on. Halo reports particles off and medium textures for its benchmark.
+LegacyMetal 1: 49.08 fps, 6.056 s in 14 frames below 5 fps, 28% of the time below 30 fps
+CrossOver's own 1, disturbed by a click, not counted: 25.21 fps, 63.218 s in 15 frames below 5 fps, 58% of the time below 30 fps
+CrossOver's own 2: 38.16 fps, 3.398 s in 10 frames below 5 fps, 37% of the time below 30 fps
+LegacyMetal 2: 51.84 fps, 3.373 s in 10 frames below 5 fps, 24% of the time below 30 fps
+LegacyMetal 3, with timers: 50.88 fps, 3.394 s in 10 frames below 5 fps, 25% of the time below 30 fps
+Timers of the third LegacyMetal run:
+lap shader n=145 total=0.01s most=0ms
+lap pipeline n=154 total=0.02s most=0ms
+lap drawable n=3921 total=0.09s most=1ms
+lap ahead n=4702 total=0.00s most=0ms
+lap batch n=57179 total=3.85s most=16ms
