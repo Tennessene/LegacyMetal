@@ -548,11 +548,12 @@ Session 63 built the calls that the list above still named. They run on CrossOve
 | Rounded triangles, coordinates that wrap around | Lists, indices, both pipelines, clip planes | Has neither |
 
 - Halo's old mode uses ProcessVertices to pose its characters. The rifle, the soldiers and dropped weapons now [appear](logs/halo/old-pipeline.log). It hands over a layout that is not on the screen, so a shader's places must stay as they are. That was found in the game, not in the documentation.
-- Speed was only measured with macOS in low power mode, which halves it. Halo's benchmark [averaged](logs/halo/low-power.log) 22 frames per second with this build and 23 with the one before, one run each. The old mode averaged 15. Without low power mode the new build is not measured yet.
+- Speed was only measured with macOS in low power mode, which halves it. Halo's benchmark [averaged](logs/halo/low-power.log) 22 frames per second with this build and 23 with the one before, one run each. The old mode averaged 15, and 23 since ProcessVertices no longer waits. Without low power mode the new build is not measured yet.
+- Halo covers the game with shaders that Stage 2 asks for. It covers the old pipeline only in part. Even with -useff, [209 of 223 kinds of draws](logs/halo/pipelines.log) use a vertex shader, and only 14 are fixed on both sides.
 - In Halo's old mode the figures look darker than in its normal one. Its shader makes no normals for them, so light has little to work with. Whether real Windows shows them the same is not known.
 - There was no real Windows to compare with. Where Wine lacks a feature, only the documentation and our own calculation stand behind the result.
 - The documentation does not say which edge of a patch each segment number means. LegacyMetal starts at the first row and goes around. This only shows when the numbers differ.
-- Patches, rounded triangles and wrapped coordinates are worked out on the processor. ProcessVertices and wrapped coordinates also wait for the graphics card, so many such calls in a picture are slow.
+- Patches, rounded triangles and wrapped coordinates are worked out on the processor. Wrapped coordinates also wait for the graphics card, so many such draws in a picture are slow. ProcessVertices only waits when the program reads the result, or when the target has small number types, needs copied values or is shared.
 - Rounded triangles work when a program uses them, but they are not reported as available, since they are slow and later cards did not have them.
 
 Left out, with the reason:

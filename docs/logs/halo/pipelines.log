@@ -1,0 +1,6 @@
+Kinds of draws that Halo 1.0.10 makes up to the first checkpoint, from LEGACYMETAL_TRACE=1, December 22, 2026.
+                              normal mode   -useff
+vertex and pixel shader                30        0
+vertex shader, fixed pixels           211      209
+fixed vertices, pixel shader            1        0
+fixed on both sides                     5       14

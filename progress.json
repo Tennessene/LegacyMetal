@@ -4,7 +4,7 @@
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T21:39:55+00:00"
+      "recorded": "2026-12-22T22:54:30+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -72,7 +72,7 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T21:32:13+00:00"
+      "recorded": "2026-12-22T22:55:12+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
@@ -84,15 +84,15 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T21:40:38+00:00"
+      "recorded": "2026-12-22T22:55:48+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T21:41:32+00:00"
+      "recorded": "2026-12-22T22:56:43+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T21:40:25+00:00"
+      "recorded": "2026-12-22T22:55:35+00:00"
     }
   },
   "milestones": [

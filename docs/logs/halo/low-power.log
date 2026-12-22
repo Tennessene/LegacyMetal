@@ -3,3 +3,4 @@ macOS low power mode on in all three runs. Without it, the earlier build average
 Build of session 63: 22.14 fps, 19.230 s in 33 frames below 5 fps
 Build of session 62: 23.39 fps
 Build of session 63 with -useff: 14.68 fps, 14.366 s in 32 frames below 5 fps
+The same with -useff after ProcessVertices stopped waiting: 23.26 fps, 7.983 s in 18 frames below 5 fps
