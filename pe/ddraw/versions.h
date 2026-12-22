@@ -272,7 +272,7 @@ struct DrawView : I {
     HRESULT WINAPI GetMonitorFrequency(DWORD *out) override { return core->GetMonitorFrequency(out); }
     HRESULT WINAPI GetScanLine(DWORD *out) override { return core->GetScanLine(out); }
     HRESULT WINAPI GetVerticalBlankStatus(BOOL *out) override { return core->GetVerticalBlankStatus(out); }
-    HRESULT WINAPI Initialize(GUID *) override { return DDERR_ALREADYINITIALIZED; }
+    HRESULT WINAPI Initialize(GUID *guid) override { return core->Initialize(guid); }
     HRESULT WINAPI RestoreDisplayMode() override { return core->RestoreDisplayMode(); }
     HRESULT WINAPI SetCooperativeLevel(HWND w,DWORD f) override { return core->SetCooperativeLevel(w,f); }
     HRESULT WINAPI SetDisplayMode(DWORD w,DWORD h,DWORD bits,DWORD hz,DWORD f) override {

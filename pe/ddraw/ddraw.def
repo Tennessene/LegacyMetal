@@ -7,3 +7,5 @@ EXPORTS
     DirectDrawEnumerateExA @10
     DirectDrawEnumerateExW @11
     DirectDrawEnumerateW @12
+    DllCanUnloadNow PRIVATE
+    DllGetClassObject PRIVATE

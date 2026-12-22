@@ -34,8 +34,8 @@ int test_caps(IDirectDraw *dd,int project) {
         CHECK(driver.ddsOldCaps.dwCaps==driver.ddsCaps.dwCaps);
         CHECK(driver.ddsCaps.dwCaps&DDSCAPS_OFFSCREENPLAIN);
         CHECK(!(driver.dwCaps&(DDCAPS_3D|DDCAPS_OVERLAY|DDCAPS_BLTFOURCC)));
-        CHECK(!(driver.ddsCaps.dwCaps&(DDSCAPS_VIDEOMEMORY|DDSCAPS_TEXTURE|DDSCAPS_OVERLAY)));
-        CHECK(!n && !driver.dwVidMemTotal && !driver.dwVidMemFree);
+        CHECK(!(driver.ddsCaps.dwCaps&(DDSCAPS_TEXTURE|DDSCAPS_OVERLAY)));
+        CHECK(!n && driver.dwVidMemTotal && driver.dwVidMemFree<=driver.dwVidMemTotal);
         CHECK(IDirectDraw_GetFourCCCodes(dd,NULL,NULL)==DDERR_INVALIDPARAMS);
         software.dwSize=sizeof software-1;
         CHECK(IDirectDraw_GetCaps(dd,&driver,&software)==DDERR_INVALIDPARAMS);

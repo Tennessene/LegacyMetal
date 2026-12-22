@@ -181,7 +181,13 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         }
         return DD_OK;
     }
-    STUB(Initialize,IDirectDraw *,DWORD)
+    bool ready = true; // COM hands out objects that still need Initialize
+    HRESULT WINAPI Initialize(IDirectDraw *,DWORD flags) override {
+        if (ready) return DDERR_ALREADYINITIALIZED;
+        if (flags) return DDERR_INVALIDPARAMS;
+        ready = true;
+        return DD_OK;
+    }
     HRESULT WINAPI IsClipListChanged(BOOL *out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         if (hwnd) {
@@ -326,6 +332,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     HRESULT WINAPI SetCooperativeLevel(HWND window, DWORD flags) override {
         // Display modes are logical and rendering leaves the FPU alone, so these need no work.
         // MULTITHREADED concerns Direct3D calls, which do not exist yet.
+        if (!ready) return DDERR_NOTINITIALIZED;
         constexpr DWORD hints=DDSCL_ALLOWREBOOT|DDSCL_ALLOWMODEX|DDSCL_NOWINDOWCHANGES|
                               DDSCL_FPUSETUP|DDSCL_FPUPRESERVE|DDSCL_MULTITHREADED;
         const DWORD level=flags & ~hints;
@@ -381,6 +388,10 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     }
     HRESULT WINAPI EnumSurfaces(DWORD,DDSURFACEDESC *,void *,LPDDENUMSURFACESCALLBACK) override;
     HRESULT WINAPI FlipToGDISurface() override;
+    // Surfaces live in ordinary memory, but some programs refuse to start without video
+    // memory. Report the amount of a good period card and count what surfaces ask for.
+    static constexpr DWORD videoMemory=64u<<20;
+    DWORD freeVideoMemory() const;
     HRESULT WINAPI GetCaps(DDCAPS *driver,DDCAPS *software) override {
         auto valid=[](const DDCAPS *out) {
             return !out || out->dwSize==sizeof(DDCAPS_DX3) || out->dwSize==sizeof(DDCAPS_DX5) ||
@@ -404,7 +415,9 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
             caps.dwRops[code/32] |= 1u<<code%32;
             caps.dwSSBRops[code/32] |= 1u<<code%32;
         }
-        caps.ddsOldCaps.dwCaps=caps.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE|DDSCAPS_SYSTEMMEMORY|
+        caps.dwVidMemTotal=videoMemory;
+        caps.dwVidMemFree=freeVideoMemory();
+        caps.ddsOldCaps.dwCaps=caps.ddsCaps.dwCaps=DDSCAPS_VIDEOMEMORY|DDSCAPS_LOCALVIDMEM|DDSCAPS_PRIMARYSURFACE|DDSCAPS_SYSTEMMEMORY|
             DDSCAPS_OFFSCREENPLAIN|DDSCAPS_COMPLEX|DDSCAPS_FLIP|DDSCAPS_FRONTBUFFER|DDSCAPS_BACKBUFFER;
         for (auto out : {driver,software}) if (out) {
             caps.dwSize=out->dwSize;
@@ -470,7 +483,18 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         *out=beam().blanking();
         return DD_OK;
     }
-    HRESULT WINAPI Initialize(GUID *) override { return DDERR_ALREADYINITIALIZED; }
+    bool ready = true; // COM hands out objects that still need Initialize
+    // The two reserved values pick a hardware or emulated device. There is only one here.
+    static bool knownDevice(GUID *guid) {
+        auto choice=reinterpret_cast<ULONG_PTR>(guid);
+        return !choice || choice==DDCREATE_HARDWAREONLY || choice==DDCREATE_EMULATIONONLY;
+    }
+    HRESULT WINAPI Initialize(GUID *guid) override {
+        if (ready) return DDERR_ALREADYINITIALIZED;
+        if (!knownDevice(guid)) return DDERR_INVALIDDIRECTDRAWGUID;
+        ready=true;
+        return DD_OK;
+    }
     HRESULT WINAPI RestoreDisplayMode() override {
         if (fullscreen.changing || (mode.width && primaryBusy())) return DDERR_SURFACEBUSY;
         if (!fullscreen.restore()) return DDERR_GENERIC;
@@ -528,9 +552,8 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     HRESULT WINAPI GetAvailableVidMem(DDSCAPS *caps,DWORD *total,DWORD *available) override {
         if (!caps || (!total && !available)) return DDERR_INVALIDPARAMS;
         if (caps->dwCaps & DDSCAPS_SYSTEMMEMORY) return DDERR_UNSUPPORTED;
-        // GetCaps advertises no video heap. Surface storage is system memory.
-        if (total) *total=0;
-        if (available) *available=0;
+        if (total) *total=videoMemory;
+        if (available) *available=freeVideoMemory();
         return DD_OK;
     }
 };
@@ -609,6 +632,9 @@ struct SurfacePixels {
 static HRESULT readFormat(const DDPIXELFORMAT &p,DWORD &format) {
     if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
     if (p.dwRGBBitCount==8 && (p.dwFlags & ~DDPF_RGB)==DDPF_PALETTEINDEXED8) format=LM_INDEX8;
+    else if (p.dwFlags==(DDPF_RGB|DDPF_ALPHAPIXELS) && p.dwRGBBitCount==32 && p.dwRGBAlphaBitMask==0xff000000 &&
+             p.dwRBitMask==0xff0000 && p.dwGBitMask==0xff00 && p.dwBBitMask==0xff)
+        format=LM_XRGB32; // The top byte travels with the pixel and is never shown.
     else if (p.dwFlags==DDPF_RGB && (p.dwRGBBitCount==24 || p.dwRGBBitCount==32) &&
              p.dwRBitMask==0xff0000 && p.dwGBitMask==0xff00 && p.dwBBitMask==0xff)
         format=p.dwRGBBitCount==24 ? LM_BGR24 : LM_XRGB32;
@@ -1140,7 +1166,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                     fill.dwFillColor=fx->dwROP==WHITENESS ? ~0u : 0;
                     return Blt(dst,nullptr,nullptr,(flags & DDBLT_WAIT)|DDBLT_COLORFILL,&fill);
                 }
-                if (fx->dwROP!=SRCCOPY && (code%17 || !pixels->frame)) {
+                if (code%17) {
                     static LONG seen;
                     if (!InterlockedExchange(&seen,1)) std::fprintf(stderr,"LegacyMetal unsupported raster operation %08lx\n",(unsigned long)fx->dwROP);
                     return DDERR_NORASTEROPHW;
@@ -1229,22 +1255,35 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 return hr;
             }
         }
-        pixels->pull();
-        dirty(dst);
-        const LONG size=pixel_bytes(pixels->frame->format);
+        const LONG size=pixels->frame ? pixel_bytes(pixels->frame->format) : 4;
         const BYTE both=code&8 ? 255 : 0, only=code&4 ? 255 : 0, under=code&2 ? 255 : 0, none=code&1 ? 255 : 0;
-        HRESULT hr=visiblePieces(dst,[&](RECT r) {
-            for (LONG y=r.top;y<r.bottom;y++) {
-                BYTE *out=pixel<BYTE>(r.left*size,y);
-                const BYTE *in=input ? input->pixel<BYTE>((r.left-dst.left)*size,y-dst.top) : nullptr;
-                for (LONG x=0;x<(r.right-r.left)*size;x++) {
-                    const BYTE s=in ? in[x] : 0, d=out[x];
-                    out[x]=BYTE((s&d&both)|(s&~d&only)|(~s&d&under)|(~s&~d&none));
-                }
+        auto apply=[&](BYTE *out,LONG left,LONG y,LONG width) {
+            const BYTE *in=input ? input->pixel<BYTE>((left-dst.left)*size,y-dst.top) : nullptr;
+            for (LONG x=0;x<width*size;x++) {
+                const BYTE s=in ? in[x] : 0, d=out[x];
+                out[x]=BYTE((s&d&both)|(s&~d&only)|(~s&d&under)|(~s&~d&none));
             }
-        });
+        };
+        HRESULT hr;
+        if (pixels->frame) {
+            pixels->pull();
+            dirty(dst);
+            hr=drawn(visiblePieces(dst,[&](RECT r) {
+                for (LONG y=r.top;y<r.bottom;y++) apply(pixel<BYTE>(r.left*size,y),r.left,y,r.right-r.left);
+            }));
+        } else {
+            // The desktop has no storage here. A lock reads it and shows the result.
+            DDSURFACEDESC l{};
+            l.dwSize=sizeof l;
+            hr=Lock(&dst,&l,0,nullptr);
+            if (SUCCEEDED(hr)) {
+                for (LONG y=dst.top;y<dst.bottom;y++)
+                    apply(static_cast<BYTE *>(l.lpSurface)+(y-dst.top)*l.lPitch,dst.left,y,dst.right-dst.left);
+                hr=Unlock(l.lpSurface);
+            }
+        }
         if (made) made->Release();
-        return drawn(hr);
+        return hr;
     }
     // Data that programs attach to a surface.
     struct Note {
@@ -1344,7 +1383,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         desc.dwWidth=width;
         desc.dwHeight=height;
         desc.lPitch=pixels->clientPitch;
-        desc.ddpfPixelFormat=pixelFormat(format);
+        desc.ddpfPixelFormat=d.dwFlags & DDSD_PIXELFORMAT ? d.ddpfPixelFormat : pixelFormat(format);
         return DD_OK;
     }
     // A mirrored copy of one rectangle with the same keys and palette. Every other path,
@@ -1910,7 +1949,16 @@ HRESULT WINAPI Draw::EnumSurfaces(DWORD flags,DDSURFACEDESC *filter,void *ctx,
         return DDERR_INVALIDPARAMS;
     if (match!=DDENUMSURFACES_ALL && (!filter || filter->dwSize!=sizeof *filter))
         return DDERR_INVALIDPARAMS;
-    if (kind==DDENUMSURFACES_CANBECREATED) return DDERR_UNSUPPORTED;
+    if (kind==DDENUMSURFACES_CANBECREATED) {
+        // Only a description can say what to try. The program gets no surface, just the result.
+        if (match!=DDENUMSURFACES_MATCH) return DDERR_INVALIDPARAMS;
+        IDirectDrawSurface *trial=nullptr;
+        if (FAILED(CreateSurface(filter,&trial,nullptr))) return DD_OK;
+        DDSURFACEDESC desc=static_cast<Surface *>(trial)->desc;
+        trial->Release();
+        callback(nullptr,&desc,ctx);
+        return DD_OK;
+    }
 
     // Callbacks may create or release surfaces. Hold the selected set before calling out.
     size_t count=0;
@@ -1977,6 +2025,16 @@ Surface *Draw::surfaceFromDC(HDC dc) const {
 }
 // Only a logical primary can be lost. Everything else lives in ordinary memory.
 HRESULT Draw::restoreAll() { return primary && primary->surfaceLost() ? primary->Restore() : DD_OK; }
+DWORD Draw::freeVideoMemory() const {
+    DWORD used=0;
+    for (auto s=surfaces;s;s=s->following) {
+        if (!(s->desc.ddsCaps.dwCaps & DDSCAPS_VIDEOMEMORY) || !s->pixels->frame) continue;
+        bool counted=false; // Duplicates share their storage.
+        for (auto earlier=surfaces;earlier!=s;earlier=earlier->following) counted |= earlier->pixels==s->pixels;
+        if (!counted) used+=s->pixels->frame->pitch*s->pixels->frame->src_height;
+    }
+    return used<videoMemory ? videoMemory-used : 0;
+}
 bool Draw::primaryBusy() const { return primary && primary->chainBusy(); }
 // A mode change loses the primary. The program releases it and creates one for the new
 // mode, or restores it after returning to the old one.
@@ -2125,6 +2183,8 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     if (front) primary = static_cast<Surface *>(*out);
     else {
         auto made = static_cast<Surface *>(*out);
+        if ((d->dwFlags & DDSD_PIXELFORMAT) && (d->ddpfPixelFormat.dwFlags & DDPF_ALPHAPIXELS))
+            made->desc.ddpfPixelFormat = d->ddpfPixelFormat;
         if (d->dwFlags & DDSD_CKSRCBLT) made->SetColorKey(DDCKEY_SRCBLT,&d->ddckCKSrcBlt);
         if (d->dwFlags & DDSD_CKDESTBLT) made->SetColorKey(DDCKEY_DESTBLT,&d->ddckCKDestBlt);
     }
@@ -2135,10 +2195,7 @@ extern "C" HRESULT WINAPI DirectDrawCreate(GUID *guid, IDirectDraw **out, IUnkno
     if (!out) return DDERR_INVALIDPARAMS;
     *out = nullptr;
     if (outer) return CLASS_E_NOAGGREGATION;
-    // The two reserved values pick a hardware or emulated device. There is only one here.
-    auto choice=reinterpret_cast<ULONG_PTR>(guid);
-    if (choice && choice!=DDCREATE_HARDWAREONLY && choice!=DDCREATE_EMULATIONONLY)
-        return DDERR_INVALIDDIRECTDRAWGUID;
+    if (!Draw::knownDevice(guid)) return DDERR_INVALIDDIRECTDRAWGUID;
     *out = new(std::nothrow) Draw;
     return *out ? DD_OK : DDERR_OUTOFMEMORY;
 }
@@ -2154,6 +2211,38 @@ extern "C" HRESULT WINAPI DirectDrawCreateEx(GUID *guid,void **out,REFIID id,IUn
     made->Release();
     return hr;
 }
+
+// Some programs create DirectDraw through COM instead of calling DirectDrawCreate.
+struct Factory final : Object<Factory,IClassFactory,&IID_IClassFactory> {
+    const bool clipper;
+    explicit Factory(bool makesClipper) : clipper(makesClipper) {}
+    template<class T> static HRESULT finish(T *made,REFIID id,void **out) {
+        if (!made) return E_OUTOFMEMORY;
+        made->ready=false;
+        HRESULT hr=made->QueryInterface(id,out);
+        made->Release();
+        return hr;
+    }
+    HRESULT WINAPI CreateInstance(IUnknown *outer,REFIID id,void **out) override {
+        if (!out) return E_POINTER;
+        *out=nullptr;
+        if (outer) return CLASS_E_NOAGGREGATION;
+        return clipper ? finish(new(std::nothrow) Clipper,id,out) : finish(new(std::nothrow) Draw,id,out);
+    }
+    HRESULT WINAPI LockServer(BOOL) override { return S_OK; }
+};
+extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID wanted,REFIID id,void **out) {
+    if (!out) return E_POINTER;
+    *out=nullptr;
+    const bool clipper=wanted==CLSID_DirectDrawClipper;
+    if (!clipper && wanted!=CLSID_DirectDraw && wanted!=CLSID_DirectDraw7) return CLASS_E_CLASSNOTAVAILABLE;
+    auto factory=new(std::nothrow) Factory(clipper);
+    if (!factory) return E_OUTOFMEMORY;
+    HRESULT hr=factory->QueryInterface(id,out);
+    factory->Release();
+    return hr;
+}
+extern "C" HRESULT WINAPI DllCanUnloadNow() { return S_FALSE; }
 
 // The default device uses a null GUID and monitor. There are no secondary
 // devices to visit after this callback, even when it requests continuation.

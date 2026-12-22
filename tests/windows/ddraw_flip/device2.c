@@ -28,12 +28,12 @@ int test_device2(IDirectDraw *dd,int project) {
     DWORD total=1,avail=2;
     CHECK(IDirectDraw2_GetAvailableVidMem(two,&video,&total,&avail)==DD_OK && avail<=total);
     if (project) {
-        CHECK(total==caps.dwVidMemTotal && avail==caps.dwVidMemFree && !total);
+        CHECK(total==caps.dwVidMemTotal && avail==caps.dwVidMemFree && total);
         CHECK(IDirectDraw2_GetAvailableVidMem(two,NULL,&total,NULL)==DDERR_INVALIDPARAMS);
         CHECK(IDirectDraw2_GetAvailableVidMem(two,&video,NULL,NULL)==DDERR_INVALIDPARAMS);
         avail=total=1;
-        CHECK(IDirectDraw2_GetAvailableVidMem(two,&video,NULL,&avail)==DD_OK && !avail);
-        CHECK(IDirectDraw2_GetAvailableVidMem(two,&video,&total,NULL)==DD_OK && !total);
+        CHECK(IDirectDraw2_GetAvailableVidMem(two,&video,NULL,&avail)==DD_OK && avail==caps.dwVidMemFree);
+        CHECK(IDirectDraw2_GetAvailableVidMem(two,&video,&total,NULL)==DD_OK && total==caps.dwVidMemTotal);
         video.dwCaps=DDSCAPS_SYSTEMMEMORY;
         CHECK(IDirectDraw2_GetAvailableVidMem(two,&video,&total,NULL)==DDERR_UNSUPPORTED);
     }

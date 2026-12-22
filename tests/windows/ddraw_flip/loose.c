@@ -200,6 +200,12 @@ int test_unclipped(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectD
     for (int y=0;y<4;y++) for (int x=2;x<6;x++) expected[(y+12)*W+x-2]=0x400000+0x100*x+y;
     CHECK(IDirectDrawSurface_BltFast(primary,GetSystemMetrics(SM_CXSCREEN)-3,Y,s,NULL,0)==DDERR_INVALIDRECT);
 
+    // Raster operations read the desktop. Inverting twice restores it.
+    RECT spot={X+20,Y+5,X+26,Y+9};
+    fx.dwROP=SRCINVERT;
+    OK(IDirectDrawSurface_Blt(primary,&spot,s,NULL,DDBLT_WAIT|DDBLT_ROP,&fx));
+    for (int y=0;y<4;y++) for (int x=0;x<6;x++) expected[(y+5)*W+x+20]^=0x400000+0x100*x+y;
+
     // Lock the whole desktop, read what was drawn and change two pixels.
     OK(IDirectDrawSurface_Lock(primary,NULL,&l,DDLOCK_WAIT|DDLOCK_WRITEONLY,NULL));
     CHECK(l.lPitch==GetSystemMetrics(SM_CXSCREEN)*4 && l.dwHeight==(DWORD)GetSystemMetrics(SM_CYSCREEN));

@@ -53,10 +53,10 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=122
+        local targets=123
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=117
+            targets=118
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
@@ -110,6 +110,10 @@ run() {
     if [[ $label == ddraw-* || $label == async ]]; then
         grep -q 'PASS DirectDraw 4 and 7 devices' "$base/$label.log"
         grep -q 'PASS several locks on one surface' "$base/$label.log"
+        grep -q 'PASS classic display modes are listed' "$base/$label.log"
+        grep -q 'PASS creation through COM' "$base/$label.log"
+        grep -q 'PASS video memory reports' "$base/$label.log"
+        grep -q 'PASS alpha surfaces and possible surfaces' "$base/$label.log"
         grep -q 'PASS surfaces over program memory' "$base/$label.log"
         grep -q 'PASS private data and uniqueness values' "$base/$label.log"
         grep -q 'PASS raster operations without a pattern' "$base/$label.log"
@@ -197,7 +201,7 @@ run() {
         if [[ $offscreen == 1 ]]; then
             update=offscreen
         else
-            test "$(grep -c '^updated ' "$base/$label.log")" = 29
+            test "$(grep -c '^updated ' "$base/$label.log")" = 30
         fi
         grep -q "^$update .*upload=72$" "$base/$label.log"
         test "$(grep -c "^$update .*upload=132$" "$base/$label.log")" = 2

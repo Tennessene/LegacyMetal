@@ -70,8 +70,22 @@ static HRESULT enumerateModes(DWORD flags,const DDSURFACEDESC *filter,void *ctx,
     size_t count=0,capacity=0;
     std::unique_ptr<Mode[]> seen;
     Mode m{};
-    for (DWORD i=0;m.load(i,flags&DDEDM_REFRESHRATES);i++) {
-        if (m.format==LM_FORMAT_COUNT || !m.matches(request)) continue;
+    // Modes are logical, so the sizes that old programs look for always work. Current
+    // displays no longer list them. Each comes once, in the three common depths.
+    static constexpr WORD classic[][2]={{320,200},{320,240},{400,300},{512,384},{640,400},{640,480},
+                                        {800,600},{1024,768},{1152,864},{1280,960},{1280,1024}};
+    static constexpr DWORD depths[]={LM_INDEX8,LM_RGB565,LM_XRGB32};
+    constexpr DWORD extra=std::size(classic)*std::size(depths);
+    Mode desktop{};
+    if (flags & DDEDM_REFRESHRATES) desktop.load(ENUM_CURRENT_SETTINGS,true);
+    auto next=[&](DWORD i) {
+        if (i>=extra) return m.load(i-extra,flags&DDEDM_REFRESHRATES);
+        const auto &size=classic[i/std::size(depths)];
+        m={size[0],size[1],depths[i%std::size(depths)],desktop.hz};
+        return true;
+    };
+    for (DWORD i=0;next(i);i++) {
+        if (m.format>=LM_FORMAT_COUNT || !m.matches(request)) continue;
         if (count && std::find(seen.get(),seen.get()+count,m)!=seen.get()+count) continue;
         if (count==capacity) {
             capacity=capacity ? capacity*2 : 64;
