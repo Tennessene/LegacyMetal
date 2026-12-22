@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo's old mode shows its rifle and soldiers now. Stage 2 still needs a fixed-function game, a second shader game and the choice in Schnitzel.",
+  "session": "Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo runs in its normal mode and in its old one, which became faster. Stage 2 still needs a game on the fixed-function pipeline and the choice in Schnitzel.",
   "tests": {
     "native": {
       "status": "pass",
@@ -993,7 +993,9 @@
         },
         {
           "name": "Programmable game",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/halo/pipelines.log",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Schnitzel d3d9 Auto selection",
