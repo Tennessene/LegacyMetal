@@ -1,0 +1,17 @@
+# Windowed run, private Metal targets, LEGACYMETAL_VERIFY=1. Trimmed.
+LegacyMetal Apple M5 host=x86_64 verify=1
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+...
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+offscreen 0.000000 642x482 exact=309444 first=ff000000 upload=1228800
+verified frames 590
+mismatches or unsupported calls 0
+
+# Fullscreen run counted separately: 1286 frames of 1470x956, 0 mismatches, 0 unsupported calls

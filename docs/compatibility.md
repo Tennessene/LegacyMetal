@@ -303,3 +303,16 @@ The [native test](logs/skip/native.log) checks the limit, the delayed last pictu
 The probes create a version 7 device through DirectDrawCreateEx and check COM identity across five surface versions, version 2 descriptors, locks, keyed copies, DCs, duplicates, enumeration and flip chains. A 320×240 16-bit primary then flips three times through version 7. Visible runs verified 82 full presentations and 26 partial updates each on [x86](logs/ddraw7/ddraw-i386.log) and [x64](logs/ddraw7/ddraw-x86_64.log). Hidden, activation and [Schnitzel engine](logs/ddraw7/schnitzel-i386.log) runs passed. No game has used these versions yet.
 
 The same session found that a late timer could show an extra picture right after another one. The [native test](logs/ddraw7/native.log) failed in 3 of 12 repeats before the fix and in none of 60 after it.
+
+## Cave Story 1.0.0.6
+
+The second real game. It is the Japanese freeware version from its author's site, dou_1006.zip, SHA-256 68d0dfab0afa2bfb0c6f750638d6a8883576cbbe33f65be8ff51d74272d0eea0. It ran in the same sandboxed CrossOver 26.3 bottle as StarCraft with the x86 DLL beside the game. No change to LegacyMetal was needed.
+
+| Check | Result |
+| --- | --- |
+| Fullscreen 640×480, intro, first room, dialog and pause screen | Worked, 1,286 pictures matched exactly |
+| Windowed 640×480 with a menu bar | Worked, [590 pictures matched exactly](logs/cavestory/verified.log) |
+| Japanese text drawn by GDI | Correct with LC_ALL=ja_JP.UTF-8 |
+| Exit by Escape and by closing the window | Process ended |
+
+It asks only for DirectDraw 1, so versions 4 and 7 still have no game test. It exits without releasing DirectDraw, so the host prints no drain message. Sound, movement feel, saving and longer play are untested.

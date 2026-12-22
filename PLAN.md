@@ -15,8 +15,9 @@ Real games decide what comes next. Sessions 1 to 36 built features from the API 
 1. **Run original StarCraft** in a disposable bottle, from the title screen into a map. Done with the 1.01 shareware demo in session 37. The full game remains untested.
 2. **Fix what it hits.** Turn every failure into a small probe before fixing it. Pointer positions and the 4:3 picture shape are fixed. Screen writes no longer wait for the display. Sound, movies and longer play remain untested.
 3. **Launch it through Schnitzel** with a disposable Pfanne and a reversible per-game install, since that is how this will ship. Done with its command line launcher in session 42. The app still needs a [per-game option](docs/schnitzel.md#what-the-app-needs).
-4. **Run a second DirectDraw game**. DirectDraw 4 and 7 and the matching surfaces pass the probes since session 43. Cave Story is the candidate.
-5. **Finish Stage 1 exit tests**, then continue with D3D9, D3D8, early Direct3D and Glide in the milestone order. Pick a game before starting each stage and implement what it calls first.
+4. **Run a second DirectDraw game**. DirectDraw 4 and 7 and the matching surfaces pass the probes since session 43. Cave Story runs, but only uses DirectDraw 1, so a game for versions 4 or 7 is still needed.
+5. **Decide on Direct3D 9 and 8 before Stage 2.** [mtld3d](docs/references.md#similar-projects) already covers both on Metal under a license that allows reuse, but only on ARM64 Wine. CrossOver 26.3 and Schnitzel's engine are x86_64. Compare porting or reusing it with writing our own. DirectDraw, early Direct3D and Glide have no direct Metal alternative that we found. This needs the owner's decision, because the hard constraint asks for our own implementation.
+6. **Finish Stage 1 exit tests**, then continue with D3D9, D3D8, early Direct3D and Glide in the milestone order. Pick a game before starting each stage and implement what it calls first.
 
 Optimize only when a profile of a running game shows a cost. That defers per-slot upload versions for flip chains. Native ARM64 Wine, FEX, CrossArch and ARM64EC wait until a supported runner needs them. Unused API corners stay listed as open and wait for a game or probe that needs them.
 

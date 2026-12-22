@@ -1,9 +1,14 @@
+# Session 44
+
+- [Cave Story](compatibility.md#cave-story-1006) runs fullscreen and windowed without changes to LegacyMetal. 1,876 checked pictures matched exactly.
+- A [search for similar projects](references.md#similar-projects) found mature Direct3D 9 and 8 work on Metal. Decide on reuse before starting Stage 2.
+- Next, find a game that uses DirectDraw 4 or 7. Stock Wine tests need approval to install a Wine build.
+
 # Session 43
 
 - StarCraft runs through [Schnitzel's per-game option](schnitzel.md#using-the-reported-integration) in WineD3D and D3DMetal Pfannen.
 - [DirectDraw 4 and 7](compatibility.md#directdraw-4-and-7) and surface versions 2, 3, 4 and 7 work in the probes. Rarely used methods remain open.
 - Passed `make test`, the three CrossOver suites, `make schnitzel-offscreen` and `make schnitzel`.
-- Next, run Cave Story as the second game once its download is approved. Its author offers dou_1006.zip at studiopixel.jp. Which DirectDraw version it uses is not confirmed.
 - Stock Wine tests need a separate Wine build, which needs approval to install.
 
 # Session 42

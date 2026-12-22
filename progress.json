@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 43 added DirectDraw 4 and 7 with surface versions 2, 3, 4 and 7, verified by probes on CrossOver and Schnitzel's engine. StarCraft now runs through Schnitzel's own per-game option in WineD3D and D3DMetal Pfannen.",
+  "session": "Session 44 ran a second game. Cave Story works fullscreen and windowed with 1,876 checked pictures matching exactly. A search found mature Direct3D 9 and 8 work on Metal, so reuse should be decided before Stage 2.",
   "tests": {
     "native": {
       "status": "pass",
@@ -455,6 +455,15 @@
           "name": "Run a 2D game",
           "state": "done",
           "evidence": "docs/logs/starcraft/verified.log"
+        },
+        {
+          "name": "Run a windowed 2D game",
+          "state": "done",
+          "evidence": "docs/logs/cavestory/verified.log"
+        },
+        {
+          "name": "Run a game that uses DirectDraw 4 or 7",
+          "state": "pending"
         },
         {
           "name": "Stock Wine exit tests",

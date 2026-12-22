@@ -11,3 +11,16 @@ Read-only references. No implementation source or binaries incorporated. Project
 | [Wine 11.0](https://github.com/wine-mirror/wine/tree/wine-11.0) | LGPL 2.1 or later | include/winternl.h, include/wine/unixlib.h and dlls/winecrt0/unix_lib.c for call conventions and query class |
 
 Recheck individual file notices before any reuse. The diagnostic DLL uses its own small loader and fixed-width protocol.
+
+## Similar projects
+
+Searched on December 21, 2026. The descriptions come from each project's own page. None was installed or tested.
+
+| Project | License | Covers | Notes |
+| --- | --- | --- | --- |
+| [mtld3d](https://github.com/athei/mtld3d) | zlib | Direct3D 9, and 8 for 32-bit games | Release 0.19.1 on December 16, 2026. Needs an ARM64 Wine and macOS 26.4. It states that x86_64 Wine cannot load it. |
+| [dx9mt](https://github.com/theodorechapman/dx9mt) | None found | Direct3D 9, 32-bit | Experimental, aimed at one game |
+| [dxmt9](https://github.com/dfdgsdfg/dxmt9) | LGPL 2.1 | Direct3D 9 | Repository created December 20, 2026 |
+| [d7vk in DXVK-MacOS](https://github.com/metalsharp/DXVK-MacOS) | Not checked | Direct3D 3 to 7 | Goes through Vulkan and MoltenVK |
+
+No project was found that takes DirectDraw or Glide from Wine directly to Metal. Early Direct3D was found only through Vulkan. The search was short, so others may exist.
