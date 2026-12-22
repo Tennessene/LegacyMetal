@@ -156,7 +156,7 @@ static int test_format(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,int 
         p->dwRBitMask=six?0x7c00:0xf800;
         p->dwGBitMask=six?0x03e0:0x07e0;
         OK(IDirectDraw_CreateSurface(dd,&d,&other,NULL));
-        CHECK(IDirectDrawSurface_Blt(other,NULL,a,NULL,DDBLT_WAIT,NULL)==DDERR_UNSUPPORTED);
+        CHECK(IDirectDrawSurface_Blt(other,NULL,a,NULL,DDBLT_WAIT,NULL)==DD_OK);
         IDirectDrawSurface_Release(other);
     }
     CHECK(packed_dc(dd,b,six?16:15,project));

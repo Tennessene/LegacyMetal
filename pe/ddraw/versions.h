@@ -46,7 +46,10 @@ struct SurfaceView : I {
     ULONG WINAPI AddRef() override { return core->AddRef(); }
     ULONG WINAPI Release() override { return core->Release(); }
 
-    STUB(AddAttachedSurface,I *)
+    HRESULT WINAPI AddAttachedSurface(I *other) override {
+        IDirectDrawSurface *surface;
+        return peer(other,&surface) ? core->AddAttachedSurface(surface) : DDERR_INVALIDOBJECT;
+    }
     HRESULT WINAPI AddOverlayDirtyRect(RECT *r) override { return core->AddOverlayDirtyRect(r); }
     HRESULT WINAPI Blt(RECT *dst,I *src,RECT *from,DWORD flags,DDBLTFX *fx) override {
         IDirectDrawSurface *source;
@@ -60,7 +63,10 @@ struct SurfaceView : I {
         if (!peer(src,&source)) return DDERR_INVALIDOBJECT;
         return core->BltFast(x,y,source,from,flags & ~DDBLTFAST_DONOTWAIT);
     }
-    STUB(DeleteAttachedSurface,DWORD,I *)
+    HRESULT WINAPI DeleteAttachedSurface(DWORD flags,I *other) override {
+        IDirectDrawSurface *surface;
+        return peer(other,&surface) ? core->DeleteAttachedSurface(flags,surface) : DDERR_INVALIDOBJECT;
+    }
     HRESULT WINAPI EnumAttachedSurfaces(void *ctx,Callback callback) override {
         if (!callback) return DDERR_INVALIDPARAMS;
         struct Call { Callback callback; void *ctx; } call={callback,ctx};
@@ -147,17 +153,31 @@ struct SurfaceView2 final : SurfaceView<Core,IDirectDrawSurface2,DDSURFACEDESC,D
 template<class Core>
 struct SurfaceView3 final : SurfaceView<Core,IDirectDrawSurface3,DDSURFACEDESC,DDSCAPS,LPDDENUMSURFACESCALLBACK,void *> {
     using SurfaceView3::SurfaceView::SurfaceView;
-    STUB(SetSurfaceDesc,DDSURFACEDESC *,DWORD)
+    HRESULT WINAPI SetSurfaceDesc(DDSURFACEDESC *d,DWORD flags) override {
+        return d && d->dwSize==sizeof *d ? this->core->redefine(*d,flags) : DDERR_INVALIDPARAMS;
+    }
 };
 template<class Core,class I,class Callback>
 struct ModernSurfaceView : SurfaceView<Core,I,DDSURFACEDESC2,DDSCAPS2,Callback,RECT *> {
     using ModernSurfaceView::SurfaceView::SurfaceView;
-    STUB(SetSurfaceDesc,DDSURFACEDESC2 *,DWORD)
-    STUB(SetPrivateData,REFGUID,void *,DWORD,DWORD)
-    STUB(GetPrivateData,REFGUID,void *,DWORD *)
-    STUB(FreePrivateData,REFGUID)
-    STUB(GetUniquenessValue,DWORD *)
-    STUB(ChangeUniquenessValue)
+    HRESULT WINAPI SetSurfaceDesc(DDSURFACEDESC2 *d,DWORD flags) override {
+        DDSURFACEDESC desc;
+        return importDesc(d,&desc) ? this->core->redefine(desc,flags) : DDERR_INVALIDPARAMS;
+    }
+    HRESULT WINAPI SetPrivateData(REFGUID id,void *data,DWORD size,DWORD flags) override {
+        return this->core->setNote(id,data,size,flags);
+    }
+    HRESULT WINAPI GetPrivateData(REFGUID id,void *out,DWORD *size) override { return this->core->getNote(id,out,size); }
+    HRESULT WINAPI FreePrivateData(REFGUID id) override { return this->core->dropNote(id); }
+    HRESULT WINAPI GetUniquenessValue(DWORD *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        *out=this->core->contentVersion();
+        return DD_OK;
+    }
+    HRESULT WINAPI ChangeUniquenessValue() override {
+        this->core->pixels->version=Core::freshVersion();
+        return DD_OK;
+    }
 };
 template<class Core>
 struct SurfaceView4 final : ModernSurfaceView<Core,IDirectDrawSurface4,LPDDENUMSURFACESCALLBACK2> {
@@ -166,10 +186,11 @@ struct SurfaceView4 final : ModernSurfaceView<Core,IDirectDrawSurface4,LPDDENUMS
 template<class Core>
 struct SurfaceView7 final : ModernSurfaceView<Core,IDirectDrawSurface7,LPDDENUMSURFACESCALLBACK7> {
     using SurfaceView7::ModernSurfaceView::ModernSurfaceView;
-    STUB(SetPriority,DWORD)
-    STUB(GetPriority,DWORD *)
-    STUB(SetLOD,DWORD)
-    STUB(GetLOD,DWORD *)
+    // These belong to managed textures, which early Direct3D will add.
+    HRESULT WINAPI SetPriority(DWORD) override { return DDERR_INVALIDOBJECT; }
+    HRESULT WINAPI GetPriority(DWORD *) override { return DDERR_INVALIDOBJECT; }
+    HRESULT WINAPI SetLOD(DWORD) override { return DDERR_INVALIDOBJECT; }
+    HRESULT WINAPI GetLOD(DWORD *) override { return DDERR_INVALIDOBJECT; }
 };
 
 template<class Core,class I,class SurfaceI,class Callback,class Identifier>

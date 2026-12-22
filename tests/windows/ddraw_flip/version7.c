@@ -207,6 +207,21 @@ int test_fullscreen7(IDirectDraw *one) {
         OK(IDirectDrawSurface7_Flip(front,NULL,flags[i]));
     }
     OK(IDirectDraw7_TestCooperativeLevel(dd));
+    // Three refreshes between pictures.
+    DWORD hz=0;
+    LARGE_INTEGER f,start,end;
+    OK(IDirectDraw7_GetMonitorFrequency(dd,&hz));
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&start);
+    for (int i=0;i<4;i++) OK(IDirectDrawSurface7_Flip(front,NULL,DDFLIP_WAIT|DDFLIP_INTERVAL3));
+    QueryPerformanceCounter(&end);
+    printf("flip interval 3 refreshes=%.2f\n",(end.QuadPart-start.QuadPart)*(double)hz/f.QuadPart);
+    CHECK((end.QuadPart-start.QuadPart)*(double)hz/f.QuadPart>6.9);
+    CHECK(IDirectDrawSurface7_Flip(front,NULL,DDFLIP_INTERVAL4+DDFLIP_INTERVAL2)==DDERR_UNSUPPORTED);
+    CHECK(IDirectDrawSurface7_DeleteAttachedSurface(front,0,back)==DDERR_CANNOTDETACHSURFACE);
+    CHECK(IDirectDrawSurface7_DeleteAttachedSurface(front,0,front)==DDERR_SURFACENOTATTACHED);
+    CHECK(IDirectDrawSurface7_AddAttachedSurface(front,back)==DDERR_CANNOTATTACHSURFACE);
+    CHECK(IDirectDrawSurface7_SetPriority(front,1)==DDERR_INVALIDOBJECT);
     IDirectDrawSurface7_Release(back);
     IDirectDrawSurface7_Release(front);
     OK(IDirectDraw7_RestoreDisplayMode(dd));

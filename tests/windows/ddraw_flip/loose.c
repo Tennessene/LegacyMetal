@@ -116,7 +116,7 @@ int test_effects(IDirectDraw *dd) {
     OK(IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_READONLY,NULL));
     CHECK(!row(&l,H-1)[W-1]);
     OK(IDirectDrawSurface_Unlock(a,NULL));
-    fx.dwROP=SRCINVERT;
+    fx.dwROP=PATINVERT;
     CHECK(IDirectDrawSurface_Blt(a,NULL,b,NULL,DDBLT_ROP,&fx)==DDERR_NORASTEROPHW);
     IDirectDrawSurface_Release(a);
     IDirectDrawSurface_Release(b);
@@ -193,7 +193,10 @@ int test_unclipped(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectD
     OK(IDirectDrawSurface_BltFast(primary,X+9,Y+5,s,NULL,DDBLTFAST_WAIT));
     for (int y=0;y<4;y++) for (int x=0;x<6;x++) expected[(y+5)*W+x+9]=0x400000+0x100*x+y;
     // Partly outside the client, on the left.
-    OK(IDirectDrawSurface_BltFast(primary,X-2,Y+12,s,NULL,DDBLTFAST_WAIT));
+    // Naming the plain copy operation must not change anything.
+    RECT left={X-2,Y+12,X+4,Y+16};
+    fx.dwROP=SRCCOPY;
+    OK(IDirectDrawSurface_Blt(primary,&left,s,NULL,DDBLT_WAIT|DDBLT_ROP,&fx));
     for (int y=0;y<4;y++) for (int x=2;x<6;x++) expected[(y+12)*W+x-2]=0x400000+0x100*x+y;
     CHECK(IDirectDrawSurface_BltFast(primary,GetSystemMetrics(SM_CXSCREEN)-3,Y,s,NULL,0)==DDERR_INVALIDRECT);
 

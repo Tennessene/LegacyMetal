@@ -63,7 +63,7 @@ struct Mode {
 
 static HRESULT enumerateModes(DWORD flags,const DDSURFACEDESC *filter,void *ctx,LPDDENUMMODESCALLBACK cb) {
     if (!cb || (filter && filter->dwSize!=sizeof *filter)) return DDERR_INVALIDPARAMS;
-    if (flags & ~DDEDM_REFRESHRATES) return DDERR_UNSUPPORTED;
+    if (flags & ~(DDEDM_REFRESHRATES|DDEDM_STANDARDVGAMODES)) return DDERR_UNSUPPORTED;
     // Collapse duplicate refresh rates unless explicitly requested. Snapshot the filter
     // because the callback may edit caller-owned memory or enumerate recursively.
     const DDSURFACEDESC request=filter ? *filter : DDSURFACEDESC{};

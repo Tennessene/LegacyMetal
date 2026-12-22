@@ -403,6 +403,35 @@ static int locked_parts(IDirectDraw *dd) {
     return 1;
 }
 
+// Leave and enter exclusive mode while a primary exists, as programs with a window toggle do.
+static int cooperation_change(HWND win,IDirectDraw *dd) {
+    RECT start,now;
+    OK(IDirectDraw_RestoreDisplayMode(dd));
+    CHECK(GetWindowRect(win,&start));
+    OK(IDirectDraw_SetDisplayMode(dd,448,336,16));
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS},l={.dwSize=sizeof l};
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE;
+    IDirectDrawSurface *front=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0xffe0};
+    OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    OK(IDirectDrawSurface_Lock(front,NULL,&l,DDLOCK_READONLY,NULL));
+    CHECK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL)==DDERR_SURFACEBUSY);
+    OK(IDirectDrawSurface_Unlock(front,NULL));
+    OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
+    CHECK(GetWindowRect(win,&now) && same_rect(&start,&now));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(front)==DDERR_WRONGMODE);
+    CHECK(IDirectDrawSurface_Release(front)==0);
+    // A desktop primary stays usable, because the desktop did not change.
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE));
+    OK(IDirectDrawSurface_IsLost(front));
+    CHECK(IDirectDrawSurface_Release(front)==0);
+    puts("PASS cooperation changes with an existing primary");
+    return 1;
+}
+
 int test_virtual(HWND win,IDirectDraw *dd) {
     RECT before,after;
     CHECK(GetWindowRect(win,&before));
@@ -417,6 +446,7 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     CHECK(startup(win,dd));
     CHECK(mode_change(win,dd));
     CHECK(locked_parts(dd));
+    CHECK(cooperation_change(win,dd));
     CHECK(indexed(win,dd));
     IDirectDraw2 *two=NULL;
     OK(IDirectDraw_QueryInterface(dd,&IID_IDirectDraw2,(void **)&two));
@@ -426,7 +456,8 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw2_SetDisplayMode(two,640,480,16,hz,0));
     CHECK(IDirectDraw2_SetDisplayMode(two,640,480,16,hz+1,0)==DDERR_INVALIDMODE);
     CHECK(IDirectDraw2_SetDisplayMode(two,320,200,8,0,2)==DDERR_INVALIDPARAMS);
-    CHECK(IDirectDraw2_SetDisplayMode(two,320,200,8,0,DDSDM_STANDARDVGAMODE)==DDERR_UNSUPPORTED);
+    CHECK(IDirectDraw2_SetDisplayMode(two,320,200,8,0,DDSDM_STANDARDVGAMODE)==DD_OK);
+    OK(IDirectDraw2_SetDisplayMode(two,640,480,16,hz,0));
     DDSURFACEDESC shared={.dwSize=sizeof shared};
     OK(IDirectDraw_GetDisplayMode(dd,&shared));
     CHECK(shared.dwWidth==640 && shared.dwHeight==480 && shared.dwRefreshRate==hz &&
