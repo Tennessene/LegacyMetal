@@ -8,7 +8,7 @@
 struct Host {
     std::vector<uint8_t> bytes;
     HWND window=nullptr;
-    bool verify=false, failed=false;
+    bool verify=false, failed=false, trace=false;
     LONG (WINAPI *call)(void *)=nullptr;
     HMODULE module=nullptr;
     inline static UnixLibrary own;
@@ -22,6 +22,7 @@ struct Host {
             call=reinterpret_cast<decltype(call)>(reinterpret_cast<void *>(GetProcAddress(module,"LegacyMetalCall")));
         char value[2];
         verify=GetEnvironmentVariableA("LEGACYMETAL_VERIFY",value,2)==1 && value[0]=='1';
+        trace=GetEnvironmentVariableA("LEGACYMETAL_TRACE",value,2)==1 && value[0]=='1';
         if (call) InterlockedIncrement(&sharing);
         return call;
     }

@@ -17,6 +17,16 @@ static void missing(const char *name) {
     seen.push_back(name);
     std::fprintf(stderr,"LegacyMetal unsupported %s\n",name);
 }
+// Name a refused format once for each use of it.
+static void missingFormat(const char *use,D3DFORMAT format) {
+    static std::vector<std::pair<const char *,DWORD>> seen;
+    const std::pair<const char *,DWORD> key(use,format);
+    if (std::find(seen.begin(),seen.end(),key)!=seen.end()) return;
+    seen.push_back(key);
+    const DWORD f=format;
+    if (f>0xffffff) std::fprintf(stderr,"LegacyMetal unsupported %s format %.4s\n",use,reinterpret_cast<const char *>(&f));
+    else std::fprintf(stderr,"LegacyMetal unsupported %s format %lu\n",use,f);
+}
 #include "stubs.h"
 #include "../../shaders/dxso.h"
 #include "formats.h"
@@ -527,6 +537,7 @@ struct Device final : Direct3DDevice9Stubs {
         if (!out) return D3DERR_INVALIDCALL;
         *out=nullptr;
         auto format=findFormat(desc.Format);
+        if (!format) missingFormat("surface",desc.Format);
         if (shared || !format || ((desc.Usage & D3DUSAGE_RENDERTARGET) && !format->target) || !desc.Width || !desc.Height || desc.Width>LM_MAX_DIM || desc.Height>LM_MAX_DIM) return D3DERR_INVALIDCALL;
         auto made=new(std::nothrow) Surface(this,format,desc,lockable);
         if (!made) return E_OUTOFMEMORY;
@@ -809,6 +820,7 @@ struct Device final : Direct3DDevice9Stubs {
     struct Inline { const void *vertices; UINT vertexBytes, stride; const void *indices; UINT indexBytes; };
     HRESULT draw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &);
     bool fill(GpuDraw &,const Inline &);
+    void traceDraw(const GpuDraw &,bool visible);
 };
 
 template<class Derived,class Base> ULONG WINAPI Child<Derived,Base>::AddRef() {

@@ -218,6 +218,7 @@ static bool goodPool(D3DPOOL pool,DWORD usage) {
 // Checks what all kinds share and settles the number of levels.
 static const Format *textureFormat(UINT size,UINT least,UINT &count,DWORD usage,D3DFORMAT name,D3DPOOL pool,HANDLE *shared) {
     auto format=findFormat(name);
+    if (!format || format->depth) missingFormat("texture",name);
     if (!format || format->depth || !least || size>LM_MAX_DIM) return nullptr;
     const UINT full=allLevels(size);
     if (usage & D3DUSAGE_AUTOGENMIPMAP) {
@@ -764,8 +765,26 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
             }
         }
     }
+    if (states[D3DRS_POINTSPRITEENABLE] && d.primitive==D3DPT_POINTLIST) missing("point sprites");
+    if (states[D3DRS_CLIPPLANEENABLE]) missing("clip planes");
     if (states[D3DRS_LIGHTING] && !screen && !d.vertexShader) missing("lighting");
     return true;
+}
+// With LEGACYMETAL_TRACE=1 every new kind of draw is written to the log once.
+void Device::traceDraw(const GpuDraw &d,bool visible) {
+    static std::vector<std::string> seen;
+    static const DWORD began=GetTickCount();
+    char line[700];
+    int n=std::snprintf(line,sizeof line,"kind=%u indexed=%u inline=%u vs=%u ps=%u target=%ux%u/%d depth=%d z=%u%u%u stencil=%u blend=%u:%u,%u,%u,%u,%u,%u mask=%x "
+        "cull=%u alpha=%u/%.0f fog=%x bias=%g,%g fvf=%lx visible=%d textures",d.primitive,d.indexBytes,d.vertexBytes!=0,d.vertexShader,d.pixelShader,
+        target->desc.Width,target->desc.Height,int(target->desc.Format),depth!=nullptr,d.depthState.test,d.depthState.write,d.depthState.compare,d.depthState.stencil,
+        d.blend[0],d.blend[1],d.blend[2],d.blend[3],d.blend[4],d.blend[5],d.blend[6],d.masks[0],d.cull,d.fixed.alphaTest,d.uniforms.alphaRef,d.fixed.flags,
+        d.uniforms.depthBias[0],d.depthState.slope,drawing.fvf,visible);
+    for (int i=0;i<GPU_SAMPLERS;i++) if (d.textures[i].id) n+=std::snprintf(line+n,sizeof line-n," %d:%d",i,int(drawing.textures[i]->com()->GetType()));
+    if (std::find(seen.begin(),seen.end(),line)!=seen.end()) return;
+    seen.push_back(line);
+    std::fprintf(stderr,"trace %.2f count=%u first=%u base=%d viewport=%.0f,%.0f,%.0fx%.0f,%g-%g %s\n",(GetTickCount()-began)/1000.,d.count,d.first,d.base,
+                 d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.viewport[4],d.viewport[5],line);
 }
 HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT indexSize,const Inline &given) {
     if (DWORD(type)<D3DPT_POINTLIST || DWORD(type)>D3DPT_TRIANGLEFAN || !drawing.declaration || drawing.declaration->elements.empty())
@@ -786,7 +805,9 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     if (indexSize && !given.indices) d.indices=drawing.indices->id;
     d.vertexBytes=(given.vertexBytes+3)&~3u;
     d.inlineIndexBytes=(given.indexBytes+3)&~3u;
-    if (!viewport.Width || !viewport.Height || !fill(d,given)) return D3D_OK; // Nothing would be visible
+    const bool visible=viewport.Width && viewport.Height && fill(d,given);
+    if (host.trace) traceDraw(d,visible);
+    if (!visible) return D3D_OK;
     // The Metal side has one set of shader constants, whoever wrote them last.
     static Device *latest;
     if (latest!=this) for (auto &c : drawing.constants) c.all();
