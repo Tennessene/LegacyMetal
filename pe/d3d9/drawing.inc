@@ -772,9 +772,12 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
         d.textures[i]={t ? t->id : 0,gpu_sampler(p[D3DSAMP_ADDRESSU]&7,p[D3DSAMP_ADDRESSV]&7,p[D3DSAMP_ADDRESSW]&7,filter(p[D3DSAMP_MAGFILTER]),
             filter(p[D3DSAMP_MINFILTER]),std::min<DWORD>(filter(p[D3DSAMP_MIPFILTER]),2),
             std::min<DWORD>(std::max(p[D3DSAMP_MAXMIPLEVEL],t ? t->lod : 0),15),std::min<DWORD>(p[D3DSAMP_MAXANISOTROPY],16),
-            border>>24<128 ? 0 : (border&0xff)>=128 ? 2 : 1,p[D3DSAMP_SRGBTEXTURE]!=0)};
-        if (border && border!=0xff000000 && border!=0xffffffff && (p[D3DSAMP_ADDRESSU]==D3DTADDRESS_BORDER || p[D3DSAMP_ADDRESSV]==D3DTADDRESS_BORDER))
-            missing("border colors other than black and white");
+            border==0xffffffff ? 2 : border==0xff000000 ? 1 : 0,p[D3DSAMP_SRGBTEXTURE]!=0)};
+        if (border && border!=0xff000000 && border!=0xffffffff &&
+            (p[D3DSAMP_ADDRESSU]==D3DTADDRESS_BORDER || p[D3DSAMP_ADDRESSV]==D3DTADDRESS_BORDER || p[D3DSAMP_ADDRESSW]==D3DTADDRESS_BORDER)) {
+            d.fixed.borders|=1u<<i;
+            d.fixed.flags|=GPU_LIGHTING_USED;
+        }
         if (i<GPU_SAMPLERS) memcpy(&c.bias[i],&p[D3DSAMP_MIPMAPLODBIAS],4);
     };
     for (DWORD i=0;i<GPU_STAGES;i++) {
@@ -955,6 +958,7 @@ void Device::sendLighting(const GpuDraw &d) {
         for (int j=0;j<4;j++) l.planes[n][j]=!fixed ? p[j] : !known ? 0 : back.m[j][0]*p[0]+back.m[j][1]*p[1]+back.m[j][2]*p[2]+back.m[j][3]*p[3];
         n++;
     }
+    for (DWORD i=0;i<GPU_ALL_SAMPLERS;i++) if (d.fixed.borders>>i&1) colorOf(drawing.samplers[i][D3DSAMP_BORDERCOLOR],l.borders[i]);
     l.head={GPU_LIGHTING,sizeof l};
     if (lightingSent && !memcmp(&l,&sent,sizeof l)) return;
     lightingSent=true;

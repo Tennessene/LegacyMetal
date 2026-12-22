@@ -4,7 +4,7 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x3944000c, LM_GPU_MAX_BATCH=256<<20 };
+enum { LM_GPU_VERSION=0x3944000d, LM_GPU_MAX_BATCH=256<<20 };
 enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED, GPU_LIGHTING, GPU_GAMMA, GPU_PROCESS, GPU_WORLDS };
 enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2 };
 enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4, GPU_SHADOW=5 }; // Kinds of textures, numbered as in shaders. A shadow map compares its depth.
@@ -57,6 +57,7 @@ typedef struct {
     // Operation, then arguments 1, 2 and 0, a byte each. Operation 1 ends the chain.
     uint32_t color[GPU_STAGES], alpha[GPU_STAGES];
     uint32_t coord[GPU_STAGES]; // Texture coordinate set, 256 when the stage samples, 512 to write to TEMP
+    uint32_t borders; // A bit for each sampler whose border has a color that Metal does not know
 } GpuFixed;
 typedef struct {
     float transform[16], factor[4], origin[2], half[2], size[2], alphaRef, pointSize, bias[GPU_SAMPLERS], constant[GPU_STAGES][4],
@@ -74,7 +75,7 @@ typedef struct {
     float view[16], normal[3][4], textures[GPU_STAGES][16], ambient[4],
           materialDiffuse[4], materialAmbient[4], materialSpecular[4], materialEmissive[4],
           power, lights, tween, spare, points[4], pointScale[4], // Smallest and largest point and the height of the viewport, then three factors
-          planes[6][4];
+          planes[6][4], borders[GPU_ALL_SAMPLERS][4];
     GpuLight light[8];
 } GpuLighting;
 typedef struct { GpuHead head; uint32_t first, count; } GpuWorlds; // World matrices for blended vertices follow. They stay until they are changed.
@@ -115,8 +116,8 @@ enum { GPU_OUTPUTS=16 };
 typedef struct { GpuDraw draw; uint32_t outputs, usages[GPU_OUTPUTS]; } GpuProcess; // Usages as in GpuElement
 #ifdef __cplusplus
 static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==40 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
-              sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==104 && sizeof(GpuUniforms)==560 &&
-              sizeof(GpuDraw)==1640 && sizeof(GpuProcess)==1708 && sizeof(GpuLighting)==1752);
+              sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==108 && sizeof(GpuUniforms)==560 &&
+              sizeof(GpuDraw)==1644 && sizeof(GpuProcess)==1712 && sizeof(GpuLighting)==2072);
 #endif
 // Three bits for each address mode, two for each of the magnify, minify and mip filters,
 // four for the largest level, five for anisotropy two for the border

@@ -324,6 +324,20 @@ static uint32_t vertexKindsOf(const GpuDraw &d, const dxso::Program *vertex) {
     }
     return kinds;
 }
+// Where the second sampler of each border goes. Metal has sixteen places, and one without a place keeps a plain border.
+static std::map<int,int> borderSlots(const GpuDraw &d, const dxso::Program *vertex, const dxso::Program *pixel, bool forVertex) {
+    std::map<int,int> list;
+    if (!d.fixed.borders) return list;
+    auto used = [&](int i) { return forVertex ? vertex && vertex->samplers.count(i) : samples(d,pixel,i); };
+    int slot = 0;
+    for (int i=0;i<(forVertex ? 4 : GPU_SAMPLERS);i++) {
+        if (!used(i) || !(d.fixed.borders>>(forVertex ? GPU_SAMPLERS+i : i)&1)) continue;
+        while (slot<GPU_SAMPLERS && used(slot)) slot++;
+        if (slot==GPU_SAMPLERS) break;
+        list[i] = slot++;
+    }
+    return list;
+}
 static const char *typeOf(uint32_t kind) { return kind==GPU_CUBE ? "texturecube<float>" : kind==GPU_VOLUME ? "texture3d<float>" : kind==GPU_SHADOW ? "depth2d<float>" : "texture2d<float>"; }
 static uint32_t kindAt(uint32_t kinds, int i) { return (kinds>>i*2&3)+GPU_FLAT_TEXTURE; }
 
@@ -333,7 +347,7 @@ static std::set<dxso::Semantic> fixedReads(const GpuFixed &f) {
     for (int i=0;i<GPU_STAGES && (f.color[i]&255)>1;i++) if (f.coord[i]&256) list.insert({dxso::USAGE_TEXCOORD,i});
     return list;
 }
-static std::string fixedPixel(const GpuFixed &f, uint32_t kinds) {
+static std::string fixedPixel(const GpuFixed &f, uint32_t kinds, const std::map<int,int> &borders) {
     std::string s = "float4 diffuse = saturate(in.v10_0), specular = saturate(in.v10_1), current = diffuse, temp = float4(0);\nfloat2 moved = 0;\nfloat brighter = 1;\n";
     for (unsigned i=0;i<GPU_STAGES && (f.color[i]&255)>1;i++) {
         const bool textured = f.coord[i]&256;
@@ -350,7 +364,11 @@ static std::string fixedPixel(const GpuFixed &f, uint32_t kinds) {
             if (shadow) {
                 const std::string by = f.coord[i]&GPU_COORD_DIVIDE ? std::string("/in.v5_")+n+"."+"wxyzw"[count<5 ? count : 0] : "";
                 s += "float4 texel = float4(x"+n+".sample_compare(s"+n+","+at+",saturate(in.v5_"+n+".z"+by+")));\n";
-            } else s += "float4 texel = x"+n+".sample(s"+n+","+at+",bias(c.bias["+n+"]));\n";
+                if (borders.count(int(i))) s += "texel = edged(texel,float4(x"+n+".sample_compare(e"+n+","+at+",saturate(in.v5_"+n+".z"+by+"))),float4(step(saturate(in.v5_"+n+".z"+by+"),l.borders["+n+"].r)));\n";
+            } else {
+                s += "float4 texel = x"+n+".sample(s"+n+","+at+",bias(c.bias["+n+"]));\n";
+                if (borders.count(int(i))) s += "texel = edged(texel,x"+n+".sample(e"+n+","+at+",bias(c.bias["+n+"])),l.borders["+n+"]);\n";
+            }
             if (before==23) s += "texel.rgb *= brighter;\n";
         }
         if ((f.color[i]&255)==22 || (f.color[i]&255)==23) {
@@ -464,17 +482,20 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     if (found!=shaders.end()) return found->second;
     auto &made = shaders[key]; // A failure is remembered and not tried again
 
+    const auto borders = capture ? std::map<int,int>() : borderSlots(d,vertex,pixel,false), vertexBorders = borderSlots(d,vertex,pixel,true);
     dxso::Program typed;
     if (pixel) {
         typed = *pixel;
         for (auto &x : typed.samplers) x.second = int(kindAt(kinds,x.first));
         for (int i=0;i<GPU_STAGES;i++) if (f.coord[i]&GPU_COORD_DIVIDE) typed.divides[i] = "wxyzw"[std::min(f.coord[i]>>GPU_COORD_COUNT&7,4u)];
+        for (auto &b : borders) typed.bordered.insert(b.first);
         pixel = &typed;
     }
     dxso::Program typedVertex;
     if (vertex && !vertex->samplers.empty()) {
         typedVertex = *vertex;
         for (auto &x : typedVertex.samplers) x.second = int(kindAt(vertexKinds,x.first&3));
+        for (auto &b : vertexBorders) typedVertex.bordered.insert(b.first);
         vertex = &typedVertex;
     }
     std::string error;
@@ -506,8 +527,10 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
                            float4 constants[8], bump[8]; float2 light[8]; float4 fogColor, fog, eyeDepth, depthBias; };
         struct Light { float4 diffuse, specular, ambient, position, direction, fade, cone; };
         struct Lighting { float4x4 view; float4 normal[3]; float4x4 textures[8]; float4 ambient, diffuse, materialAmbient, specular, emissive,
-                          power, points, pointScale, planes[6]; Light lights[8]; };
+                          power, points, pointScale, planes[6], borders[20]; Light lights[8]; };
         static float4 sphere(float3 r) { float m = 2*length(float3(r.xy,r.z-1)); return float4(m>0 ? r.xy/m+0.5f : float2(0.5f),0,1); }
+        // The same sample with a black and a white border. What differs is the part of the border.
+        static float4 edged(float4 a, float4 b, float4 color) { return a+(b-a)*color; }
         static float3 mirrored(float3 n, float3 e) { return 2*dot(n,e)/dot(n,n)*n-e; }
         struct In {)msl";
     for (auto &t : types) s += std::string(" ")+t.second+" a"+std::to_string(t.first)+" [[attribute("+std::to_string(t.first)+")]];";
@@ -532,6 +555,7 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
             if (x.first>3) error = "a vertex sampler beyond the last one";
             sampled += std::string(", ")+typeOf(x.second)+" x"+n+" [[texture("+n+")]], sampler s"+n+" [[sampler("+n+")]]";
         }
+        for (auto &b : vertexBorders) sampled += ", sampler e"+std::to_string(b.first)+" [[sampler("+std::to_string(b.second)+")]]";
         std::map<int,std::string> inputs;
         for (auto &t : types) inputs[t.first] = value(t.first,"");
         s += dxso::constantAt(*vertex)+result+(types.empty() ? "" : "In in [[stage_in]], ")+"constant Constants &c [[buffer(0)]]"+registersOf+lightingOf+sampled+") {\nMade out;\n";
@@ -608,6 +632,8 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     // Both stages may define it, each with its own constants.
     if (pixel) s += "#define constantAt pixelConstantAt\n"+dxso::constantAt(*pixel);
     s += std::string("fragment ")+returned+" fs(Out in [[stage_in]], constant Constants &c [[buffer(0)]]"+registersOf;
+    if (!borders.empty()) s += ", constant Lighting &l [[buffer(4)]]";
+    for (auto &b : borders) s += ", sampler e"+std::to_string(b.first)+" [[sampler("+std::to_string(b.second)+")]]";
     // A sprite shows the whole texture, whatever coordinates its point has.
     std::string sprite;
     if (points && f.flags&GPU_POINT_SPRITE) {
@@ -629,7 +655,7 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
             const uint32_t kind = kindAt(kinds,int(i));
             s += std::string(", ")+typeOf(kind)+" x"+n+" [[texture("+n+")]], sampler s"+n+" [[sampler("+n+")]]";
         }
-        s += ") {\n"+sprite+fixedPixel(f,kinds);
+        s += ") {\n"+sprite+fixedPixel(f,kinds,borders);
     }
     static const char *const passes[] = {"","false","a<r","a==r","a<=r","a>r","a!=r","a>=r"};
     if (f.alphaTest && f.alphaTest<8)
@@ -812,6 +838,8 @@ static void setVertexSide(id<MTLRenderCommandEncoder> pass, const GpuDraw &d, co
         [pass setVertexTexture:found!=textures.end() ? found->second.sampled : blackTexture(int(kindAt(vertexKinds,x.first))) atIndex:x.first];
         [pass setVertexSamplerState:samplerFor(from.sampler,false) atIndex:x.first];
     }
+    for (auto &b : borderSlots(d,vertex,nullptr,true))
+        [pass setVertexSamplerState:samplerFor((d.textures[GPU_SAMPLERS+b.first].sampler&~(3u<<24))|2u<<24,false) atIndex:b.second];
 }
 static bool gpuProcess(GpuProcess &p) {
     const GpuDraw &d = p.draw;
@@ -1028,6 +1056,10 @@ static bool gpuDraw(const GpuDraw &d) {
         [pass setFragmentTexture:ownDepth && d.textures[i].id==d.depth.id ? ownDepth : found!=textures.end() ? (d.textures[i].sampler>>26&1 ? decodedOf(found->second) : found->second.sampled) : blackTexture(int(kindAt(kinds,i))) atIndex:i];
         [pass setFragmentSamplerState:samplerFor(d.textures[i].sampler,kindAt(kinds,i)==GPU_SHADOW) atIndex:i];
     }
+    const auto borders = borderSlots(d,vertex,pixel,false);
+    if (!borders.empty()) [pass setFragmentBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
+    for (auto &b : borders)
+        [pass setFragmentSamplerState:samplerFor((d.textures[b.first].sampler&~(3u<<24))|2u<<24,kindAt(kinds,b.first)==GPU_SHADOW) atIndex:b.second];
     static const MTLPrimitiveType primitives[] = {MTLPrimitiveTypePoint,MTLPrimitiveTypeLine,MTLPrimitiveTypeLineStrip,
                                              MTLPrimitiveTypeTriangle,MTLPrimitiveTypeTriangleStrip,MTLPrimitiveTypeTriangle};
     const auto kind = primitives[d.primitive-1];

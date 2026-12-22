@@ -260,6 +260,103 @@ static int blended(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     puts("PASS blended matrices and shapes");
     return 1;
 }
+// A texture of one color in the middle and a border around it. The texture has 2 by 2 texels of 16 pixels.
+static int borders(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
+    static const D3DFORMAT kinds[]={D3DFMT_A8R8G8B8,D3DFMT_L8};
+    const DWORD border=0xffa04020;
+    Vertex v[4];
+    IDirect3DTexture9 *t;
+    IDirect3DVolumeTexture9 *deep;
+    D3DLOCKED_RECT l;
+    D3DLOCKED_BOX b;
+    for (int i=0;i<4;i++) v[i]=(Vertex){i&1 ? 64 : 0,i&2 ? 64 : 0,0.5f,1,0xffffffff,i&1 ? 1.5f : -0.5f,i&2 ? 1.5f : -0.5f};
+    HR(IDirect3DDevice9_SetFVF(dev,VERTEX));
+    STAGE(0,D3DTSS_COLOROP,D3DTOP_SELECTARG1);
+    STAGE(0,D3DTSS_COLORARG1,D3DTA_TEXTURE);
+    STAGE(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG1);
+    STAGE(0,D3DTSS_ALPHAARG1,D3DTA_TEXTURE);
+    SAMPLER(D3DSAMP_ADDRESSU,D3DTADDRESS_BORDER);
+    SAMPLER(D3DSAMP_ADDRESSV,D3DTADDRESS_BORDER);
+    SAMPLER(D3DSAMP_BORDERCOLOR,border);
+#define SQUARE HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,v,sizeof *v))
+    for (int kind=0;kind<2;kind++) {
+        // Wine takes only the red part for a gray texture, so that border is gray too.
+        const DWORD color=kind ? 0xff808080 : 0xff2080e0, border=kind ? 0xffa0a0a0 : 0xffa04020;
+        SAMPLER(D3DSAMP_BORDERCOLOR,border);
+        CHECK(texture(dev,2,1,kinds[kind],&t));
+        HR(IDirect3DTexture9_LockRect(t,0,&l,NULL,0));
+        for (int i=0;i<4;i++) {
+            BYTE *at=(BYTE *)l.pBits+(i>>1)*l.Pitch;
+            if (kind) at[i&1]=0x80; else ((DWORD *)at)[i&1]=color;
+        }
+        HR(IDirect3DTexture9_UnlockRect(t,0));
+        HR(IDirect3DDevice9_SetTexture(dev,0,(IDirect3DBaseTexture9 *)t));
+        for (int shader=0;shader<2;shader++) {
+            if (shader) CHECK(use_pixel(dev,"ps_2_0\ndcl t0.xy\ndcl_2d s0\ntexld r0, t0, s0\nmov oC0, r0\n",NULL));
+            CHECK(wipe(dev,BLACK));
+            SQUARE;
+            paint(&want,AREA(0,0,64,64),border);
+            paint(&want,AREA(16,16,48,48),color);
+            MATCH(dev,target);
+            // A soft edge mixes both, by one axis here and by both in the corner.
+            SAMPLER(D3DSAMP_MAGFILTER,D3DTEXF_LINEAR);
+            CHECK(wipe(dev,BLACK));
+            SQUARE;
+            const double in[3]={(color>>16&255)/255.,(color>>8&255)/255.,(color&255)/255.}, out[3]={(border>>16&255)/255.,(border>>8&255)/255.,(border&255)/255.};
+            CHECK(expect(dev,target,"soft border",20,32,rgb(in[0]*0.75+out[0]*0.25,in[1]*0.75+out[1]*0.25,in[2]*0.75+out[2]*0.25,1),2));
+            CHECK(expect(dev,target,"soft corner",16,16,rgb(in[0]*0.25+out[0]*0.75,in[1]*0.25+out[1]*0.75,in[2]*0.25+out[2]*0.75,1),2));
+            SAMPLER(D3DSAMP_MAGFILTER,D3DTEXF_POINT);
+            HR(IDirect3DDevice9_SetPixelShader(dev,NULL));
+        }
+        // Only one axis has a border.
+        SAMPLER(D3DSAMP_ADDRESSV,D3DTADDRESS_CLAMP);
+        CHECK(wipe(dev,BLACK));
+        SQUARE;
+        paint(&want,AREA(0,0,64,64),border);
+        paint(&want,AREA(16,0,48,64),color);
+        MATCH(dev,target);
+        SAMPLER(D3DSAMP_ADDRESSV,D3DTADDRESS_BORDER);
+        HR(IDirect3DDevice9_SetTexture(dev,0,NULL));
+        CHECK(!IDirect3DTexture9_Release(t));
+    }
+    // Alpha of its own
+    CHECK(texture(dev,2,1,D3DFMT_A8R8G8B8,&t));
+    HR(IDirect3DDevice9_SetTexture(dev,0,(IDirect3DBaseTexture9 *)t));
+    SAMPLER(D3DSAMP_BORDERCOLOR,0x4000ff80);
+    CHECK(wipe(dev,BLACK));
+    SQUARE;
+    CHECK(expect(dev,target,"border with alpha",4,4,0x4000ff80,1));
+    HR(IDirect3DDevice9_SetTexture(dev,0,NULL));
+    CHECK(!IDirect3DTexture9_Release(t));
+    // In front of and behind a volume
+    struct { float x, y, z, w; DWORD color; float u, v, r; } q[4];
+    for (int i=0;i<4;i++) { q[i].x=v[i].x; q[i].y=v[i].y; q[i].z=0.5f; q[i].w=1; q[i].color=0; q[i].u=q[i].v=0.5f; q[i].r=v[i].u; }
+    HR(IDirect3DDevice9_CreateVolumeTexture(dev,2,2,2,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&deep,NULL));
+    HR(IDirect3DVolumeTexture9_LockBox(deep,0,&b,NULL,0));
+    for (int z=0;z<2;z++) for (int i=0;i<4;i++) ((DWORD *)((BYTE *)b.pBits+z*b.SlicePitch+(i>>1)*b.RowPitch))[i&1]=0xff102030;
+    HR(IDirect3DVolumeTexture9_UnlockBox(deep,0));
+    HR(IDirect3DDevice9_SetTexture(dev,0,(IDirect3DBaseTexture9 *)deep));
+    HR(IDirect3DDevice9_SetFVF(dev,D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_TEX1|D3DFVF_TEXCOORDSIZE3(0)));
+    SAMPLER(D3DSAMP_ADDRESSW,D3DTADDRESS_BORDER);
+    SAMPLER(D3DSAMP_BORDERCOLOR,border);
+    CHECK(wipe(dev,BLACK));
+    HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,q,sizeof *q));
+    paint(&want,AREA(0,0,64,64),border);
+    paint(&want,AREA(16,0,48,64),0xff102030);
+    MATCH(dev,target);
+    HR(IDirect3DDevice9_SetTexture(dev,0,NULL));
+    CHECK(!IDirect3DVolumeTexture9_Release(deep));
+    SAMPLER(D3DSAMP_ADDRESSU,D3DTADDRESS_WRAP);
+    SAMPLER(D3DSAMP_ADDRESSV,D3DTADDRESS_WRAP);
+    SAMPLER(D3DSAMP_ADDRESSW,D3DTADDRESS_WRAP);
+    SAMPLER(D3DSAMP_BORDERCOLOR,0);
+    STAGE(0,D3DTSS_COLOROP,D3DTOP_SELECTARG2);
+    STAGE(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG2);
+    HR(IDirect3DDevice9_SetFVF(dev,LIT));
+    if (project) CHECK(!failures);
+    puts("PASS border colors");
+    return 1;
+}
 static int vertex_checks(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
-    return processed(dev,target) && blended(dev,target);
+    return processed(dev,target) && blended(dev,target) && borders(dev,target);
 }

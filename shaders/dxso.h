@@ -73,6 +73,7 @@ struct Program {
     size_t length=0; // In tokens, with the end
     std::vector<Declaration> declarations;
     std::map<int,int> samplers; // Register to 2 for flat, 3 for cube and 4 for volume textures
+    std::set<int> bordered; // Samplers that mix in a border color of their own. Their second sampler is e and then the number.
     std::map<int,char> divides; // Coordinates of model 1 that a texture stage state divides, with the lane that does it
     std::map<int,std::array<float,4>> floats;
     std::map<int,std::array<int,4>> integers;
@@ -403,9 +404,14 @@ struct Writer {
         const bool deep=type!=p.samplers.end() && (type->second==3 || type->second==4);
         const std::string rest=!level.empty() ? level : p.vertex ? "level(0.0)" : "bias(c.bias["+n+"]"+(bias.empty() ? "" : "+"+bias)+")";
         // A shadow map compares its depth with the third value.
-        if (type!=p.samplers.end() && type->second==5) return "float4(x"+n+".sample_compare(s"+n+",("+at+").xy,saturate(("+at+").z),"+rest+"))";
-        std::string s="x"+n+".sample(s"+n+",("+at+")."+(deep ? "xyz" : "xy");
-        return s+","+rest+")";
+        const bool shadow=type!=p.samplers.end() && type->second==5;
+        auto by=[&](const char *sampler) {
+            if (shadow) return "float4(x"+n+".sample_compare("+sampler+n+",("+at+").xy,saturate(("+at+").z),"+rest+"))";
+            return "x"+n+".sample("+sampler+n+",("+at+")."+(deep ? "xyz" : "xy")+","+rest+")";
+        };
+        if (!p.bordered.count(index)) return by("s");
+        const std::string color="l.borders["+std::to_string(index+(p.vertex ? 16 : 0))+"]";
+        return "edged("+by("s")+","+by("e")+","+(shadow ? "float4(step(saturate(("+at+").z),"+color+".r))" : color)+")";
     }
     std::string rows(const Instruction &i, const std::string &v, int across, int down) {
         std::string s="float4(";
