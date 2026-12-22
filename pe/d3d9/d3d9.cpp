@@ -492,6 +492,10 @@ struct Device : Direct3DDevice9ExStubs {
         : guarded(p.BehaviorFlags & D3DCREATE_MULTITHREADED), extended(owner->extended), parent(owner), creation(p) {
         parent->AddRef();
         resetStates(states,false);
+        if (creation.BehaviorFlags & (D3DCREATE_SOFTWARE_VERTEXPROCESSING|D3DCREATE_MIXED_VERTEXPROCESSING)) {
+            drawing.constants[0].rows=GPU_FLOAT_ROWS;
+            drawing.constants[0].integerRows=GPU_INTEGER_ROWS;
+        }
         drawing.defaults();
         for (int i=0;i<256;i++) gamma.red[i]=gamma.green[i]=gamma.blue[i]=i*257;
     }

@@ -19,12 +19,13 @@ struct Drawing {
     PixelShader *pixel=nullptr;
     // Shader constants of the vertex and the pixel stage. Changed ones are sent with the next draw.
     struct Constants {
-        float floats[256][4];
-        int integers[16][4];
-        DWORD flags;
+        float floats[GPU_FLOAT_ROWS][4];
+        int integers[GPU_INTEGER_ROWS][4];
+        DWORD flags[GPU_FLAG_WORDS];
+        UINT rows=256, integerRows=16; // More for a device that processes vertices in software
         UINT from, to; // Changed rows
         bool newIntegers, newFlags;
-        void all() { from=0; to=256; newIntegers=newFlags=true; }
+        void all() { from=0; to=rows; newIntegers=newFlags=true; }
     } constants[2];
     // View, projection, eight for textures, then all world matrices.
     enum { WORLD=10, TRANSFORMS=WORLD+GPU_WORLD_COUNT };
@@ -84,8 +85,12 @@ struct Drawing {
         lights.clear();
         memset(planes,0,sizeof planes);
         for (auto &s : streams) s.frequency=1;
-        memset(constants,0,sizeof constants);
-        for (auto &c : constants) c.all();
+        for (auto &c : constants) {
+            memset(c.floats,0,sizeof c.floats);
+            memset(c.integers,0,sizeof c.integers);
+            memset(c.flags,0,sizeof c.flags);
+            c.all();
+        }
     }
     template<class T> static void swap(T *&slot,T *next) {
         if (next) next->use();

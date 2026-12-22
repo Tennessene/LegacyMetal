@@ -209,7 +209,7 @@ static std::string operation(uint32_t packed, unsigned stage, bool textured) {
         case 19: return "float4("+a+".rgb*"+b+".rgb+"+a+".a,1)";
         case 20: return "float4("+a+".rgb+(1-"+a+".a)*"+b+".rgb,1)";
         case 21: return "float4((1-"+a+".rgb)*"+b+".rgb+"+a+".a,1)";
-        case 17: return a; // Premodulate, without the product with the next texture
+        case 17: return a; // Premodulate. The next stage multiplies its texture.
         case 24: return "float4(4*dot("+a+".rgb-0.5f,"+b+".rgb-0.5f))";
         case 25: return c+"+"+a+"*"+b;
         case 26: return "mix("+b+","+a+","+c+")";
@@ -264,7 +264,7 @@ static bool gpuCounted(GpuCounted &c) {
 
 // Shader programs and the constants that draws read. Constants stay until changed.
 static std::unordered_map<uint32_t,dxso::Program> &programs = *new std::unordered_map<uint32_t,dxso::Program>;
-static struct { float floats[2][256][4]; int32_t integers[2][16][4]; uint32_t flags[2]; } registers;
+static struct { float floats[2][GPU_FLOAT_ROWS][4]; int32_t integers[2][GPU_INTEGER_ROWS][4]; uint32_t flags[2][GPU_FLAG_WORDS]; } registers;
 
 static GpuLighting lighting;
 static float worlds[GPU_WORLD_COUNT][16];
@@ -284,7 +284,7 @@ static bool gpuShader(const GpuShader &s) {
 static bool gpuConstants(const GpuConstants &c) {
     if (c.kind==GPU_FLOATS) memcpy(registers.floats[c.pixel][c.first],&c+1,c.count*16);
     else if (c.kind==GPU_INTEGERS) memcpy(registers.integers[c.pixel][c.first],&c+1,c.count*16);
-    else memcpy(&registers.flags[c.pixel],&c+1,4);
+    else memcpy(&registers.flags[c.pixel][c.first],&c+1,c.count*4);
     return true;
 }
 static const dxso::Program *programFor(uint32_t id) {
@@ -391,6 +391,9 @@ static std::string fixedPixel(const GpuFixed &f, uint32_t kinds, const std::map<
                 if (borders.count(int(i))) s += "texel = edged(texel,x"+n+".sample(e"+n+","+at+",bias(c.bias["+n+"])),l.borders["+n+"]);\n";
             }
             if (before==23) s += "texel.rgb *= brighter;\n";
+            // The stage before asked to have its color multiplied with this texture.
+            if (before==17) s += "texel.rgb *= current.rgb;\n";
+            if (i && (f.alpha[i-1]&255)==17) s += "texel.a *= current.a;\n";
         }
         if ((f.color[i]&255)==22 || (f.color[i]&255)==23) {
             // The next stage reads its texture at a place moved by this one.
@@ -566,7 +569,7 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     if (planes) s += " float clip [[clip_distance]] ["+std::to_string(planes)+"];";
     s += " };\n";
     const std::string lightingOf = extra ? ", constant Lighting &l [[buffer(4)]]" : "";
-    const std::string registersOf = ", constant float4 *k [[buffer(1)]], constant int4 *ki [[buffer(2)]], constant uint &kb [[buffer(3)]]";
+    const std::string registersOf = ", constant float4 *k [[buffer(1)]], constant int4 *ki [[buffer(2)]], constant uint *kb [[buffer(3)]]";
     auto value = [&](int at, const char *missing) { return types.count(at) ? "float4(in.a"+std::to_string(at)+")" : std::string(missing); };
 
     if (vertex) {
@@ -647,8 +650,9 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     s += "struct Colors {";
     for (int i=0;i<4;i++) if (colors>>i&1) s += " float4 c"+std::to_string(i)+" [[color("+std::to_string(i)+")]];";
     if (depthOut) s += " float depth [[depth(any)]];";
+    if (f.masked) s += " uint samples [[sample_mask]];";
     s += " };\n";
-    const char *returned = colors || depthOut ? "Colors" : "void";
+    const char *returned = colors || depthOut || f.masked ? "Colors" : "void";
 
     // Both stages may define it, each with its own constants.
     if (pixel) s += "#define constantAt pixelConstantAt\n"+dxso::constantAt(*pixel);
@@ -683,8 +687,9 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         s += std::string("{ float a = round(saturate(current.a)*255), r = c.alphaRef; if (!(")+passes[f.alphaTest]+")) discard_fragment(); }\n";
     if (fog) s += "current.rgb = mix(c.fogColor.rgb,current.rgb,saturate("+
         (table ? fogFactor(table,f.flags&GPU_FOG_W ? "(1/in.position.w)" : "in.position.z") : std::string("in.v11_0.x"))+"));\n";
-    if (colors || depthOut) {
+    if (colors || depthOut || f.masked) {
         s += "Colors made;\n";
+        if (f.masked) s += "made.samples = as_type<uint>(c.depthBias.y);\n";
         for (int i=0;i<4;i++) if (colors>>i&1) s += "made.c"+std::to_string(i)+" = "+(i ? "oC["+std::to_string(i)+"]" : std::string("current"))+";\n";
         if (depthOut) s += "made.depth = oDepth.x;\n";
         s += "return made;\n";
@@ -839,6 +844,11 @@ static bool streamsOf(const GpuDraw &d, id<MTLBuffer> __strong (&bound)[GPU_STRE
     }
     return true;
 }
+// Metal takes up to 4 KB directly.
+static void setVertexRows(id<MTLRenderCommandEncoder> pass, const void *from, NSUInteger size, NSUInteger slot) {
+    if (size<=4096) [pass setVertexBytes:from length:size atIndex:slot];
+    else [pass setVertexBuffer:[device newBufferWithBytes:from length:size options:MTLResourceStorageModeShared] offset:0 atIndex:slot];
+}
 // Everything that the vertex side reads, apart from the pipeline.
 static void setVertexSide(id<MTLRenderCommandEncoder> pass, const GpuDraw &d, const dxso::Program *vertex, uint32_t vertexKinds, id<MTLBuffer> __strong (&bound)[GPU_STREAMS]) {
     [pass setVertexBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
@@ -849,9 +859,9 @@ static void setVertexSide(id<MTLRenderCommandEncoder> pass, const GpuDraw &d, co
     }
     if (d.fixed.flags&GPU_LIGHTING_USED) [pass setVertexBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
     if (vertex) {
-        if (vertex->constants) [pass setVertexBytes:registers.floats[0] length:vertex->constants*16 atIndex:1];
-        if (vertex->usesIntegers) [pass setVertexBytes:registers.integers[0] length:sizeof registers.integers[0] atIndex:2];
-        if (vertex->usesFlags) [pass setVertexBytes:&registers.flags[0] length:4 atIndex:3];
+        if (vertex->constants) setVertexRows(pass,registers.floats[0],vertex->constants*16,1);
+        if (vertex->usesIntegers) setVertexRows(pass,registers.integers[0],vertex->processor() ? sizeof registers.integers[0] : 256,2);
+        if (vertex->usesFlags) [pass setVertexBytes:registers.flags[0] length:sizeof registers.flags[0] atIndex:3];
     }
     if (vertex) for (auto &x : vertex->samplers) {
         const auto &from = d.textures[GPU_SAMPLERS+x.first];
@@ -1067,8 +1077,8 @@ static bool gpuDraw(const GpuDraw &d) {
     [pass setFragmentBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
     if (pixel) {
         if (pixel->constants) [pass setFragmentBytes:registers.floats[1] length:pixel->constants*16 atIndex:1];
-        if (pixel->usesIntegers) [pass setFragmentBytes:registers.integers[1] length:sizeof registers.integers[1] atIndex:2];
-        if (pixel->usesFlags) [pass setFragmentBytes:&registers.flags[1] length:4 atIndex:3];
+        if (pixel->usesIntegers) [pass setFragmentBytes:registers.integers[1] length:256 atIndex:2];
+        if (pixel->usesFlags) [pass setFragmentBytes:registers.flags[1] length:sizeof registers.flags[1] atIndex:3];
     }
     for (int i=0;i<GPU_SAMPLERS;i++) {
         if (!samples(d,pixel,i)) continue;

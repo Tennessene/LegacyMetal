@@ -58,7 +58,7 @@ struct Source {
     Register by;
     int byLane=0;
 };
-struct Target { Register reg; int mask=15, shift=0; bool saturate=false; };
+struct Target { Register reg; int mask=15, shift=0; bool saturate=false, relative=false; Register by; int byLane=0; };
 struct Instruction {
     int op=0, compare=0;
     bool stores=false, projected=false, biased=false, paired=false, predicated=false;
@@ -70,6 +70,7 @@ struct Declaration { int usage, index; Register reg; int mask; };
 struct Program {
     bool vertex=false;
     int major=0, minor=0;
+    bool processor() const { return vertex && minor==255; } // Made for software vertex processing
     size_t length=0; // In tokens, with the end
     std::vector<Declaration> declarations;
     std::map<int,int> samplers; // Register to 2 for flat, 3 for cube and 4 for volume textures
@@ -83,7 +84,7 @@ struct Program {
     // What the generated code reads from the constant buffers
     int constants=0; // Rows
     int colors=1; // Bits of the color outputs that a pixel shader writes
-    bool relative=false, usesIntegers=false, usesFlags=false, writesDepth=false, readsPlace=false, readsFace=false;
+    bool relativeInputs=false, relative=false, usesIntegers=false, usesFlags=false, writesDepth=false, readsPlace=false, readsFace=false;
     template<class F> void each(F f) const {
         for (auto &i : main) f(i);
         for (auto &r : routines) for (auto &i : r.second) f(i);
@@ -120,14 +121,24 @@ static inline std::string parse(const uint32_t *code, size_t size, Program &p) {
         if (kind==16 || kind>19) wrong="unknown register type "+std::to_string(kind);
         // The generated code has arrays of these sizes.
         static const int limits[]={32,16,8192,8,3,2,12,16,4,1,16,0,0,0,16,1,0,2,2048,1};
-        if (kind<20 && index>=limits[kind]) wrong="register beyond the last one";
+        const bool wide=p.processor() && (kind==CONSTINT || kind==CONSTBOOL);
+        if (kind<20 && index>=(wide ? 2048 : limits[kind])) wrong="register beyond the last one";
         return Register{kind,index};
     };
     auto target=[&] {
         const uint32_t t=next();
-        if (t&1<<13) wrong="relative destination";
         Target d;
         d.reg=reg(t);
+        if (t&1<<13) {
+            // Only the outputs of model 3 can be chosen while the shader runs.
+            if (!p.vertex || p.major!=3 || d.reg.kind!=OUTPUT) wrong="relative destination";
+            else {
+                const uint32_t r=next();
+                d.relative=true;
+                d.by=reg(r);
+                d.byLane=r>>16&3;
+            }
+        }
         d.mask=t>>16&15;
         d.saturate=t>>20&1;
         d.shift=int(t>>24&15);
@@ -237,13 +248,14 @@ static inline std::string parse(const uint32_t *code, size_t size, Program &p) {
                 if (s.relative) p.relative=true;
                 p.constants=std::max(p.constants,s.reg.index+(n==1 ? rows : 1));
             }
+            if (s.reg.kind==INPUT && s.relative) p.relativeInputs=true;
             if (s.reg.kind==CONSTINT && !p.integers.count(s.reg.index)) p.usesIntegers=true;
             if (s.reg.kind==CONSTBOOL && !p.flags.count(s.reg.index)) p.usesFlags=true;
         }
     });
-    const int most=p.vertex ? 256 : p.major==3 ? 224 : p.major==2 ? 32 : 8;
+    const int most=p.vertex ? 8192 : p.major==3 ? 224 : p.major==2 ? 32 : 8;
     if (p.constants>most) return "constant beyond the last register";
-    if (p.relative) p.constants=most;
+    if (p.relative) p.constants=p.vertex && !p.processor() ? std::max(p.constants,256) : most;
     for (auto &s : p.samplers) if (s.first>15) return "sampler beyond the last register";
     return "";
 }
@@ -326,7 +338,7 @@ struct Writer {
             case ADDR: return p.vertex ? "float4(a)" : first() ? "t["+n+"]" : "in."+Semantic{USAGE_TEXCOORD,r.index}.name();
             case LOOP: return "float4("+counter()+")";
             case CONSTINT: return p.integers.count(r.index) ? "float4(i"+n+")" : "float4(ki["+n+"])";
-            case CONSTBOOL: return p.flags.count(r.index) ? "float4(float(b"+n+"))" : "float4(float((kb>>"+n+"u)&1u))";
+            case CONSTBOOL: return p.flags.count(r.index) ? "float4(float(b"+n+"))" : "float4(float((kb["+std::to_string(r.index/32)+"]>>"+std::to_string(r.index%32)+"u)&1u))";
             case PREDICATE: return "float4(p0)";
             case COLOROUT: return "oC["+n+"]";
             case LABEL: return "0";
@@ -341,12 +353,15 @@ struct Writer {
         for (int i : l) out+="xyzw"[i];
         return out;
     }
+    // The number that a relative address adds.
+    std::string chosen(const Register &by, int lane) { return by.kind==LOOP ? counter() : std::string("a.")+"xyzw"[lane]; }
     std::string load(const Source &s) {
         std::string v;
         if (s.relative) {
-            if (s.reg.kind!=UNIFORM) { fail("relative read outside the constants"); return "float4(0.0)"; }
-            const std::string by=s.by.kind==LOOP ? counter() : std::string("a.")+"xyzw"[s.byLane];
-            v="constantAt("+by+"+"+std::to_string(s.reg.index)+",k)";
+            const std::string at=chosen(s.by,s.byLane)+"+"+std::to_string(s.reg.index);
+            if (s.reg.kind==UNIFORM) v="constantAt("+at+",k)";
+            else if (s.reg.kind==INPUT) v="given[clamp("+at+",0,15)]";
+            else { fail("relative read of register type "+std::to_string(s.reg.kind)); return "float4(0.0)"; }
         } else v=read(s.reg);
         v=swizzle(v,s.lanes);
         switch (s.modifier) {
@@ -394,7 +409,7 @@ struct Writer {
         const Target &d=i.to;
         if (d.shift) value="("+value+"*"+number(std::ldexp(1.0f,d.shift))+")";
         if (d.saturate) value="saturate("+value+")";
-        put(write(d.reg),d.mask,value,i);
+        put(d.relative ? "o[clamp("+chosen(d.by,d.byLane)+"+"+std::to_string(d.reg.index)+",0,11)]" : write(d.reg),d.mask,value,i);
     }
 
     // Coordinates have two lanes for flat textures and three for the others.
@@ -520,7 +535,7 @@ struct Writer {
             // The matrix of the stage moves the coordinate by what an earlier stage sampled.
             case TEXBEM: case TEXBEML:
                 store(i,sample(to.index,text("float4(($1).xy+($2).x*c.bump[$3].xy+($2).y*c.bump[$3].zw,($1).zw)",{own,s[0],n})));
-                if (i.op==TEXBEML) out+=text("t[$1].rgb *= saturate(($2).z*c.light[$1].x+c.light[$1].y);\n",{n,s[0]});
+                if (i.op==TEXBEML) out+=text("t[$1] *= saturate(($2).z*c.light[$1].x+c.light[$1].y);\n",{n,s[0]});
                 return;
             case BEM: v=text("float4(($1).xy+($2).x*c.bump[$3].xy+($2).y*c.bump[$3].zw,0.0,0.0)",{s[0],s[1],n}); break;
             case TEXM3X2PAD: case TEXM3X3PAD: v="float4("+dot+",0.0,0.0,0.0)"; break;
@@ -593,6 +608,14 @@ struct Writer {
             out+=");\n";
         }
         for (auto &d : p.flags) out+="const bool b"+std::to_string(d.first)+(d.second ? " = true;\n" : " = false;\n");
+        if (p.relativeInputs) {
+            out+="const float4 given[16] = {";
+            for (int i=0;i<16;i++) {
+                auto found=inputs.find(i);
+                out+=(i ? "," : "")+(found!=inputs.end() ? found->second : std::string("float4(0.0)"));
+            }
+            out+="};\n";
+        }
         for (auto &i : main()) instruction(i);
         if (!loops.empty()) fail("a loop without an end");
     }

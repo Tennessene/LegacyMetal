@@ -38,7 +38,7 @@ for arch in i386 x86_64; do
     count=$(tr -d '\r' < "$log" | sed -n 's/^PASS probe presents=//p')
     test "$(grep -c "^$kind " "$log")" = "$count"
     test "$(grep -c '^LegacyMetal Direct3D closed, textures left=0 buffers left=0' "$log")" = 5
-    test "$(grep -c '^LegacyMetal refused shader' "$log")" = 1 # The broken one of the test
+    test "$(grep -c '^LegacyMetal refused shader' "$log")" = 2 # The broken one of the test, and one with too many constants
     ! grep -Eq 'left=[1-9]|shader (failed|not translated|refused)|command [0-9]+ failed|LegacyMetal unsupported' "$log" || { grep -E ' left=[1-9]|shader |failed|unsupported' "$log"; exit 1; }
 done
 if [[ $offscreen == 0 ]]; then

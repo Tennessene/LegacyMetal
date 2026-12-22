@@ -190,7 +190,8 @@ static int more_checks(HWND win,IDirect3DDevice9 *dev) {
     STAGE(0,D3DTSS_ALPHAARG2,D3DTA_DIFFUSE);
     HR(IDirect3DDevice9_BeginScene(dev));
     if (!project) failures=0;
-    CHECK(smooth_edges(dev,target) && shadows(dev,target) && depth_copies(dev,target) && times(dev) && vertex_textures(dev,target) && rare_formats(dev,target) && copies_of_one(dev,target));
+    CHECK(smooth_edges(dev,target) && shadows(dev,target) && depth_copies(dev,target) && times(dev) && vertex_textures(dev,target) && rare_formats(dev,target) && copies_of_one(dev,target) &&
+          old_shaders(dev,target) && moving_registers(dev,target) && masks_and_points(dev,target) && one_sided_blocks(dev));
     HR(IDirect3DDevice9_EndScene(dev));
     HR(IDirect3DDevice9_SetRenderTarget(dev,0,back));
     CHECK(!IDirect3DSurface9_Release(target));

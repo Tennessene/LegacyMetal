@@ -4,7 +4,7 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x3944000e, LM_GPU_MAX_BATCH=256<<20 };
+enum { LM_GPU_VERSION=0x3944000f, LM_GPU_MAX_BATCH=256<<20 };
 enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED, GPU_LIGHTING, GPU_GAMMA, GPU_PROCESS, GPU_WORLDS };
 enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2, GPU_COUNT_TIME=3 }; // The last one notes when the work so far is done
 enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4, GPU_SHADOW=5 }; // Kinds of textures, numbered as in shaders. A shadow map compares its depth.
@@ -37,7 +37,8 @@ typedef struct { GpuHead head; uint32_t id, offset, size, mode; } GpuWrite; // P
 // One draw with all the state it needs, in Direct3D's own numbers. Buffer zero means the
 // vertices or indices that follow the command, vertices first, each padded to four bytes.
 enum { GPU_STREAMS=16, GPU_ELEMENTS=18, GPU_STAGES=8, GPU_SAMPLERS=16, GPU_ALL_SAMPLERS=20 }; // The last four belong to vertex shaders
-enum { GPU_FLOATS=0, GPU_INTEGERS, GPU_FLAGS }; // GpuConstants kinds. Flags are one word of bits.
+enum { GPU_FLOATS=0, GPU_INTEGERS, GPU_FLAGS }; // GpuConstants kinds. Flags are words of bits.
+enum { GPU_FLOAT_ROWS=8192, GPU_INTEGER_ROWS=2048, GPU_FLAG_WORDS=64 }; // Hardware has 256, 16 and 16 bits. The rest is for shaders made for the processor.
 enum { GPU_PRETRANSFORMED=1, GPU_FLAT=2, GPU_ADD_SPECULAR=4, GPU_FOG=8, GPU_FOG_W=16, GPU_FOG_TABLE=5, GPU_FOG_VERTEX=7 };
 // GpuFixed flags. The two last are where the fog modes begin, two bits each.
 enum { GPU_LIT=1<<9, GPU_NORMALIZE=1<<10, GPU_LOCAL_VIEWER=1<<11, GPU_RANGE_FOG=1<<12, GPU_LIT_SPECULAR=1<<13,
@@ -57,12 +58,13 @@ typedef struct {
     // Operation, then arguments 1, 2 and 0, a byte each. Operation 1 ends the chain.
     uint32_t color[GPU_STAGES], alpha[GPU_STAGES];
     uint32_t coord[GPU_STAGES]; // Texture coordinate set, 256 when the stage samples, 512 to write to TEMP
+    uint32_t masked; // Only some samples of each pixel are drawn
     uint32_t borders; // A bit for each sampler whose border has a color that Metal does not know
 } GpuFixed;
 typedef struct {
     float transform[16], factor[4], origin[2], half[2], size[2], alphaRef, pointSize, bias[GPU_SAMPLERS], constant[GPU_STAGES][4],
           bump[GPU_STAGES][4], light[GPU_STAGES][2], // Bump matrix by rows, then luminance scale and offset
-          fogColor[4], fog[4], eyeDepth[4], depthBias[4]; // Fog start, end and density. One bias.
+          fogColor[4], fog[4], eyeDepth[4], depthBias[4]; // Fog start, end and density. One bias, then the sample mask as bits.
 } GpuUniforms;
 // What only some fixed-function draws need. It stays until it is changed. Everything is in view space, except for
 // the clip planes, which are in clip space.
@@ -116,8 +118,8 @@ enum { GPU_OUTPUTS=16 };
 typedef struct { GpuDraw draw; uint32_t outputs, usages[GPU_OUTPUTS]; } GpuProcess; // Usages as in GpuElement
 #ifdef __cplusplus
 static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==40 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
-              sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==108 && sizeof(GpuUniforms)==560 &&
-              sizeof(GpuDraw)==1644 && sizeof(GpuProcess)==1712 && sizeof(GpuLighting)==2072);
+              sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==112 && sizeof(GpuUniforms)==560 &&
+              sizeof(GpuDraw)==1648 && sizeof(GpuProcess)==1716 && sizeof(GpuLighting)==2072);
 #endif
 // Three bits for each address mode, two for each of the magnify, minify and mip filters,
 // four for the largest level, five for anisotropy two for the border
@@ -244,7 +246,7 @@ static inline int valid_batch(const GpuBatch *batch) {
             case GPU_CONSTANTS: {
                 const GpuConstants *c=(const GpuConstants *)at;
                 if (head->size<sizeof *c || c->pixel>1 || c->kind>GPU_FLAGS) return 0;
-                const uint32_t most=c->kind==GPU_FLOATS ? 256 : c->kind==GPU_INTEGERS ? 16 : 1;
+                const uint32_t most=c->kind==GPU_FLOATS ? GPU_FLOAT_ROWS : c->kind==GPU_INTEGERS ? GPU_INTEGER_ROWS : GPU_FLAG_WORDS;
                 if (!c->count || c->first>=most || c->count>most-c->first ||
                     head->size!=sizeof *c+c->count*(c->kind==GPU_FLAGS ? 4 : 16)) return 0;
                 break;

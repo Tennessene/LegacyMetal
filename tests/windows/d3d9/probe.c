@@ -504,6 +504,7 @@ static int resets(HWND win,IDirect3DDevice9 *dev) {
     return 1;
 }
 
+static int processor_shaders(IDirect3DDevice9 *dev,IDirect3DDevice9 *hardware);
 // Programs often open a second device to look at capabilities while one is running.
 static int two_devices(IDirect3D9 *d3d,IDirect3DDevice9 *dev) {
     HWND other=window("LegacyMetal second device",520,120,90);
@@ -512,7 +513,7 @@ static int two_devices(IDirect3D9 *d3d,IDirect3DDevice9 *dev) {
     D3DPRESENT_PARAMETERS p=windowed(0,0);
     HR(IDirect3DDevice9_Clear(dev,0,NULL,D3DCLEAR_TARGET,0xff13579b,1,0));
     HR(IDirect3D9_CreateDevice(d3d,0,D3DDEVTYPE_HAL,other,D3DCREATE_SOFTWARE_VERTEXPROCESSING,&p,&second));
-    CHECK(shown(second,0xff900000,2));
+    CHECK(processor_shaders(second,dev) && shown(second,0xff900000,2));
     CHECK(IDirect3DDevice9_Release(second)==0);
     DestroyWindow(other);
     pump(hidden ? 0 : 200);
@@ -609,6 +610,7 @@ static int starts_full(IDirect3D9 *d3d) {
 static IDirect3D9 *device_parent;
 #include "shadow.h"
 #include "rest.h"
+#include "rare.h"
 #include "more.h"
 #include "ex.h"
 

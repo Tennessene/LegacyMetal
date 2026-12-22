@@ -108,7 +108,9 @@ template<class Kind,class Interface> static HRESULT createShader(Device *device,
     dxso::Program p;
     static_assert(sizeof(DWORD)==4);
     // The program does not say how long its shader is. The end marks it.
-    const std::string why=dxso::parse(reinterpret_cast<const uint32_t *>(code),1<<20,p);
+    std::string why=dxso::parse(reinterpret_cast<const uint32_t *>(code),1<<20,p);
+    // More than 256 constants need a device that processes vertices in software, as on Windows.
+    if (why.empty() && p.vertex && p.constants>int(device->drawing.constants[0].rows)) why="more constants than the device has";
     if (!why.empty() || p.vertex!=vertex) {
         std::fprintf(stderr,"LegacyMetal refused shader %08lx: %s\n",code[0],why.empty() ? "wrong stage" : why.c_str());
         return D3DERR_INVALIDCALL;
@@ -144,7 +146,7 @@ HRESULT WINAPI Device::GetPixelShader(IDirect3DPixelShader9 **out) {
 }
 static bool inside(UINT first,UINT count,UINT most) { return first<=most && count<=most-first; }
 HRESULT Device::setFloats(int stage,UINT first,const float *data,UINT count) {
-    if (!data || !inside(first,count,stage ? 224 : 256)) return D3DERR_INVALIDCALL;
+    if (!data || !inside(first,count,stage ? 224 : drawing.constants[0].rows)) return D3DERR_INVALIDCALL;
     auto &c=drawing.constants[stage];
     if (!count) return D3D_OK;
     if (recording) {
@@ -157,12 +159,12 @@ HRESULT Device::setFloats(int stage,UINT first,const float *data,UINT count) {
     return D3D_OK;
 }
 HRESULT Device::getFloats(int stage,UINT first,float *out,UINT count) {
-    if (!out || !inside(first,count,stage ? 224 : 256)) return D3DERR_INVALIDCALL;
+    if (!out || !inside(first,count,stage ? 224 : drawing.constants[0].rows)) return D3DERR_INVALIDCALL;
     memcpy(out,drawing.constants[stage].floats[first],count*16);
     return D3D_OK;
 }
 HRESULT Device::setIntegers(int stage,UINT first,const int *data,UINT count) {
-    if (!data || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    if (!data || !inside(first,count,drawing.constants[stage].integerRows)) return D3DERR_INVALIDCALL;
     if (recording) {
         for (UINT i=0;i<count;i++) record(Kept::Integers,stage,first+i,data+i*4,16);
         return D3D_OK;
@@ -172,24 +174,28 @@ HRESULT Device::setIntegers(int stage,UINT first,const int *data,UINT count) {
     return D3D_OK;
 }
 HRESULT Device::getIntegers(int stage,UINT first,int *out,UINT count) {
-    if (!out || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    if (!out || !inside(first,count,drawing.constants[stage].integerRows)) return D3DERR_INVALIDCALL;
     memcpy(out,drawing.constants[stage].integers[first],count*16);
     return D3D_OK;
 }
 HRESULT Device::setFlags(int stage,UINT first,const WINBOOL *data,UINT count) {
-    if (!data || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    if (!data || !inside(first,count,drawing.constants[stage].integerRows)) return D3DERR_INVALIDCALL;
     auto &c=drawing.constants[stage];
     if (recording) {
         for (UINT i=0;i<count;i++) record(Kept::Flags,stage,first+i,data+i,4);
         return D3D_OK;
     }
-    for (UINT i=0;i<count;i++) c.flags=(c.flags & ~(1u<<(first+i)))|(data[i] ? 1u<<(first+i) : 0);
+    for (UINT i=0;i<count;i++) {
+        auto &word=c.flags[(first+i)/32];
+        const DWORD bit=1u<<(first+i)%32;
+        word=data[i] ? word|bit : word & ~bit;
+    }
     c.newFlags=true;
     return D3D_OK;
 }
 HRESULT Device::getFlags(int stage,UINT first,WINBOOL *out,UINT count) {
-    if (!out || !inside(first,count,16)) return D3DERR_INVALIDCALL;
-    for (UINT i=0;i<count;i++) out[i]=drawing.constants[stage].flags>>(first+i)&1;
+    if (!out || !inside(first,count,drawing.constants[stage].integerRows)) return D3DERR_INVALIDCALL;
+    for (UINT i=0;i<count;i++) out[i]=drawing.constants[stage].flags[(first+i)/32]>>(first+i)%32&1;
     return D3D_OK;
 }
 // Rows past those that the shader reads stay marked for a later one.
@@ -206,8 +212,8 @@ void Device::sendConstants(int stage,uint32_t rows) {
         c.from=end;
         if (c.from==c.to) c.from=c.to=0;
     }
-    if (c.newIntegers) send(GPU_INTEGERS,0,16,c.integers,sizeof c.integers);
-    if (c.newFlags) send(GPU_FLAGS,0,1,&c.flags,4);
+    if (c.newIntegers) send(GPU_INTEGERS,0,c.integerRows,c.integers,c.integerRows*16);
+    if (c.newFlags) send(GPU_FLAGS,0,(c.integerRows+31)/32,c.flags,(c.integerRows+31)/32*4);
     c.newIntegers=c.newFlags=false;
 }
 
@@ -542,7 +548,7 @@ HRESULT WINAPI StateBlock::Capture() {
             case Kept::Pixel: hold(i,g.pixel); break;
             case Kept::Floats: take(g.constants[i.a].floats[i.b],16); break;
             case Kept::Integers: take(g.constants[i.a].integers[i.b],16); break;
-            case Kept::Flags: i.words[0]=g.constants[i.a].flags>>i.b&1; break;
+            case Kept::Flags: i.words[0]=g.constants[i.a].flags[i.b/32]>>i.b%32&1; break;
             case Kept::Viewport: take(&device->viewport,sizeof device->viewport); break;
             case Kept::Scissor: take(&device->scissor,sizeof device->scissor); break;
             case Kept::Material: if (i.a) take(&g.material.Power,4); else take(&g.material,64); break;
@@ -804,7 +810,6 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
         const auto &s=drawing.stages[i];
         DWORD op=s[D3DTSS_COLOROP], alpha=s[D3DTSS_ALPHAOP];
         if (op<=D3DTOP_DISABLE) break;
-        if (op==D3DTOP_PREMODULATE) missing("premodulation");
         auto t=drawing.textures[i];
         d.fixed.color[i]=pack(op,s[D3DTSS_COLORARG1],s[D3DTSS_COLORARG2],s[D3DTSS_COLORARG0]);
         d.fixed.alpha[i]=pack(alpha,s[D3DTSS_ALPHAARG1],s[D3DTSS_ALPHAARG2],s[D3DTSS_ALPHAARG0]);
@@ -828,6 +833,11 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
     if (states[D3DRS_ALPHATESTENABLE] && states[D3DRS_ALPHAFUNC]<D3DCMP_ALWAYS) {
         d.fixed.alphaTest=states[D3DRS_ALPHAFUNC];
         c.alphaRef=states[D3DRS_ALPHAREF]&255;
+    }
+    const UINT samples=samplesOf(target->desc.MultiSampleType);
+    if (samples>1 && (states[D3DRS_MULTISAMPLEMASK] & ((1u<<samples)-1))!=(1u<<samples)-1) {
+        d.fixed.masked=1;
+        memcpy(&c.depthBias[1],&states[D3DRS_MULTISAMPLEMASK],4);
     }
     d.cull=states[D3DRS_CULLMODE];
     d.fill=states[D3DRS_FILLMODE];
@@ -886,7 +896,7 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
     }
     if (d.primitive==D3DPT_POINTLIST) {
         d.fixed.flags|=GPU_LIGHTING_USED;
-        if (states[D3DRS_POINTSPRITEENABLE]) d.fixed.flags|=GPU_POINT_SPRITE;
+        if (states[D3DRS_POINTSPRITEENABLE] && states[D3DRS_FILLMODE]!=D3DFILL_POINT) d.fixed.flags|=GPU_POINT_SPRITE;
         if (states[D3DRS_POINTSCALEENABLE] && !screen && !d.vertexShader) d.fixed.flags|=GPU_POINT_SCALE;
     }
     if (states[D3DRS_CLIPPLANEENABLE]&63 && !screen) {
@@ -1179,6 +1189,11 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     d.primitive=type;
     d.first=first;
     d.count=count;
+    if (states[D3DRS_FILLMODE]==D3DFILL_POINT && type>=D3DPT_TRIANGLELIST) {
+        // Only the corners. A corner that several triangles share is drawn again, at the same place.
+        d.primitive=D3DPT_POINTLIST;
+        d.count=gpu_vertices(type,count);
+    }
     d.base=base;
     // Only indexed draws can repeat. The first stream says how often.
     const DWORD often=drawing.streams[0].frequency;
