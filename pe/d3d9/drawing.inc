@@ -1217,6 +1217,12 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
         return D3DERR_INVALIDCALL;
     if (!count) return D3D_OK;
     if (count>1u<<24 || lost) return lost ? D3D_OK : D3DERR_INVALIDCALL;
+    if (HRESULT hr; patches>1 && roundedDraw(type,first,count,base,indexSize,given,hr)) return hr;
+    if (!unwrapped) {
+        DWORD wraps=0;
+        for (DWORD i=0;i<16;i++) wraps|=states[i<8 ? D3DRS_WRAP0+i : D3DRS_WRAP8+i-8]&15;
+        if (HRESULT hr; wraps && wrappedDraw(type,first,count,base,indexSize,given,hr)) return hr;
+    }
     GpuDraw d{};
     d.targets[0]={target->id,target->level};
     for (int i=0;i<3;i++) if (others[i]) d.targets[i+1]={others[i]->id,others[i]->level};

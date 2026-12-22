@@ -42,6 +42,9 @@ struct Drawing {
     struct Light { DWORD index; D3DLIGHT9 light; BOOL on; };
     std::vector<Light> lights;
     float planes[6][4];
+    // Shaders that hand on finished values, by what they hand on
+    struct Passage { std::vector<uint32_t> usages; VertexShader *shader; Declaration *layout; };
+    std::vector<Passage> passages;
     Light *light(DWORD index) {
         for (auto &l : lights) if (l.index==index) return &l;
         return nullptr;
@@ -107,6 +110,8 @@ struct Drawing {
         fvf=0;
         for (auto &k : known) k.second->unuse();
         known.clear();
+        for (auto &p : passages) { p.shader->unuse(); p.layout->unuse(); }
+        passages.clear();
     }
 };
 static D3DMATRIX product(const D3DMATRIX &a,const D3DMATRIX &b) {

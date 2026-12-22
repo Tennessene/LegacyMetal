@@ -399,7 +399,7 @@ struct Direct3D : Direct3D9ExStubs {
                                    D3DPRESENT_INTERVAL_THREE|D3DPRESENT_INTERVAL_FOUR;
         out->DevCaps=D3DDEVCAPS_HWRASTERIZATION|D3DDEVCAPS_DRAWPRIMTLVERTEX|D3DDEVCAPS_DRAWPRIMITIVES2|D3DDEVCAPS_DRAWPRIMITIVES2EX|
                      D3DDEVCAPS_EXECUTESYSTEMMEMORY|D3DDEVCAPS_EXECUTEVIDEOMEMORY|D3DDEVCAPS_TLVERTEXSYSTEMMEMORY|
-                     D3DDEVCAPS_TLVERTEXVIDEOMEMORY|D3DDEVCAPS_TEXTUREVIDEOMEMORY|D3DDEVCAPS_HWTRANSFORMANDLIGHT;
+                     D3DDEVCAPS_TLVERTEXVIDEOMEMORY|D3DDEVCAPS_TEXTUREVIDEOMEMORY|D3DDEVCAPS_HWTRANSFORMANDLIGHT|D3DDEVCAPS_RTPATCHES|D3DDEVCAPS_QUINTICRTPATCHES|D3DDEVCAPS_RTPATCHHANDLEZERO;
         out->DevCaps2=D3DDEVCAPS2_STREAMOFFSET|D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET;
         out->PrimitiveMiscCaps=D3DPMISCCAPS_CULLNONE|D3DPMISCCAPS_CULLCW|D3DPMISCCAPS_CULLCCW|D3DPMISCCAPS_COLORWRITEENABLE|
             D3DPMISCCAPS_TSSARGTEMP|D3DPMISCCAPS_BLENDOP|D3DPMISCCAPS_SEPARATEALPHABLEND|D3DPMISCCAPS_PERSTAGECONSTANT|D3DPMISCCAPS_MASKZ|
@@ -476,6 +476,9 @@ struct Direct3D : Direct3D9ExStubs {
 #include "draw.h"
 #include "blocks.h"
 
+static UINT elementSize(BYTE type);
+static UINT storeElement(BYTE type,const float *v,BYTE *to);
+#include "mesh.h"
 struct Device : Direct3DDevice9ExStubs {
     LONG refs=1;
     const bool guarded; // Several threads may call
@@ -1088,7 +1091,24 @@ struct Device : Direct3DDevice9ExStubs {
     }
     HRESULT WINAPI SetCurrentTexturePalette(UINT number) override { if (number>65535) return D3DERR_INVALIDCALL; palette=number; return D3D_OK; }
     HRESULT WINAPI GetCurrentTexturePalette(UINT *out) override { if (!out) return D3DERR_INVALIDCALL; *out=palette; return D3D_OK; }
-    float patches=0; // Rounded surfaces are not reported, so programs only switch them off
+    // Rounded triangles work, but they are slow and no later card had them. They are not reported, so that programs
+    // only use them when they do not ask.
+    float patches=0;
+    struct Patch {
+        bool triangle=false;
+        D3DRECTPATCH_INFO rect{};
+        D3DTRIPATCH_INFO tri{};
+        float segments[4]={};
+        std::vector<BYTE> methods;
+        Mesh points, mesh; // What the program gave, and what is drawn
+    };
+    std::map<UINT,Patch> patchCache;
+    HRESULT drawMesh(const Mesh &);
+    HRESULT drawPatch(UINT,const float *,const D3DRECTPATCH_INFO *,const D3DTRIPATCH_INFO *,bool triangle);
+    HRESULT WINAPI DrawRectPatch(UINT,const float *,const D3DRECTPATCH_INFO *) override;
+    HRESULT WINAPI DrawTriPatch(UINT,const float *,const D3DTRIPATCH_INFO *) override;
+    HRESULT WINAPI DeletePatch(UINT) override;
+    bool unwrapped=false; // The draw has gone through wrappedDraw
     HRESULT WINAPI SetNPatchMode(float n) override { patches=n; return D3D_OK; }
     float WINAPI GetNPatchMode() override { return patches; }
     HRESULT WINAPI GetRasterStatus(UINT index,D3DRASTER_STATUS *out) override { return index || !chain ? D3DERR_INVALIDCALL : chain->GetRasterStatus(out); }
@@ -1151,6 +1171,8 @@ struct Device : Direct3DDevice9ExStubs {
     struct Inline { const void *vertices; UINT vertexBytes, stride; const void *indices; UINT indexBytes; };
     HRESULT draw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &);
     bool fill(GpuDraw &,const Inline &,bool shown=true);
+    bool roundedDraw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &,HRESULT &);
+    bool wrappedDraw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &,HRESULT &);
     void traceDraw(const GpuDraw &,bool visible);
     void sendLighting(const GpuDraw &);
     void sendState(const GpuDraw &);
@@ -1471,3 +1493,4 @@ extern "C" void WINAPI D3DPERF_SetMarker(D3DCOLOR,LPCWSTR) {}
 extern "C" void WINAPI D3DPERF_SetOptions(DWORD) {}
 extern "C" void WINAPI D3DPERF_SetRegion(D3DCOLOR,LPCWSTR) {}
 #include "drawing.inc"
+#include "curves.inc"

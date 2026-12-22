@@ -357,6 +357,7 @@ static int borders(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     puts("PASS border colors");
     return 1;
 }
+#include "curves.h"
 static int vertex_checks(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
-    return processed(dev,target) && blended(dev,target) && borders(dev,target);
+    return processed(dev,target) && blended(dev,target) && borders(dev,target) && patches(dev,target) && rounded(dev,target) && wrapped(dev,target);
 }
