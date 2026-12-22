@@ -7,7 +7,8 @@
 - Halo's low settings are [its own defaults](compatibility.md#halo-combat-evolved) and do not depend on the graphics card that LegacyMetal reports.
 - Measured [Halo's speed](compatibility.md#halo-combat-evolved) with its own benchmark. LegacyMetal averages 49 to 52 frames per second and CrossOver's own Direct3D 38.
 - [Halo runs in fullscreen](compatibility.md#halo-combat-evolved) and survives losing and regaining the foreground, also with Command-Tab. Its menu cursor can then be apart from the pointer of macOS, on CrossOver's own Direct3D as well.
-- Next, try Halo on the other two engines, and find out what the Windows side costs.
+- Halo also runs on [Schnitzel's engine](compatibility.md#halo-combat-evolved). On stock Wine 11.23 it draws correctly when it starts, but most starts fail, with Wine's own Direct3D too.
+- Next, find out why Halo rarely starts on stock Wine, also with a stable release, and what the Windows side costs.
 
 # Session 61
 

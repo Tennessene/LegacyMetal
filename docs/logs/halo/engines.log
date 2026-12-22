@@ -1,0 +1,8 @@
+Halo 1.0.10 in a window of 800x600, Apple M5, December 22, 2026.
+Schnitzel's engine 26.3.0-11 (wine-11.0) with LegacyMetal: 1 of 1 starts, saved game loaded, 157 kinds of draws, unsupported 0
+Stock Wine 11.23 with LegacyMetal, the start that worked: saved game loaded, 249 kinds of draws, unsupported 0
+Counted starts on stock Wine that reached Halo's window:
+LegacyMetal, d3d9=n    1 of 5, then 0 of 8
+LegacyMetal, d3d9=n,b  1 of 1, then 0 of 5
+Wine's own Direct3D    2 of 5
+Failed starts of both print "virtual_setup_exception nested exception on signal stack" at times, or Halo reports a crash. One such crash was in Wine's kernel32.dll. Nothing had been drawn.
