@@ -248,7 +248,7 @@ static const Format *textureFormat(UINT size,UINT least,UINT &count,DWORD usage,
     if (!count) count=full;
     const bool target=usage & D3DUSAGE_RENDERTARGET;
     if (count>full || !goodPool(pool,usage) || (target && (!format->target || pool!=D3DPOOL_DEFAULT)) ||
-        (usage & ~(D3DUSAGE_RENDERTARGET|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP))) return nullptr;
+        (usage & ~DWORD((format->stored==GPU_A1 ? D3DUSAGE_TEXTAPI : 0)|D3DUSAGE_RENDERTARGET|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP))) return nullptr;
     return format;
 }
 static DWORD realUsage(const Format *format,DWORD usage) { return format->target ? usage : usage & ~D3DUSAGE_AUTOGENMIPMAP; }

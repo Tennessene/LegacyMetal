@@ -9,7 +9,7 @@ struct Format {
     uint32_t stored=0; // How the program sees it, when that differs
     bool locks=false; // A depth buffer that can be locked
     constexpr uint32_t memory() const { return stored ? stored : gpu; }
-    constexpr bool palette() const { return stored==GPU_P8 || stored==GPU_A8P8; }
+    constexpr bool palette() const { return stored==GPU_P8 || stored==GPU_A8P8 || stored==GPU_A1; } // Converted before a draw
 };
 static constexpr Format formats[]={
     {D3DFMT_X8R8G8B8,GPU_BGRX8,true,true,true},
@@ -41,6 +41,7 @@ static constexpr Format formats[]={
     // Metal has no palettes. A draw gets the colors of the palette that is chosen then.
     {D3DFMT_P8,GPU_BGRA8,false,false,false,false,false,GPU_P8},
     {D3DFMT_A8P8,GPU_BGRA8,false,false,false,false,false,GPU_A8P8},
+    {D3DFMT_A1,GPU_BGRA8,false,false,false,false,false,GPU_A1}, // For text, see ComposeRects
     // Names that card makers added, which games ask for by their four letters.
     {D3DFORMAT(MAKEFOURCC('I','N','T','Z')),GPU_DEPTH_STENCIL,false,false,false,true,true},
     {D3DFORMAT(MAKEFOURCC('D','F','2','4')),GPU_DEPTH,false,false,false,true,true},

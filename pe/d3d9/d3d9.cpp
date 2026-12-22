@@ -91,6 +91,8 @@ struct Notes {
     HRESULT WINAPI FreePrivateData(REFGUID name) override { return notes.drop(name); }
 
 struct Device;
+typedef struct { USHORT X, Y, Width, Height; } D3DCOMPOSERECTDESC; // Not in every header
+typedef struct { USHORT SrcRectIndex, Reserved, X, Y; } D3DCOMPOSERECTDESTINATION;
 enum : DWORD { PRESENT_DONOTFLIP=4, PRESENT_FORCEIMMEDIATE=0x100 }; // Not in every header
 
 // Objects that belong to a device. Programs count their references, and the device keeps
@@ -150,9 +152,10 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     // Compressed formats are stored in blocks of four by four pixels.
     BYTE *at(LONG x,LONG y) {
         const LONG n=gpu_blocks(format->gpu) ? 4 : 1;
-        return base()+y/n*pitch+x/n*LONG(gpu_pixel_bytes(format->memory()));
+        return base()+y/n*pitch+(format->stored==GPU_A1 ? x/8 : x/n*LONG(gpu_pixel_bytes(format->memory())));
     }
     bool aligned(const RECT &r) const {
+        if (format->stored==GPU_A1) return !(r.left%8) && (!(r.right%8) || r.right==LONG(desc.Width));
         return !gpu_blocks(format->gpu) || (!(r.left%4) && !(r.top%4) && (!(r.right%4) || r.right==LONG(desc.Width)) &&
                                             (!(r.bottom%4) || r.bottom==LONG(desc.Height)));
     }
@@ -185,6 +188,9 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     HGDIOBJ blank=nullptr;
 };
 static Box boxOf(const RECT &r) { return {DWORD(r.left),DWORD(r.top),DWORD(r.right-r.left),DWORD(r.bottom-r.top)}; }
+
+// The size of a row without padding, as in memory that the program hands over
+static LONG tightRow(const Format *f,UINT width) { return f->stored==GPU_A1 ? LONG(width+7)/8 : LONG((gpu_blocks(f->gpu) ? (width+3)/4 : width)*gpu_pixel_bytes(f->memory())); }
 
 struct SwapChain : Child<SwapChain,Direct3DSwapChain9ExStubs> {
     D3DPRESENT_PARAMETERS params;
@@ -354,6 +360,7 @@ struct Direct3D : Direct3D9ExStubs {
         auto f=findFormat(format);
         const bool wide=f && (f->gpu==GPU_R32F || f->gpu==GPU_RG32F || f->gpu==GPU_RGBA32F);
         if (wide && (usage & D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING)) return D3DERR_NOTAVAILABLE;
+        if (f && f->stored==GPU_A1) usage&=~DWORD(D3DUSAGE_TEXTAPI);
         if ((usage & (D3DUSAGE_QUERY_SRGBREAD|D3DUSAGE_QUERY_SRGBWRITE)) && f && f->gpu>GPU_BGRX8 && f->gpu!=GPU_RGBA8 && f->gpu!=GPU_RGBX8 &&
             f->gpu<GPU_BC1) return D3DERR_NOTAVAILABLE;
         usage&=~(D3DUSAGE_QUERY_SRGBREAD|D3DUSAGE_QUERY_SRGBWRITE|D3DUSAGE_QUERY_WRAPANDMIP|D3DUSAGE_QUERY_LEGACYBUMPMAP);
@@ -842,7 +849,7 @@ struct Device : Direct3DDevice9ExStubs {
         if (point) OffsetRect(&t,point->x,point->y);
         if (!a->contains(r) || !b->contains(t) || !a->aligned(r) || !b->aligned(t)) return D3DERR_INVALIDCALL;
         if (b->format->palette()) {
-            for (LONG y=0;y<t.bottom-t.top;y++) memcpy(b->at(t.left,t.top+y),a->at(r.left,r.top+y),(r.right-r.left)*gpu_pixel_bytes(b->format->memory()));
+            for (LONG y=0;y<t.bottom-t.top;y++) memcpy(b->at(t.left,t.top+y),a->at(r.left,r.top+y),tightRow(b->format,r.right-r.left));
             b->send(t);
         } else host.upload(b->id,b->level,b->format->gpu,boxOf(t),a->at(r.left,r.top),a->pitch);
         return D3D_OK;
@@ -879,6 +886,34 @@ struct Device : Direct3DDevice9ExStubs {
         c->flags=(filter==D3DTEXF_LINEAR ? GPU_LINEAR : 0)|(a->format->opaque ? GPU_OPAQUE : 0);
         c->from=x;
         c->to=y;
+        return D3D_OK;
+    }
+    // Puts small pictures of one bit for each pixel together, as text is made of letters.
+    HRESULT WINAPI ComposeRects(IDirect3DSurface9 *from,IDirect3DSurface9 *to,IDirect3DVertexBuffer9 *parts,UINT count,IDirect3DVertexBuffer9 *places,
+                                D3DCOMPOSERECTSOP how,INT right,INT down) override {
+        auto a=static_cast<Surface *>(from), b=static_cast<Surface *>(to);
+        auto p=static_cast<VertexBuffer *>(parts), q=static_cast<VertexBuffer *>(places);
+        if (!extended || !a || !b || a==b || !p || !q || a->locked || b->locked || p->locks || q->locks || how<D3DCOMPOSERECTS_COPY || how>D3DCOMPOSERECTS_NEG ||
+            a->format->stored!=GPU_A1 || b->format->stored!=GPU_A1 || !a->texture || !b->texture || !(a->desc.Usage & D3DUSAGE_TEXTAPI) || count>0xffff ||
+            count*sizeof(D3DCOMPOSERECTDESTINATION)>q->bytes.size()) return D3DERR_INVALIDCALL;
+        auto pieces=reinterpret_cast<const D3DCOMPOSERECTDESC *>(p->bytes.data());
+        auto spots=reinterpret_cast<const D3DCOMPOSERECTDESTINATION *>(q->bytes.data());
+        for (UINT i=0;i<count;i++) {
+            const auto &spot=spots[i];
+            if ((spot.SrcRectIndex+1u)*sizeof *pieces>p->bytes.size()) return D3DERR_INVALIDCALL;
+            const auto &piece=pieces[spot.SrcRectIndex];
+            if (piece.X+piece.Width>int(a->desc.Width) || piece.Y+piece.Height>int(a->desc.Height)) return D3DERR_INVALIDCALL;
+            for (int y=0;y<piece.Height;y++) for (int x=0;x<piece.Width;x++) {
+                const INT u=spot.X+right+x, v=spot.Y+down+y;
+                if (u<0 || v<0 || u>=INT(b->desc.Width) || v>=INT(b->desc.Height)) continue;
+                const bool s=*a->at(piece.X+x,piece.Y+y)>>(7-(piece.X+x)%8)&1;
+                BYTE &t=*b->at(u,v);
+                const BYTE bit=128>>u%8;
+                const bool d=t & bit, out=how==D3DCOMPOSERECTS_COPY ? s : how==D3DCOMPOSERECTS_OR ? s || d : how==D3DCOMPOSERECTS_AND ? s && d : d && !s;
+                t=out ? t|bit : t & ~bit;
+            }
+        }
+        if (b->id) b->send(b->bounds());
         return D3D_OK;
     }
     // Automatic levels follow the first one.
@@ -1206,8 +1241,6 @@ template<class Derived,class Base> HRESULT WINAPI Child<Derived,Base>::GetDevice
     return D3D_OK;
 }
 
-// Memory of the program has no padding after its rows.
-static LONG tightRow(const Format *f,UINT width) { return LONG((gpu_blocks(f->gpu) ? (width+3)/4 : width)*gpu_pixel_bytes(f->memory())); }
 Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool canLock,const Origin &from)
     : Child(owner), format(f), desc(d), kept(d.Pool!=D3DPOOL_DEFAULT), pitch(from.memory ? tightRow(f,d.Width) : gpu_row(f->memory(),d.Width)),
       given(static_cast<BYTE *>(from.memory)), lockable(canLock) {
@@ -1268,6 +1301,10 @@ static void dyeRows(const Format *format,const PALETTEENTRY *colors,const BYTE *
     const bool alpha=format->stored==GPU_A8P8;
     for (UINT y=0;y<h;y++) for (UINT x=0;x<w;x++) {
         const BYTE *p=from+LONG(y)*pitch+x*(alpha ? 2 : 1);
+        if (format->stored==GPU_A1) {
+            out[size_t(y)*w+x]=from[LONG(y)*pitch+x/8]>>(7-x%8)&1 ? 0xff000000 : 0;
+            continue;
+        }
         const PALETTEENTRY &c=colors[p[0]];
         out[size_t(y)*w+x]=DWORD(alpha ? p[1] : c.peFlags)<<24|DWORD(c.peRed)<<16|DWORD(c.peGreen)<<8|c.peBlue;
     }

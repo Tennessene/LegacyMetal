@@ -98,7 +98,7 @@ static int newer(HWND win) {
     CHECK(n==1);
     if (project) HR(IDirect3DDevice9Ex_WaitForVBlank(dev,0)); // Wine does not have it
     CHECK(IDirect3DDevice9Ex_TestCooperativeLevel(dev)==D3D_OK && SUCCEEDED(IDirect3DDevice9Ex_CheckDeviceState(dev,win)));
-    CHECK(shared_memory(d3d,dev,win));
+    CHECK(shared_memory(d3d,dev,win) && letters(dev));
     // Surfaces and states live through a reset.
     HR(IDirect3DDevice9Ex_CreateRenderTargetEx(dev,16,16,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&kept,NULL,0));
     HR(IDirect3DDevice9Ex_ColorFill(dev,kept,NULL,0xff5080c0));

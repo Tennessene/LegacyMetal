@@ -98,6 +98,66 @@ static int locked_depth(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     puts("PASS depth buffers that can be locked");
     return 1;
 }
+// Letters of one bit for each pixel, put together in every way
+typedef struct { USHORT X, Y, Width, Height; } D3DCOMPOSERECTDESC; // Not in every header
+typedef struct { USHORT SrcRectIndex, Reserved, X, Y; } D3DCOMPOSERECTDESTINATION;
+static int letters(IDirect3DDevice9Ex *ex) {
+    IDirect3DDevice9 *dev=(IDirect3DDevice9 *)ex;
+    IDirect3DTexture9 *memory, *from, *to;
+    IDirect3DSurface9 *a, *b, *back, *target;
+    IDirect3DVertexBuffer9 *parts, *places;
+    D3DLOCKED_RECT l;
+    const D3DCOMPOSERECTDESC piece[2]={{0,0,4,2},{4,0,6,3}};
+    const D3DCOMPOSERECTDESTINATION spot[2]={{1,0,3,2},{0,0,12,5}};
+    BYTE now[16][16]={{0}};
+    if (!project) return 1; // Wine has no one-bit textures
+    HR(IDirect3DDevice9_CreateTexture(dev,16,16,1,D3DUSAGE_TEXTAPI,D3DFMT_A1,D3DPOOL_SYSTEMMEM,&memory,NULL));
+    HR(IDirect3DDevice9_CreateTexture(dev,16,16,1,D3DUSAGE_TEXTAPI,D3DFMT_A1,D3DPOOL_DEFAULT,&from,NULL));
+    HR(IDirect3DDevice9_CreateTexture(dev,16,16,1,D3DUSAGE_TEXTAPI,D3DFMT_A1,D3DPOOL_DEFAULT,&to,NULL));
+    HR(IDirect3DTexture9_LockRect(memory,0,&l,NULL,0));
+    static const BYTE rows[3][2]={{0xae,0x40},{0x5b,0x80},{0x05,0x40}};
+    for (int y=0;y<16;y++) for (int x=0;x<2;x++) ((BYTE *)l.pBits)[y*l.Pitch+x]=y<3 ? rows[y][x] : 0;
+    HR(IDirect3DTexture9_UnlockRect(memory,0));
+    HR(IDirect3DDevice9_UpdateTexture(dev,(IDirect3DBaseTexture9 *)memory,(IDirect3DBaseTexture9 *)from));
+    HR(IDirect3DDevice9_CreateVertexBuffer(dev,sizeof piece,0,0,D3DPOOL_DEFAULT,&parts,NULL));
+    HR(IDirect3DDevice9_CreateVertexBuffer(dev,sizeof spot,0,0,D3DPOOL_DEFAULT,&places,NULL));
+    CHECK(fill_buffer(parts,piece,sizeof piece) && fill_buffer(places,spot,sizeof spot));
+    HR(IDirect3DTexture9_GetSurfaceLevel(from,0,&a));
+    HR(IDirect3DTexture9_GetSurfaceLevel(to,0,&b));
+    REFUSED(IDirect3DDevice9Ex_ComposeRects(ex,a,a,parts,2,places,D3DCOMPOSERECTS_COPY,0,0));
+    HR(IDirect3DDevice9_GetRenderTarget(dev,0,&back));
+    HR(IDirect3DDevice9_CreateRenderTarget(dev,SIDE,SIDE,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&target,NULL));
+    HR(IDirect3DDevice9_SetRenderTarget(dev,0,target));
+    HR(IDirect3DDevice9_SetTexture(dev,0,(IDirect3DBaseTexture9 *)to));
+    HR(IDirect3DDevice9_SetFVF(dev,VERTEX));
+    STAGE(0,D3DTSS_COLOROP,D3DTOP_SELECTARG2);
+    STAGE(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG1);
+    STAGE(0,D3DTSS_ALPHAARG1,D3DTA_TEXTURE);
+    static const struct { D3DCOMPOSERECTSOP how; int right, down; } steps[]={{D3DCOMPOSERECTS_COPY,0,0},{D3DCOMPOSERECTS_OR,1,1},{D3DCOMPOSERECTS_AND,0,1},{D3DCOMPOSERECTS_COPY,-5,3},{D3DCOMPOSERECTS_NEG,1,0}};
+    for (int s=0;s<5;s++) {
+        HR(IDirect3DDevice9Ex_ComposeRects(ex,a,b,parts,2,places,steps[s].how,steps[s].right,steps[s].down));
+        for (int i=0;i<2;i++) for (int y=0;y<piece[spot[i].SrcRectIndex].Height;y++) for (int x=0;x<piece[spot[i].SrcRectIndex].Width;x++) {
+            const int sx=piece[spot[i].SrcRectIndex].X+x, sy=piece[spot[i].SrcRectIndex].Y+y, u=spot[i].X+steps[s].right+x, v=spot[i].Y+steps[s].down+y;
+            const int bit=rows[sy][sx/8]>>(7-sx%8)&1;
+            if (u<0 || v<0 || u>15 || v>15) continue;
+            BYTE *d=&now[v][u];
+            *d=s==0 || s==3 ? bit : s==1 ? *d|bit : s==2 ? *d&bit : *d&!bit;
+        }
+        HR(IDirect3DDevice9_BeginScene(dev));
+        CHECK(wipe(dev,0) && put(dev,AREA(8,8,24,24),0x00336699,1,1));
+        HR(IDirect3DDevice9_EndScene(dev));
+        for (int y=0;y<16;y++) for (int x=0;x<16;x++) want.pixels[(y+8)*SIDE+x+8]=0x00336699|(now[y][x] ? 0xff000000 : 0);
+        MATCH(dev,target);
+    }
+    STAGE(0,D3DTSS_COLOROP,D3DTOP_MODULATE);
+    HR(IDirect3DDevice9_SetTexture(dev,0,NULL));
+    HR(IDirect3DDevice9_SetRenderTarget(dev,0,back));
+    IDirect3DSurface9_Release(back); IDirect3DSurface9_Release(a); IDirect3DSurface9_Release(b);
+    CHECK(!IDirect3DSurface9_Release(target) && !IDirect3DTexture9_Release(memory) && !IDirect3DTexture9_Release(from) && !IDirect3DTexture9_Release(to));
+    CHECK(!IDirect3DVertexBuffer9_Release(parts) && !IDirect3DVertexBuffer9_Release(places));
+    puts("PASS letters of one bit");
+    return 1;
+}
 // Two devices of the newer kind draw with one texture, and one reads the program's own memory.
 static int shared_memory(IDirect3D9Ex *d3d,IDirect3DDevice9Ex *dev,HWND win) {
     IDirect3DDevice9Ex *other;
