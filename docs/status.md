@@ -3,6 +3,7 @@
 - The first part of step 4 of the [Direct3D 9 plan](direct3d9.md) works: depth, stencil, four render targets, float formats, sRGB, fog, state blocks, event queries and cursors. They [pass on the three engines](compatibility.md#direct3d-9-depth-and-state).
 - Passed `make test hosts test-ddraw` and all DirectDraw and Direct3D 9 suites, hidden and visible, on the three engines. The games were not rerun.
 - A simple game that uses shaders or plain 2D now has a real chance. Games with fixed-function lighting, cube maps, several threads or antialiasing will show faults.
+- Test runs left 152 prefixes with about 93 GB behind and nearly filled the disk. A run that passes now deletes its prefix and keeps its logs. A failed run keeps everything, and so does LM_KEEP=1.
 - Next, try a first game and let it decide the order of lighting, cube textures and the rest.
 
 # Session 58

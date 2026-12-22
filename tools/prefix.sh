@@ -5,6 +5,21 @@ base=$(mktemp -d /private/tmp/LegacyMetal.XXXXXXXX)
 export CX_BOTTLE_PATH="$base/bottles"
 name=LegacyMetal-stage0
 echo "Test directory $base"
+# A prefix takes up to 1.4 GB. After a run that passed only the logs stay. After a failure
+# everything does. LM_KEEP=1 always keeps it.
+cleanup() {
+    local code=$?
+    if [[ $code != 0 || -n ${LM_KEEP:-} ]]; then echo "Kept $base"; return; fi
+    if [[ -n ${LM_ENGINE:-} ]]; then
+        WINEPREFIX="$base/prefix" "$LM_ENGINE/bin/wineserver" -k 2>/dev/null || true
+    else
+        WINEPREFIX="$bottle" "$cx/wineserver" -k 2>/dev/null || true
+    fi
+    sleep 1
+    # Named in full, so that nothing outside this run's own folder can match.
+    if [[ $base == /private/tmp/LegacyMetal.???????? ]]; then rm -rf "${base:?}/prefix" "${base:?}/bottles"; fi
+}
+trap cleanup EXIT
 if [[ -n ${LM_ENGINE:-} ]]; then
     # A Schnitzel engine or stock Wine folder, used read only with a new prefix. The variables follow
     # Schnitzel's WineRuntime.environment. It sets WINEDLLPATH to the engine alone, so
