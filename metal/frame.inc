@@ -1,5 +1,6 @@
 #include <vector>
 #include <algorithm>
+#include <mutex>
 
 // Stage 1. One window and one submitting thread per process for now.
 static id<MTLLibrary> frameLibrary;
@@ -404,6 +405,8 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     return true;
 }
 
+static unsigned shownFrames, skippedFrames;
+
 static bool submitFrame(Frame *f) {
     if (owner && owner != f->hwnd) return false;
     if (f->op == LM_SUSPEND_VIEW) {
@@ -439,6 +442,8 @@ static bool submitFrame(Frame *f) {
         frameLibrary = nil;
         queue = nil;
         device = nil;
+        if (skippedFrames) fprintf(stderr,"LegacyMetal pictures shown=%u skipped=%u\n",shownFrames,skippedFrames);
+        shownFrames = skippedFrames = 0;
         fprintf(stderr,"LegacyMetal drained=%d\n",ok);
         return ok;
     }
@@ -454,7 +459,8 @@ static bool submitFrame(Frame *f) {
 #endif
                 f->verify);
     }
-#ifdef LM_OFFSCREEN_TEST
+    shownFrames += f->op==LM_BLIT;
+#if defined(LM_OFFSCREEN_TEST) || defined(LM_NATIVE)
     // Test-only host. Never request a drawable or report a presentation timestamp.
     if (f->op==LM_READ) return readPrimary(f);
     auto desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -479,4 +485,71 @@ static bool submitFrame(Frame *f) {
     if (!drawable || drawable.texture.width!=f->width || drawable.texture.height!=f->height) return false;
     return encodeFrame(f,drawable.texture,drawable);
 #endif
+}
+
+// A game can write to the visible surface far more often than the display refreshes.
+// Presenting every write makes it wait for a free drawable. Show at most one direct
+// write per refresh and keep only the newest of the others. A timer shows the last one
+// if the game goes quiet. The gate serializes that timer with the submitting thread.
+// These objects are never destroyed because a timer can outlive static destruction. The
+// library stays loaded for the same reason, since dyld never unloads Objective-C classes.
+static std::mutex &gate = *new std::mutex;
+static std::vector<uint8_t> &waiting = *new std::vector<uint8_t>, &sending = *new std::vector<uint8_t>;
+static bool timerSet;
+static double lastShown;
+
+static double refreshInterval() {
+    static double interval = [] {
+        auto mode = CGDisplayCopyDisplayMode(CGMainDisplayID());
+        double hz = mode ? CGDisplayModeGetRefreshRate(mode) : 0;
+        CGDisplayModeRelease(mode);
+        return 1/(hz>1 ? hz : 60);
+    }();
+    return interval;
+}
+
+static bool showWaiting() {
+    if (waiting.empty()) return true;
+    sending.swap(waiting);
+    waiting.clear();
+    lastShown = CACurrentMediaTime();
+    bool ok = submitFrame((Frame *)sending.data());
+    static bool reported;
+    if (!ok && !reported) {
+        reported = true;
+        fprintf(stderr,"LegacyMetal could not show a delayed picture\n");
+    }
+    return ok;
+}
+
+// Returns true when the frame was kept for later.
+static bool keepForLater(const Frame *f) {
+    if (f->op!=LM_BLIT) {
+        // Reads, partial draws and teardown build on the newest picture.
+        showWaiting();
+        return false;
+    }
+    if (!waiting.empty()) skippedFrames++;
+    waiting.clear();
+    double now = CACurrentMediaTime(), delay = lastShown+refreshInterval()-now;
+    bool ready = frameLibrary && (!owner || owner==f->hwnd);
+#if !defined(LM_OFFSCREEN_TEST) && !defined(LM_NATIVE)
+    ready = ready && view;
+#endif
+    if (f->verify || f->paced || !ready || delay<=0) {
+        lastShown = now;
+        return false;
+    }
+    auto bytes = (const uint8_t *)f;
+    waiting.assign(bytes,bytes+f->size);
+    if (!timerSet) {
+        timerSet = true;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,int64_t(delay*NSEC_PER_SEC)),
+                       dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE,0),^{
+            std::lock_guard<std::mutex> hold(gate);
+            timerSet = false;
+            @autoreleasepool { showWaiting(); }
+        });
+    }
+    return true;
 }

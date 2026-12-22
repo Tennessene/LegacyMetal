@@ -122,7 +122,9 @@ static int handle(void *arg) {
     @autoreleasepool {
         if (arg && *(uint32_t *)arg == LM_FRAME_VERSION) {
             Frame *frame = (Frame *)arg;
-            return valid_frame(frame) && submitFrame(frame) ? 0 : -5;
+            if (!valid_frame(frame)) return -5;
+            std::lock_guard<std::mutex> hold(gate);
+            return keepForLater(frame) || submitFrame(frame) ? 0 : -5;
         }
         Request *r = (Request *)arg;
         if (!r || r->version != LM_VERSION || r->size != sizeof(*r)) return -1;
@@ -298,6 +300,52 @@ static int boundedTests(id<MTLTexture> target) {
     return 0;
 }
 
+static int skipTests() {
+    Source s(LM_XRGB32);
+    s.header.hwnd=1;
+    auto send=[&](uint8_t value,uint32_t paced=0) {
+        s.write({5,3,1,1},value);
+        s.header.stampLo=++Source::serial;
+        s.header.op=LM_BLIT;
+        s.header.dest={};
+        s.header.verify=0;
+        s.header.paced=paced;
+        return !handle(&s.header);
+    };
+    struct { Frame header; uint32_t pixel; } read={
+        {LM_FRAME_VERSION,sizeof(read),LM_READ,1,137,91,1,1,sizeof(Frame),4,0,LM_XRGB32,{},{56,42,1,1},{},0,0,0,0,{},0},0};
+    auto pixel=[&] { return handle(&read.header) ? 1 : read.pixel; };
+    auto idle=[] { std::lock_guard<std::mutex> hold(gate); return waiting.empty(); };
+    usleep(useconds_t(refreshInterval()*2e6));
+    unsigned before=shownFrames;
+    double start=CACurrentMediaTime();
+    for (int i=0;i<300;i++) {
+        if (!send(uint8_t(i))) return 50;
+        usleep(300);
+    }
+    if (!send(0x5a)) return 51;
+    usleep(useconds_t(refreshInterval()*4e6));
+    double refreshes=(CACurrentMediaTime()-start)/refreshInterval();
+    unsigned shown=shownFrames-before;
+    fprintf(stderr,"direct writes=301 shown=%u refreshes=%.1f\n",shown,refreshes);
+    // The timer must have shown the last write without another call from the game.
+    if (!idle() || shown<3 || shown>refreshes+2) return 52;
+    if (pixel()!=0xff5a5a5a) return 53;
+    // A read, a partial draw and a reset each see the newest write at once.
+    if (!send(1) || !send(2) || pixel()!=0xff020202) return 54;
+    if (!send(3) || !send(4)) return 55;
+    s.header.op=LM_PATCH;
+    s.header.source={0,0,1,1};
+    s.header.dest={0,0,2,2};
+    if (handle(&s.header) || !idle() || pixel()!=0xff040404) return 56;
+    // A flip replaces a delayed picture and is never delayed itself.
+    if (!send(5) || !send(6)) return 57;
+    before=shownFrames;
+    if (!send(7,1) || !send(8,1) || shownFrames!=before+2 || !idle() || pixel()!=0xff080808) return 58;
+    fprintf(stderr,"PASS newest direct write shown once per refresh\n");
+    return 0;
+}
+
 int main() {
     Request r;
     init_request(&r);
@@ -462,6 +510,7 @@ int main() {
         if (!valid_frame(&f24) || !encodeFrame(&f24,target,nil)) return 26;
         if (int failed=boundedTests(target)) return failed;
         if (int failed=pictureTests(target)) return failed;
+        if (int failed=skipTests()) return failed;
     }
     r.op = LM_CLOSE;
     return handle(&r);

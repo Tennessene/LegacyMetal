@@ -2,7 +2,7 @@ CFLAGS = -O2 -Wall -Wextra -Werror
 # Rosetta runs x87 math in software. Use SSE2 in 32-bit DLLs, and realign the stack on
 # entry because 32-bit callers only guarantee four bytes.
 SSE = -msse2 -mfpmath=sse -mstackrealign
-METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore
+METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics
 HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
 HOST = metal/host.mm metal/frame.inc bridge/macdrv.h $(HEADERS)
 .PHONY: all test windows hosts
