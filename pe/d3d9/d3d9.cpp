@@ -795,6 +795,18 @@ struct Device : Direct3DDevice9ExStubs {
         const RECT r=fromRect ? *fromRect : a->bounds(), t=toRect ? *toRect : b->bounds();
         if (!a->contains(r) || !b->contains(t)) return D3DERR_INVALIDCALL;
         const Box x=boxOf(r), y=boxOf(t);
+        if (a->format->depth || b->format->depth) {
+            // Depth only goes over as a whole, between draws, and as it is.
+            const auto whole=[](const Box &part,Surface *s) { return !part.x && !part.y && part.width==s->desc.Width && part.height==s->desc.Height; };
+            if (scene || a->format!=b->format || !whole(x,a) || !whole(y,b) || x.width!=y.width || x.height!=y.height ||
+                samplesOf(a->desc.MultiSampleType)!=samplesOf(b->desc.MultiSampleType)) return D3DERR_INVALIDCALL;
+            auto c=host.add<GpuCopy>(GPU_COPY);
+            c->source=a->id; c->sourceLevel=0;
+            c->target=b->id; c->targetLevel=0;
+            c->flags=0;
+            c->from=c->to=x;
+            return D3D_OK;
+        }
         if (!b->format->target || gpu_blocks(a->format->gpu)) return D3DERR_INVALIDCALL;
         // A plain surface only takes an unscaled copy from another plain surface.
         if (!(b->desc.Usage & D3DUSAGE_RENDERTARGET) &&

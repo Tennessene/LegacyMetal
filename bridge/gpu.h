@@ -4,9 +4,9 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x3944000d, LM_GPU_MAX_BATCH=256<<20 };
+enum { LM_GPU_VERSION=0x3944000e, LM_GPU_MAX_BATCH=256<<20 };
 enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED, GPU_LIGHTING, GPU_GAMMA, GPU_PROCESS, GPU_WORLDS };
-enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2 };
+enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2, GPU_COUNT_TIME=3 }; // The last one notes when the work so far is done
 enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4, GPU_SHADOW=5 }; // Kinds of textures, numbered as in shaders. A shadow map compares its depth.
 // Every "level" below holds the mip level in its low byte, and above it the cube face or the
 // slice of a volume.
@@ -25,7 +25,7 @@ typedef struct { GpuHead head; uint32_t id; } GpuMips; // Fill all levels from t
 typedef struct { GpuHead head; uint32_t id; } GpuDestroy;
 typedef struct { GpuHead head; uint32_t on; uint16_t ramp[3][256]; } GpuGamma; // For every later picture
 typedef struct { GpuHead head; uint32_t id, what; } GpuCount; // Count the pixels that pass from begin to end
-typedef struct { GpuHead head; uint32_t id, ready, pixels; } GpuCounted; // The last two are the reply
+typedef struct { GpuHead head; uint32_t id, ready, pixels, high; } GpuCounted; // The last three are the reply. A time is in nanoseconds and needs both words.
 typedef struct { GpuHead head; uint32_t id, level; Box box; float color[4]; } GpuClear;
 typedef struct { GpuHead head; uint32_t id, level; Box box; uint32_t pitch; } GpuPixels; // Upload and read
 typedef struct { GpuHead head; uint32_t source, sourceLevel, target, targetLevel, flags; Box from, to; } GpuCopy;
@@ -251,7 +251,7 @@ static inline int valid_batch(const GpuBatch *batch) {
             }
             case GPU_COUNT: {
                 const GpuCount *c=(const GpuCount *)at;
-                if (head->size!=sizeof *c || !c->id || c->what<GPU_COUNT_BEGIN || c->what>GPU_COUNT_END) return 0;
+                if (head->size!=sizeof *c || !c->id || c->what<GPU_COUNT_BEGIN || c->what>GPU_COUNT_TIME) return 0;
                 break;
             }
             case GPU_WORLDS: {

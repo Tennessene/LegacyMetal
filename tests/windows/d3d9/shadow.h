@@ -28,6 +28,18 @@ static int shadows(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
         CHECK(use_pixel(dev,"ps_2_0\ndef c0, 0, 0, 0.4, 2\ndef c1, 2, 2, 0, 0\ndcl t0.xy\ndcl_2d s0\nmov r0, c0\nmul r0.xy, t0, c1\ntexldp r0, r0, s0\nmov r0, r0.x\nmov oC0, r0\n",NULL));
         CHECK(wipe(dev,0xff123456) && put(dev,AREA(0,0,64,64),0,1,1));
         SAYS("divided depth",10,20,kinds[k].compares ? 0xffffffff : 0x40404040,~0u,1);
+        // A border is a depth as well: here half and a quarter, against one of 0.4.
+        for (int i=0;i<2 && kinds[k].compares;i++) {
+            const DWORD soft=i ? 0xff400000 : 0xff800000;
+            SAMPLER(D3DSAMP_ADDRESSU,D3DTADDRESS_BORDER);
+            SAMPLER(D3DSAMP_BORDERCOLOR,soft);
+            CHECK(use_pixel(dev,"ps_2_0\ndef c0, 0, 0, 0.4, 1\ndef c1, 2, 1, 0, 0\ndcl t0.xy\ndcl_2d s0\nmov r0, c0\nmul r0.xy, t0, c1\ntexld r0, r0, s0\nmov r0, r0.x\nmov oC0, r0\n",NULL));
+            CHECK(wipe(dev,0xff123456) && put(dev,AREA(0,0,64,64),0,1,1));
+            SAYS("shadow at the border",50,20,i ? 0 : 0xffffffff,~0u,1);
+            SAYS("shadow inside",5,20,0,~0u,1);
+            SAMPLER(D3DSAMP_ADDRESSU,D3DTADDRESS_WRAP);
+            SAMPLER(D3DSAMP_BORDERCOLOR,0);
+        }
         HR(IDirect3DDevice9_SetPixelShader(dev,NULL));
         if (!kinds[k].compares) {
             // Tested and read at once, as for soft smoke
@@ -53,6 +65,81 @@ static int shadows(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     }
     if (project) CHECK(!failures);
     puts("PASS depth textures, compared, plain and in use");
+    return 1;
+}
+// Depth that is put aside and brought back.
+static int depth_copies(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
+    static const D3DFORMAT kinds[]={D3DFMT_D24S8,D3DFMT_D24X8,D3DFMT_D16};
+    const RECT part=AREA(0,0,32,32);
+    for (int k=0;k<3;k++) {
+        IDirect3DSurface9 *one, *two, *small;
+        HR(IDirect3DDevice9_CreateDepthStencilSurface(dev,SIDE,SIDE,kinds[k],D3DMULTISAMPLE_NONE,0,FALSE,&one,NULL));
+        HR(IDirect3DDevice9_CreateDepthStencilSurface(dev,SIDE,SIDE,kinds[k],D3DMULTISAMPLE_NONE,0,FALSE,&two,NULL));
+        HR(IDirect3DDevice9_CreateDepthStencilSurface(dev,32,32,kinds[k],D3DMULTISAMPLE_NONE,0,FALSE,&small,NULL));
+        HR(IDirect3DDevice9_SetDepthStencilSurface(dev,one));
+        STATE(D3DRS_ZENABLE,D3DZB_TRUE);
+        HR(IDirect3DDevice9_Clear(dev,0,NULL,D3DCLEAR_ZBUFFER|(k ? 0 : D3DCLEAR_STENCIL),0,1,5));
+        CHECK(deep(dev,AREA(0,0,32,64),0,0.25f));
+        REFUSED(IDirect3DDevice9_StretchRect(dev,one,NULL,two,NULL,D3DTEXF_NONE)); // In a scene
+        HR(IDirect3DDevice9_EndScene(dev));
+        HR(IDirect3DDevice9_StretchRect(dev,one,NULL,two,NULL,D3DTEXF_NONE));
+        if (project) {
+            REFUSED(IDirect3DDevice9_StretchRect(dev,one,NULL,small,NULL,D3DTEXF_NONE));
+            REFUSED(IDirect3DDevice9_StretchRect(dev,one,&part,two,&part,D3DTEXF_NONE));
+            REFUSED(IDirect3DDevice9_StretchRect(dev,one,NULL,target,NULL,D3DTEXF_NONE));
+        }
+        HR(IDirect3DDevice9_BeginScene(dev));
+        HR(IDirect3DDevice9_Clear(dev,0,NULL,D3DCLEAR_ZBUFFER,0,0,0)); // The first one changes afterwards
+        HR(IDirect3DDevice9_SetDepthStencilSurface(dev,two));
+        CHECK(wipe(dev,BLACK));
+        if (!k) { STATE(D3DRS_STENCILENABLE,TRUE); STATE(D3DRS_STENCILFUNC,D3DCMP_EQUAL); STATE(D3DRS_STENCILREF,5); }
+        CHECK(deep(dev,AREA(8,8,56,56),0xff40a0e0,0.5f));
+        paint(&want,AREA(32,8,56,56),0xff40a0e0);
+        MATCH(dev,target);
+        STATE(D3DRS_STENCILENABLE,FALSE);
+        STATE(D3DRS_STENCILFUNC,D3DCMP_ALWAYS);
+        STATE(D3DRS_STENCILREF,0);
+        STATE(D3DRS_ZENABLE,D3DZB_FALSE);
+        HR(IDirect3DDevice9_SetDepthStencilSurface(dev,NULL));
+        CHECK(!IDirect3DSurface9_Release(one) && !IDirect3DSurface9_Release(two) && !IDirect3DSurface9_Release(small));
+    }
+    puts("PASS copies between depth buffers");
+    return 1;
+}
+static int late(IDirect3DQuery9 *q,void *out,DWORD size) {
+    const DWORD start=GetTickCount();
+    HRESULT hr;
+    while ((hr=IDirect3DQuery9_GetData(q,out,size,D3DGETDATA_FLUSH))==S_FALSE && GetTickCount()-start<5000) Sleep(0);
+    return hr==S_OK;
+}
+static int times(IDirect3DDevice9 *dev) {
+    IDirect3DQuery9 *q[3], *sure, *rate;
+    UINT64 at[3]={0}, each=0;
+    BOOL broken=7;
+    if (FAILED(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_TIMESTAMP,NULL)) && !project) { puts("no time stamps here"); return 1; }
+    for (int i=0;i<3;i++) HR(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_TIMESTAMP,q+i));
+    HR(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_TIMESTAMPDISJOINT,&sure));
+    HR(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_TIMESTAMPFREQ,&rate));
+    CHECK(IDirect3DQuery9_GetDataSize(q[0])==8 && IDirect3DQuery9_GetDataSize(rate)==8 && IDirect3DQuery9_GetDataSize(sure)==4);
+    HR(IDirect3DQuery9_Issue(rate,D3DISSUE_END));
+    HR(IDirect3DQuery9_Issue(sure,D3DISSUE_BEGIN));
+    for (int i=0;i<3;i++) {
+        HR(IDirect3DQuery9_Issue(q[i],D3DISSUE_END));
+        for (int n=0;n<200;n++) CHECK(put(dev,AREA(0,0,SIDE,SIDE),0xff000000|n,1,1));
+        if (i==1) { DWORD c; IDirect3DSurface9 *s; HR(IDirect3DDevice9_GetRenderTarget(dev,0,&s)); CHECK(pixel_at(dev,s,3,3,&c)); IDirect3DSurface9_Release(s); Sleep(30); }
+    }
+    HR(IDirect3DQuery9_Issue(sure,D3DISSUE_END));
+    CHECK(late(rate,&each,8) && late(sure,&broken,4));
+    for (int i=0;i<3;i++) CHECK(late(q[i],at+i,8));
+    printf("time stamps %.3f and %.3f ms apart, %.0f a second\n",(at[1]-at[0])*1e3/each,(at[2]-at[1])*1e3/each,(double)each);
+    if (project) {
+        CHECK(!broken && at[0] && at[1]>=at[0] && at[2]>at[1]);
+        const double apart=(at[2]-at[1])*1e3/each; // The pause counts
+        CHECK(apart>=29 && apart<1000);
+    }
+    for (int i=0;i<3;i++) CHECK(!IDirect3DQuery9_Release(q[i]));
+    CHECK(!IDirect3DQuery9_Release(sure) && !IDirect3DQuery9_Release(rate));
+    puts("PASS time stamps");
     return 1;
 }
 static int vertex_textures(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {

@@ -1,6 +1,7 @@
 #include <atomic>
 #include "../shaders/dxso.h"
 #include <map>
+#include <memory>
 #include <string>
 
 // Direct3D draws. A draw carries all its state, so this side only caches what is slow to
@@ -41,6 +42,7 @@ static id<MTLBuffer> passCounts; // Slots of the current pass, or nil
 static uint32_t passSlots;
 static bool sameCounters; // The current slot fits the open queries
 enum { COUNT_SLOTS=64 };
+static std::unordered_map<uint32_t,std::shared_ptr<std::atomic<uint64_t>>> &stamps = *new std::unordered_map<uint32_t,std::shared_ptr<std::atomic<uint64_t>>>; // Zero until known
 static void endPass() {
     [pass endEncoding];
     pass = nil;
@@ -222,6 +224,18 @@ static void stopCounting(uint32_t id) {
     sameCounters = false;
 }
 static bool gpuCount(const GpuCount &c) {
+    if (c.what==GPU_COUNT_TIME) {
+        // The work so far becomes a buffer of its own, and Metal tells when that one ended.
+        auto time = stamps[c.id] = std::make_shared<std::atomic<uint64_t>>(0);
+        endPass();
+        [work addCompletedHandler:^(id<MTLCommandBuffer> done) {
+            const double end = done.GPUEndTime>0 ? done.GPUEndTime : CACurrentMediaTime();
+            *time = std::max<uint64_t>(uint64_t(end*1e9),1);
+        }];
+        [work commit];
+        work = nil;
+        return startWork();
+    }
     stopCounting(c.id);
     if (c.what==GPU_COUNT_BEGIN) {
         counters[c.id] = {};
@@ -231,8 +245,15 @@ static bool gpuCount(const GpuCount &c) {
     return true;
 }
 static bool gpuCounted(GpuCounted &c) {
+    c.pixels = c.high = 0;
+    if (auto stamp = stamps.find(c.id); stamp!=stamps.end()) {
+        const uint64_t time = *stamp->second;
+        c.ready = time!=0;
+        c.pixels = uint32_t(time);
+        c.high = uint32_t(time>>32);
+        return true;
+    }
     auto found = counters.find(c.id);
-    c.pixels = 0;
     c.ready = found==counters.end() || found->second.work<=finishedWork;
     if (!c.ready || found==counters.end()) return true;
     uint64_t sum = 0;

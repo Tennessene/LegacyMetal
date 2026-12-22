@@ -98,11 +98,11 @@ struct StateBlock : Child<StateBlock,Direct3DStateBlock9Stubs> {
 
 // Programs wait for an event query to keep the graphics card from falling behind. Batches
 // are already limited to three pictures, so the answer is immediate. An occlusion query counts
-// the pixels that pass between its begin and its end.
+// the pixels that pass between its begin and its end. A time stamp is the moment when all work before it was done.
 struct Query : Child<Query,Direct3DQuery9Stubs> {
     const D3DQUERYTYPE type;
     uint32_t id=0; // Known to the Metal side from the first begin
-    DWORD pixels=0;
+    uint64_t value=0;
     bool open=false, waiting=false;
     Query(Device *owner,D3DQUERYTYPE t) : Child(owner), type(t) {}
     ~Query();
@@ -116,7 +116,7 @@ struct Query : Child<Query,Direct3DQuery9Stubs> {
         return S_OK;
     }
     D3DQUERYTYPE WINAPI GetType() override { return type; }
-    DWORD WINAPI GetDataSize() override { return 4; } // A BOOL or a DWORD
+    DWORD WINAPI GetDataSize() override { return type==D3DQUERYTYPE_TIMESTAMP || type==D3DQUERYTYPE_TIMESTAMPFREQ ? 8 : 4; }
     HRESULT WINAPI Issue(DWORD flags) override;
     HRESULT WINAPI GetData(void *out,DWORD size,DWORD flags) override;
 };

@@ -324,6 +324,17 @@ static bool gpuMips(const GpuMips &m) {
     return blit;
 }
 static bool gpuCopy(const GpuCopy &c) {
+    auto from = gpuTexture(c.source), to = gpuTexture(c.target);
+    if (from && to && (to.pixelFormat==MTLPixelFormatDepth32Float || to.pixelFormat==MTLPixelFormatDepth32Float_Stencil8)) {
+        // Depth goes over as a whole.
+        if (from==to || from.pixelFormat!=to.pixelFormat || from.width!=to.width || from.height!=to.height || from.sampleCount!=to.sampleCount) return false;
+        endPass();
+        auto blit = [work blitCommandEncoder];
+        [blit copyFromTexture:from toTexture:to];
+        [blit endEncoding];
+        textures[c.target].writes++;
+        return blit;
+    }
     auto source = singleOf(c.source), target = gpuTexture(c.target);
     return source!=target && holds(source,c.from,c.sourceLevel) && holds(target,c.to,c.targetLevel) &&
            drawBox(target,c.to,MTLLoadActionLoad,nullptr,source,c.from,c.flags,c.targetLevel,c.sourceLevel);
@@ -503,7 +514,7 @@ static bool runBatch(GpuBatch *batch) {
         case GPU_DESTROY: {
             const uint32_t gone = reinterpret_cast<GpuDestroy *>(at)->id;
             stopCounting(gone);
-            ok = textures.erase(gone) || buffers.erase(gone) || programs.erase(gone) || counters.erase(gone);
+            ok = textures.erase(gone) || buffers.erase(gone) || programs.erase(gone) || counters.erase(gone) || stamps.erase(gone);
             break;
         }
         case GPU_COUNT: ok = gpuCount(*reinterpret_cast<GpuCount *>(at)); break;
@@ -531,6 +542,7 @@ static bool runBatch(GpuBatch *batch) {
             buffers.clear();
             programs.clear();
             counters.clear();
+            stamps.clear();
             counting.clear();
             shaders.clear();
             drawPipelines.clear();
