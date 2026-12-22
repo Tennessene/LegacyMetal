@@ -1,3 +1,15 @@
+# Session 63
+
+- Built the [calls that Direct3D 9 still missed](compatibility.md#direct3d-9-the-remaining-calls): ProcessVertices, blended vertices, free border colors, depth copies, time stamps, palettes, lockable depth, shared handles, curved patches, wrapped coordinates and smaller ones. The same section lists what was left out and why.
+- Halo's old mode, started with -useff, [shows its rifle and soldiers now](compatibility.md#direct3d-9-the-remaining-calls). CrossOver's own Direct3D does not. The game also corrected a wrong assumption about ProcessVertices that the first tests had missed.
+- Passed `make test hosts test-ddraw` and all hidden and visible suites of DirectDraw and Direct3D 9 on the three engines. The two activation suites and the other games were not rerun.
+- Fixed an [older fault that the visible runs showed](compatibility.md#direct3d-9-the-remaining-calls). The first picture of a window could be dropped right after LegacyMetal moved to it, on CrossOver and Schnitzel's engine. The build of session 62 failed the same check in 2 of 3 runs. Low power mode made it frequent. With the fix, every visible run passed.
+- Several of these features do not exist in Wine, and there was no real Windows. For them only the documentation and our own calculation stand behind the expected values.
+- Low power mode was on and [halves Halo's speed](compatibility.md#direct3d-9-the-remaining-calls), with the old build as well. Repeat the benchmark without it. Halo's old mode is slower than its normal one, and ProcessVertices waits for the graphics card at every call, which is the first thing to improve there.
+- Schnitzel's engine waits about 40 seconds for a service of Wine (RpcSs) before the first program of a new prefix starts. That is the engine and not LegacyMetal. It makes its test runs the slowest.
+- Stage 2 is not finished. It still needs a game on the fixed-function pipeline, a second game with shaders, and the choice of LegacyMetal in Schnitzel. These need downloads or changes outside this repository.
+- Next, choose those games with the owner.
+
 # Session 62
 
 - Explained the [missing muzzle flash in Halo](compatibility.md#halo-combat-evolved). Halo's video settings were low, with decals off and particles low. With them on, the flash and bullet holes appear and look like those on CrossOver's own Direct3D.

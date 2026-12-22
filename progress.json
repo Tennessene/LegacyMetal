@@ -1,50 +1,50 @@
 {
   "schema": 1,
-  "session": "Session 62 completed most of Direct3D 9: lighting, multisampling, depth textures, several threads and 9Ex. Halo: Combat Evolved runs on every engine. Stage 2 still needs a fixed-function game, a second shader game and the choice in Schnitzel.",
+  "session": "Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo's old mode shows its rifle and soldiers now. Stage 2 still needs a fixed-function game, a second shader game and the choice in Schnitzel.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T20:14:03+00:00"
+      "recorded": "2026-12-22T21:39:55+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T20:14:05+00:00"
+      "recorded": "2026-12-22T21:39:59+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T20:14:05+00:00"
+      "recorded": "2026-12-22T21:39:59+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:22+00:00"
+      "recorded": "2026-12-22T21:35:31+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:22+00:00"
+      "recorded": "2026-12-22T21:35:31+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:22+00:00"
+      "recorded": "2026-12-22T21:35:31+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:22+00:00"
+      "recorded": "2026-12-22T21:35:31+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:22+00:00"
+      "recorded": "2026-12-22T21:35:31+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:22+00:00"
+      "recorded": "2026-12-22T21:35:31+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:22+00:00"
+      "recorded": "2026-12-22T21:35:31+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T20:14:27+00:00"
+      "recorded": "2026-12-22T21:41:58+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -52,15 +52,15 @@
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T17:15:23+00:00"
+      "recorded": "2026-12-22T21:37:20+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T20:15:11+00:00"
+      "recorded": "2026-12-22T21:43:11+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T20:15:08+00:00"
+      "recorded": "2026-12-22T21:42:15+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -68,31 +68,31 @@
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-22T17:12:36+00:00"
+      "recorded": "2026-12-22T21:38:25+00:00"
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T20:07:40+00:00"
+      "recorded": "2026-12-22T21:32:13+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T20:08:09+00:00"
+      "recorded": "2026-12-22T21:32:51+00:00"
     },
     "schnitzel-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T20:08:39+00:00"
+      "recorded": "2026-12-22T21:34:09+00:00"
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T20:14:17+00:00"
+      "recorded": "2026-12-22T21:40:38+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T20:14:57+00:00"
+      "recorded": "2026-12-22T21:41:32+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T20:14:25+00:00"
+      "recorded": "2026-12-22T21:40:25+00:00"
     }
   },
   "milestones": [
@@ -875,11 +875,15 @@
         },
         {
           "name": "Fixed-function state",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d9/stage2.log",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Shader model 1",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d9/stage2.log",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Shader model 2",
@@ -889,7 +893,9 @@
         },
         {
           "name": "Shader model 3",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d9/stage2.log",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Validate tokens and emit MSL",
@@ -929,7 +935,9 @@
         },
         {
           "name": "State blocks",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d9/stage2.log",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Multisampling",

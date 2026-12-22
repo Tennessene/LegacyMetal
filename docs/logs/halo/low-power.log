@@ -1,0 +1,5 @@
+Halo 1.0.10 -timedemo on CrossOver, Apple M5 on battery, window 800x600, no vsync, 4700 frames, December 22, 2026.
+macOS low power mode on in all three runs. Without it, the earlier build averaged 49 to 52 fps the same day, see speed.log.
+Build of session 63: 22.14 fps, 19.230 s in 33 frames below 5 fps
+Build of session 62: 23.39 fps
+Build of session 63 with -useff: 14.68 fps, 14.366 s in 32 frames below 5 fps

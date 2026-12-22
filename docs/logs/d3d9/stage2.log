@@ -7,10 +7,16 @@ PASS a second device leaves the first one intact
 PASS adapter, modes, formats and capabilities
 PASS automatic depth buffer
 PASS automatic mip levels
+PASS blended matrices and shapes
 PASS blending, alpha test, color mask and scissor
+PASS border colors
 PASS clears with rectangles, viewport, scissor and targets
 PASS clip planes, points and point sprites
+PASS coordinates that wrap around
+PASS copies between depth buffers
 PASS cube textures, their directions, levels and drawing into faces
+PASS curved patches
+PASS depth buffers that can be locked
 PASS depth textures, compared, plain and in use
 PASS depth, stencil, parts, both sides, depth output and bias
 PASS device, back buffer and surface references
@@ -22,24 +28,35 @@ PASS fullscreen 640x480 and window restoration
 PASS fullscreen start and release
 PASS game-local d3d9.dll and nine exports
 PASS generated and transformed coordinates, bump mapping and fog by range
+PASS letters of one bit
 PASS lights, materials, highlights and normals
 PASS locks, uploads, fills and scaled copies
 PASS occlusion queries
+PASS old pixel shader instructions
 PASS presents, reset loops, refused resets and state defaults
 PASS private data, palettes and small calls
 PASS probe presents=38
+PASS processed vertices
+PASS registers that are chosen while a shader runs
 PASS repeated draws and divided coordinates
+PASS rounded triangles
 PASS sRGB and fog
+PASS sample masks, corners as points and premodulation
 PASS second window, flips and a back buffer with samples
 PASS several samples, their depth, clears and copies
+PASS shaders for the processor
+PASS shared handles and memory of the program
 PASS signed, deep and two-channel formats
 PASS sixteen texture operations, two stages and no texture
 PASS smooth colors
+PASS state blocks for one side
 PASS state blocks, recording, event query and cursor
 PASS strips, lists, fans, indices, culling and flat colors
 PASS textured triangle on screen
 PASS textures in vertex shaders
+PASS textures with a palette
 PASS thirteen texture formats, levels, partial locks and addressing
+PASS time stamps
 PASS transforms, viewport, declarations and two streams
 PASS two targets, their masks and four float formats
 PASS volume textures and partial locks

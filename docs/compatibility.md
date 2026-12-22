@@ -472,7 +472,7 @@ Step 2 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schni
 - A smooth triangle differs from the calculated colors by at most 1 of 255.
 - Wine's and CrossOver's own d3d9.dll pass the same draw checks on x64, with small rounding differences allowed.
 - 200,000 draws in 100 pictures cost about 0.7 microseconds each on [CrossOver](logs/d3d9/crossover-pace.log), including sending them to Metal. All of them used the same state, so this is a best case.
-- Lighting, generated and transformed coordinates and bump mapping [came later](#direct3d-9-the-rest-of-stage-2). Border colors other than black and white are logged once and not drawn.
+- Lighting, generated and transformed coordinates and bump mapping [came later](#direct3d-9-the-rest-of-stage-2).
 - Untested are point sprites and point sizes, wireframe, lines, linear and anisotropic filtering, border and mirror-once addressing, specular, the TEMP register, separate alpha blending, half-float and packed vertex types, and shared vertex use from several threads.
 
 ## Direct3D 9 shaders
@@ -483,7 +483,7 @@ Step 3 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schni
 - Shaders also work together with the fixed vertex and pixel pipelines, and model 3 values that share a register reach the right inputs.
 - Wine's own d3d9.dll gives the same colors except in four cases, on stock Wine and CrossOver. They are a predicate with different lanes, calls of subroutines in both stages, and a register shared by two values. LegacyMetal follows the documentation there. It was not compared with real Windows.
 - A test with 8 million damaged shaders under the address sanitizer passes. It first found a crash, which is fixed. `make test` runs 500,000.
-- Textures in vertex shaders, clip planes and point sprites [came later](#direct3d-9-the-rest-of-stage-2). Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
+- Textures in vertex shaders, clip planes and point sprites [came later](#direct3d-9-the-rest-of-stage-2). Bump mapping, texm3x and depth instructions of model 1 were [tested later](#direct3d-9-the-remaining-calls).
 
 ## Direct3D 9 depth and state
 
@@ -491,9 +491,9 @@ The first part of step 4 of the [plan](direct3d9.md) runs on CrossOver, stock Wi
 
 - Every pixel is checked for the eight depth comparisons, hidden surfaces, partial depth clears, stencil marks, two-sided stencil, depth from a pixel shader, depth bias, and two render targets with their own color masks.
 - One pixel is checked for four float formats, sRGB on reading and writing, linear and exponential fog by depth, linear fog by vertex and by distance.
-- State blocks of all states, recorded blocks, automatic depth buffers with Reset, event queries and cursors pass. The cursor's look on screen was not checked. State blocks for only the vertex or pixel side are untested.
+- State blocks of all states, recorded blocks, automatic depth buffers with Reset, event queries and cursors pass. The cursor's look on screen was not checked. State blocks for one side were [tested later](#direct3d-9-the-remaining-calls).
 - An event query always answers at once.
-- Occlusion queries give the [exact number of pixels](logs/d3d9/occlusion.log). Checked are hidden parts, draws that write nothing, two queries that overlap, a clear and a read in between, 150 queries in a row, and one released while it counts. Wine's and CrossOver's own d3d9.dll return an old number for the overlapping ones. Counts across a change of render target are untested, and other kinds of queries are refused.
+- Occlusion queries give the [exact number of pixels](logs/d3d9/occlusion.log). Checked are hidden parts, draws that write nothing, two queries that overlap, a clear and a read in between, 150 queries in a row, and one released while it counts. Wine's and CrossOver's own d3d9.dll return an old number for the overlapping ones. Counts across a change of render target are untested. Time stamps [came later](#direct3d-9-the-remaining-calls).
 - Depth buffers use 32-bit floats for every format. Depth textures [came later](#direct3d-9-the-rest-of-stage-2).
 
 ## Direct3D 9 cube and volume textures
@@ -524,9 +524,47 @@ Most of what was missing runs on CrossOver, stock Wine 11.23 and Schnitzel's eng
 - Differences are in what is allowed. Wine hands out a DC for surfaces that cannot be locked, takes lockable targets with several samples, has no WaitForVBlank and keeps no palettes.
 - A brightness curve is checked pixel by pixel in the native test. On screen it only counts in fullscreen and was not looked at.
 - WaitForVBlank and GetRasterStatus work out the time from the refresh rate and do not know the real start of a refresh. GetFrontBufferData returns the last picture of the window and leaves the rest of the desktop black. It is untested.
-- Still missing are ProcessVertices, vertex blending with several matrices, curved patches, shared handles, textures with a palette, border colors other than black and white, copies between depth buffers, and queries other than events and occlusion.
-- Halo has a mode for the old pipeline, started with -useff. The scene, its muzzle flash and the bullet holes look the same on LegacyMetal and on CrossOver's own Direct3D. The rifle and the soldiers are missing on both. LegacyMetal logged ProcessVertices as unsupported there, which is probably why.
+- What this section listed as missing was [built in session 63](#direct3d-9-the-remaining-calls).
+- Halo has a mode for the old pipeline, started with -useff. In session 62 its rifle and soldiers were missing on LegacyMetal and on CrossOver's own Direct3D. They [appear now](#direct3d-9-the-remaining-calls) on LegacyMetal.
 - Halo's normal mode still looks right and averages 49 frames per second in its benchmark.
+
+## Direct3D 9, the remaining calls
+
+Session 63 built the calls that the list above still named. They run on CrossOver, stock Wine 11.23 and Schnitzel's engine, on x86 and x64. The [checks](logs/d3d9/stage2.log) use values worked out from the documented formulas. Where Wine has the same feature, its own d3d9.dll was compared.
+
+| Part | Checked | Wine's own |
+| --- | --- | --- |
+| [ProcessVertices](../tests/windows/d3d9/vertices.h) | Places, lights, coordinates, fog, shaders of models 1 and 3, small types, values that are copied or kept | Agrees on places and colors. Lights, shaders and layouts were only run on LegacyMetal |
+| Blended vertices | One to four matrices, matrices named by each vertex, normals | Agrees |
+| Moving between two shapes | Places and normals | Ignores it |
+| Border colors | Hard and soft edges, one axis, alpha, volumes, shadow maps, shaders | Agrees, except for gray textures, where it spreads the red part |
+| [Depth copies and time stamps](../tests/windows/d3d9/shadow.h) | Whole depth buffers with stencil, a pause of 30 ms | Agrees on copies, has no time stamps here |
+| [Old shader instructions](../tests/windows/d3d9/rare.h) | All texture and depth instructions of model 1 | Agrees, except for texm3x3tex with a flat texture |
+| Shaders | Inputs and outputs chosen in a loop in model 3, 8192 constants with software vertex processing | Agrees on the first, has only 256 constants |
+| Small states | Sample masks, corners as points, premodulation, state blocks for one side | Ignores sample masks. Premodulation was not compared |
+| [Palettes, locked depth](../tests/windows/d3d9/keep.h) | P8 and A8P8 with changing palettes, D16_LOCKABLE and D32F_LOCKABLE | Has neither |
+| 9Ex memory | Textures and vertex buffers shared by two devices, textures over program memory, ComposeRects | Agrees on the first two, ComposeRects was not compared |
+| [Patches](../tests/windows/d3d9/curves.h) | Rectangles with three bases, triangles, patches kept under a number, normals and coordinates that a patch makes | Has none |
+| Rounded triangles, coordinates that wrap around | Lists, indices, both pipelines, clip planes | Has neither |
+
+- Halo's old mode uses ProcessVertices to pose its characters. The rifle, the soldiers and dropped weapons now [appear](logs/halo/old-pipeline.log). It hands over a layout that is not on the screen, so a shader's places must stay as they are. That was found in the game, not in the documentation.
+- Speed was only measured with macOS in low power mode, which halves it. Halo's benchmark [averaged](logs/halo/low-power.log) 22 frames per second with this build and 23 with the one before, one run each. The old mode averaged 15. Without low power mode the new build is not measured yet.
+- In Halo's old mode the figures look darker than in its normal one. Its shader makes no normals for them, so light has little to work with. Whether real Windows shows them the same is not known.
+- There was no real Windows to compare with. Where Wine lacks a feature, only the documentation and our own calculation stand behind the result.
+- The documentation does not say which edge of a patch each segment number means. LegacyMetal starts at the first row and goes around. This only shows when the numbers differ.
+- Patches, rounded triangles and wrapped coordinates are worked out on the processor. ProcessVertices and wrapped coordinates also wait for the graphics card, so many such calls in a picture are slow.
+- Rounded triangles work when a program uses them, but they are not reported as available, since they are slow and later cards did not have them.
+
+Left out, with the reason:
+
+| Call or state | Why |
+| --- | --- |
+| SetConvolutionMonoKernel | It belongs to an optional text filter. LegacyMetal does not report the filter, so programs have no reason to call it |
+| Shared handles from another program | Every program has its own Metal side. Only devices inside one program can share |
+| D3DRS_MULTISAMPLEANTIALIAS off | Metal cannot switch several samples off for a single draw. Such draws keep smooth edges |
+| D3DFMT_S8_LOCKABLE, shared dynamic textures | Not built. They are refused, and a refused format is logged |
+| Displacement maps, D3DRS_ADAPTIVETESS_Y | Optional, not reported as available |
+| VCACHE and the developer queries | Optional. Cards answer that they are not available, and so does LegacyMetal |
 
 ## Halo: Combat Evolved
 
