@@ -14,7 +14,7 @@ Real games decide what comes next. Sessions 1 to 36 built features from the API 
 
 1. **Run original StarCraft** in a disposable bottle, from the title screen into a map. Done with the 1.01 shareware demo in session 37. The full game remains untested.
 2. **Fix what it hits.** Turn every failure into a small probe before fixing it. Pointer positions and the 4:3 picture shape are fixed. Screen writes no longer wait for the display. Sound, movies and longer play remain untested.
-3. **Launch it through Schnitzel** with a disposable Pfanne and a reversible per-game install, since that is how this will ship. Done with its command line launcher in session 42. The app still needs a [per-game option](docs/schnitzel.md#what-the-app-needs).
+3. **Launch it through Schnitzel** with a disposable Pfanne and a reversible per-game install, since that is how this will ship. Done with its command line launcher in session 42. The app's [per-game option](docs/schnitzel.md#using-the-reported-integration) has since run StarCraft from the command line. The app window itself remains untested.
 4. **Run a second DirectDraw game**. DirectDraw 4 and 7 and the matching surfaces pass the probes since session 43. Cave Story runs, but only uses DirectDraw 1, so a game for versions 4 or 7 is still needed.
 5. **Decide on Direct3D 9 and 8 before Stage 2.** [mtld3d](docs/references.md#similar-projects) already covers both on Metal under a license that allows reuse, but only on ARM64 Wine. CrossOver 26.3 and Schnitzel's engine are x86_64. Compare porting or reusing it with writing our own. DirectDraw, early Direct3D and Glide have no direct Metal alternative that we found. This needs the owner's decision, because the hard constraint asks for our own implementation.
 6. **Finish Stage 1 exit tests**, then continue with D3D9, D3D8, early Direct3D and Glide in the milestone order. Pick a game before starting each stage and implement what it calls first.
@@ -83,7 +83,7 @@ Only pursue this if profiling shows meaningful frontend overhead. Compare identi
 
 ## Milestones and exit tests
 
-Track each row independently on stock Wine, CrossOver and Schnitzel's own Wine engine. Stage 0 passed the CrossOver diagnostic. Stock Wine and Schnitzel remain untested. Stage 1 has a verified CrossOver windowed subset. Stages 2–7 are pending. The order prioritizes shared presentation and a programmable path early.
+Track each row independently on stock Wine, CrossOver and Schnitzel's own Wine engine. Stage 0 passed on CrossOver and on Schnitzel's engine. Stock Wine remains untested. Stage 1 has a verified CrossOver windowed subset. Stages 2–7 are pending. The order prioritizes shared presentation and a programmable path early.
 
 | Stage | Implement | Evidence required to advance |
 | --- | --- | --- |

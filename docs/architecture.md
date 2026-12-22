@@ -119,7 +119,7 @@ For a windowed primary with an HWND clipper, GetDC reads the retained client int
 
 ### Logical display modes
 
-A DirectDraw 1 object can reserve the process-local exclusive slot and select a logical 8-, 16-, 24- or 32-bit mode. SetDisplayMode changes the surface layout seen by that object and the default layout of new offscreen surfaces. It leaves the OS mode and the application window bounds alone. The application must release its primary before selecting a different mode or restoring the desktop query.
+A DirectDraw 1 object can reserve the process-local exclusive slot and select a logical 8-, 16-, 24- or 32-bit mode. SetDisplayMode changes the surface layout seen by that object and the default layout of new offscreen surfaces. It leaves the OS mode and the application window bounds alone. Selecting a different mode or restoring the desktop marks an existing primary and its back buffers as lost. They keep their size and format. Restore returns DDERR_WRONGMODE until the program returns to their mode, so most programs release them and create a new primary. The change is refused while one of these surfaces is locked or has a DC.
 
 A logical primary stores native pixels. Writes, DC release and flips submit that storage to Metal at the current client size. Palette entries belong to the logical front across flips. SetEntries on the attached palette triggers a redraw, deferred through an outstanding lock or DC. The desktop primary still uses the retained client texture and explicit window clipper. See the fullscreen placement section below.
 

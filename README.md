@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**17.06% weighted** · 68 of 284 required subtasks complete
+**17.14% weighted** · 69 of 285 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 15/28 | 53.6% |
-| 1. DirectDraw | 20% | 53/83 | 63.9% |
+| 1. DirectDraw | 20% | 54/84 | 64.3% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen
 
-Session 46 tested DirectDraw 7 with a real program. ZSNES showed two bugs, now fixed: fullscreen windows that resize themselves and programs that insist on video memory. Its menu matched exactly in four video modes.
+Session 47 lets programs change the display mode while they still hold a primary surface. The old surface is lost as on Windows, and the pointer area follows the new mode. All CrossOver and Schnitzel engine suites passed. No game has exercised it yet.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -339,3 +339,15 @@ The first program found that uses DirectDraw 7, from the project's SourceForge p
 - Surfaces requested in video memory are now created in ordinary memory and report the requested placement. GetCaps still reports no video memory.
 - A thin black line at the bottom of its window also appears with CrossOver's builtin DirectDraw.
 - The menu was only displayed. Input, sound and emulation are untested.
+
+## Mode changes with an existing primary
+
+A program can switch resolution, for example between its menu and play, before it releases its primary. This used to return [DDERR_SURFACEBUSY](logs/mode-change/before.log). The expected results come from Microsoft's documentation and Wine's public ddraw tests, not from a run on Windows.
+
+- SetDisplayMode and RestoreDisplayMode succeed. The primary and its back buffers are lost and keep their old size. Restore returns DDERR_WRONGMODE until the program returns to their mode.
+- A desktop primary created before the first mode is lost in the same way. Asking for the current mode loses nothing.
+- A locked buffer or an open DC on the primary still blocks the change with DDERR_SURFACEBUSY. That is a project choice. The sources did not settle this case.
+- The pointer stayed confined to the old area after a change to a larger mode. This was found by reading the code, and the visible probes now check it.
+- Ordinary offscreen surfaces keep their pixels. Windows may lose those in video memory.
+
+The probe switches between 400×300 at 16 bits and 512×384 at 32 bits. Visible [x86](logs/mode-change/ddraw-i386.log) and [x64](logs/mode-change/ddraw-x86_64.log) runs verified 86 full presentations and 29 partial updates each. [Hidden](logs/mode-change/private-i386.log), [activation](logs/mode-change/activation-i386.log) and [Schnitzel engine](logs/mode-change/schnitzel-i386.log) runs passed. No game has exercised it yet.

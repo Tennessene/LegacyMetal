@@ -1,3 +1,10 @@
+# Session 47
+
+- Programs can [change the display mode](compatibility.md#mode-changes-with-an-existing-primary) while they still hold a primary surface. The old one is lost, as on Windows. The pointer area now also follows a change to a larger mode.
+- Passed `make test hosts test-ddraw`, the three CrossOver suites, `make schnitzel-offscreen` and `make schnitzel`. The minimize step passed in every run.
+- No game has exercised this yet. Changing between exclusive and normal cooperation with a primary still returns DDERR_SURFACEBUSY.
+- Next, handle several separate locks on one surface.
+
 # Session 46
 
 - [ZSNES 1.51](compatibility.md#zsnes-151) is the first real program on DirectDraw 7. It exposed two bugs, both fixed: fullscreen windows that resize themselves, and programs that insist on video memory.
@@ -59,7 +66,7 @@ Direct screen writes skip the display refresh through bridge v8. The notes below
 - DirectDraw 2 reports zero video memory. System-memory queries and VGA flags remain unsupported.
 - Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
-- Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
+- Switching between exclusive and normal cooperation still requires releasing the primary first. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
 - Rebuild the PE and host together for bridge v8. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
