@@ -150,6 +150,116 @@ static int processed(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     puts("PASS processed vertices");
     return 1;
 }
+// A quad of 16 by 16 pixels that each matrix moves somewhere else.
+#define BLEND_MATRIX(n) D3DTS_WORLDMATRIX(n)
+static D3DMATRIX moved_by(float x,float y,float z) { D3DMATRIX m=unit(); m.m[3][0]=x; m.m[3][1]=y; m.m[3][2]=z; return m; }
+static int blended(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
+    const D3DMATRIX one=unit(), right=moved_by(0.5f,0,0), down=moved_by(0,-0.5f,0), left=moved_by(-1,0,0), up=moved_by(0,0.5f,0);
+    struct { float x, y, z, a; DWORD color; } w1[4];
+    struct { float x, y, z, a, b, c; DWORD color; } w3[4];
+    struct { float x, y, z, a; BYTE which[4]; DWORD color; } wi[4];
+    struct { float x, y, z; DWORD which, color; } w0[4];
+    struct { float x, y, z, a, nx, ny, nz; DWORD color; } wn[4];
+    struct { float x, y, z, nx, ny, nz, x2, y2, z2, nx2, ny2, nz2; } two[4];
+    D3DMATRIX got;
+    D3DCAPS9 caps;
+    HR(IDirect3DDevice9_GetDeviceCaps(dev,&caps));
+    printf("%d blended matrices, last index %d\n",(int)caps.MaxVertexBlendMatrices,(int)caps.MaxVertexBlendMatrixIndex);
+    if (project) CHECK(caps.MaxVertexBlendMatrices==4 && caps.VertexProcessingCaps & D3DVTXPCAPS_TWEENING);
+    HR(IDirect3DDevice9_SetTransform(dev,BLEND_MATRIX(255),&left));
+    HR(IDirect3DDevice9_GetTransform(dev,BLEND_MATRIX(255),&got));
+    CHECK(!memcmp(&got,&left,sizeof got));
+    for (int i=0;i<4;i++) {
+        const float x=i&1 ? 0.25f : -0.25f, y=i&2 ? -0.25f : 0.25f;
+        w1[i].x=w3[i].x=wi[i].x=w0[i].x=x; w1[i].y=w3[i].y=wi[i].y=w0[i].y=y; w1[i].z=w3[i].z=wi[i].z=w0[i].z=0.5f;
+        w1[i].a=wi[i].a=0.25f; w3[i].a=0.5f; w3[i].b=0.25f; w3[i].c=0.125f;
+        w1[i].color=w3[i].color=wi[i].color=w0[i].color=0xff20c040;
+        wi[i].which[0]=6; wi[i].which[1]=3; wi[i].which[2]=wi[i].which[3]=0;
+        w0[i].which=0x00060000|3<<8; // The first index is the red part
+        wn[i].x=x/5; wn[i].y=y/5; wn[i].z=0; wn[i].a=0.5f; wn[i].nx=wn[i].ny=0; wn[i].nz=-1; wn[i].color=0xffffffff;
+        two[i].x=x; two[i].y=y; two[i].z=two[i].z2=0.5f; two[i].x2=x+0.5f; two[i].y2=y; two[i].nx=two[i].ny=two[i].nx2=two[i].nz2=0; two[i].nz=-1; two[i].ny2=1;
+    }
+    HR(IDirect3DDevice9_SetTransform(dev,D3DTS_WORLD,&right));
+    HR(IDirect3DDevice9_SetTransform(dev,D3DTS_WORLD1,&down));
+    HR(IDirect3DDevice9_SetTransform(dev,D3DTS_WORLD2,&left));
+    HR(IDirect3DDevice9_SetTransform(dev,D3DTS_WORLD3,&up));
+    HR(IDirect3DDevice9_SetFVF(dev,D3DFVF_XYZB1|D3DFVF_DIFFUSE));
+    STATE(D3DRS_VERTEXBLEND,D3DVBF_1WEIGHTS);
+    CHECK(wipe(dev,BLACK));
+    HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,w1,sizeof *w1));
+    paint(&want,AREA(28,36,44,52),0xff20c040); // 4 to the right, 12 down
+    MATCH(dev,target);
+    HR(IDirect3DDevice9_SetFVF(dev,D3DFVF_XYZB3|D3DFVF_DIFFUSE));
+    STATE(D3DRS_VERTEXBLEND,D3DVBF_3WEIGHTS);
+    CHECK(wipe(dev,BLACK));
+    HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,w3,sizeof *w3));
+    paint(&want,AREA(28,26,44,42),0xff20c040); // 8-4 to the right, 4-2 down
+    MATCH(dev,target);
+    if (caps.MaxVertexBlendMatrixIndex>=6 || project) {
+        HR(IDirect3DDevice9_SetTransform(dev,BLEND_MATRIX(6),&left));
+        STATE(D3DRS_INDEXEDVERTEXBLENDENABLE,TRUE);
+        STATE(D3DRS_VERTEXBLEND,D3DVBF_1WEIGHTS);
+        HR(IDirect3DDevice9_SetFVF(dev,D3DFVF_XYZB2|D3DFVF_LASTBETA_UBYTE4|D3DFVF_DIFFUSE));
+        CHECK(wipe(dev,BLACK));
+        HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,wi,sizeof *wi));
+        paint(&want,AREA(16,12,32,28),0xff20c040); // 8 to the left, 12 up
+        MATCH(dev,target);
+        STATE(D3DRS_VERTEXBLEND,D3DVBF_0WEIGHTS);
+        HR(IDirect3DDevice9_SetFVF(dev,D3DFVF_XYZB1|D3DFVF_LASTBETA_D3DCOLOR|D3DFVF_DIFFUSE));
+        CHECK(wipe(dev,BLACK));
+        HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,w0,sizeof *w0));
+        paint(&want,AREA(0,24,8,40),0xff20c040); // 32 to the left, half of it outside
+        MATCH(dev,target);
+        STATE(D3DRS_INDEXEDVERTEXBLENDENABLE,FALSE);
+        HR(IDirect3DDevice9_SetTransform(dev,BLEND_MATRIX(6),&one));
+    }
+    // Normals turn with the same weights: one as it is, one by a quarter turn.
+    const D3DMATERIAL9 m={.Diffuse={1,1,1,1}};
+    const D3DLIGHT9 sun={.Type=D3DLIGHT_DIRECTIONAL,.Diffuse={1,0.5f,0.25f,0},.Direction={0,0,1}};
+    const D3DMATRIX back=moved_by(0,0,0.5f);
+    D3DMATRIX turn=back;
+    turn.m[1][1]=turn.m[2][2]=0; turn.m[1][2]=1; turn.m[2][1]=-1;
+    HR(IDirect3DDevice9_SetTransform(dev,D3DTS_WORLD,&back));
+    HR(IDirect3DDevice9_SetTransform(dev,D3DTS_WORLD1,&turn));
+    HR(IDirect3DDevice9_SetMaterial(dev,&m));
+    HR(IDirect3DDevice9_SetLight(dev,0,&sun));
+    HR(IDirect3DDevice9_LightEnable(dev,0,TRUE));
+    STATE(D3DRS_LIGHTING,TRUE);
+    STATE(D3DRS_COLORVERTEX,FALSE);
+    STATE(D3DRS_VERTEXBLEND,D3DVBF_1WEIGHTS);
+    STATE(D3DRS_CULLMODE,D3DCULL_NONE);
+    HR(IDirect3DDevice9_SetFVF(dev,D3DFVF_XYZB1|D3DFVF_NORMAL|D3DFVF_DIFFUSE));
+    CHECK(wipe(dev,BLACK));
+    HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,wn,sizeof *wn));
+    CHECK(expect(dev,target,"blended normal",32,32,rgb(0.5,0.25,0.125,1),2));
+    // Between two shapes, places and normals alike
+    static const D3DVERTEXELEMENT9 shapes[]={{0,0,D3DDECLTYPE_FLOAT3,0,D3DDECLUSAGE_POSITION,0},{0,12,D3DDECLTYPE_FLOAT3,0,D3DDECLUSAGE_NORMAL,0},
+        {0,24,D3DDECLTYPE_FLOAT3,0,D3DDECLUSAGE_POSITION,1},{0,36,D3DDECLTYPE_FLOAT3,0,D3DDECLUSAGE_NORMAL,1},D3DDECL_END()};
+    IDirect3DVertexDeclaration9 *d;
+    HR(IDirect3DDevice9_CreateVertexDeclaration(dev,shapes,&d));
+    HR(IDirect3DDevice9_SetVertexDeclaration(dev,d));
+    HR(IDirect3DDevice9_SetTransform(dev,D3DTS_WORLD,&one));
+    STATE(D3DRS_VERTEXBLEND,D3DVBF_TWEENING);
+    STATE(D3DRS_TWEENFACTOR,bits(0.25f));
+    CHECK(wipe(dev,BLACK));
+    HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,two,sizeof *two));
+    if (project) {
+        paint(&want,AREA(28,24,44,40),rgb(0.75,0.375,0.1875,1));
+        MATCH(dev,target);
+    } else CHECK(expect(dev,target,"tweening",42,32,rgb(0.75,0.375,0.1875,1),2));
+    STATE(D3DRS_TWEENFACTOR,0);
+    STATE(D3DRS_VERTEXBLEND,D3DVBF_DISABLE);
+    STATE(D3DRS_CULLMODE,D3DCULL_CCW);
+    STATE(D3DRS_LIGHTING,FALSE);
+    STATE(D3DRS_COLORVERTEX,TRUE);
+    HR(IDirect3DDevice9_LightEnable(dev,0,FALSE));
+    HR(IDirect3DDevice9_SetFVF(dev,LIT));
+    CHECK(!IDirect3DVertexDeclaration9_Release(d));
+    for (int i=0;i<4;i++) HR(IDirect3DDevice9_SetTransform(dev,BLEND_MATRIX(i),&one));
+    if (project) CHECK(!failures);
+    puts("PASS blended matrices and shapes");
+    return 1;
+}
 static int vertex_checks(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
-    return processed(dev,target);
+    return processed(dev,target) && blended(dev,target);
 }

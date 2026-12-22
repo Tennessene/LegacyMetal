@@ -454,8 +454,10 @@ HRESULT WINAPI Device::GetSamplerState(DWORD stage,D3DSAMPLERSTATETYPE type,DWOR
 HRESULT WINAPI Device::SetTransform(D3DTRANSFORMSTATETYPE type,const D3DMATRIX *m) {
     const int slot=Drawing::slotOf(type);
     if (!m) return D3DERR_INVALIDCALL;
-    if (slot<0) missing("SetTransform with more than four world matrices");
-    else if (!record(Kept::Transform,slot,0,m,sizeof *m)) drawing.transforms[slot]=*m;
+    if (slot>=0 && !record(Kept::Transform,slot,0,m,sizeof *m)) {
+        drawing.transforms[slot]=*m;
+        drawing.changed(slot);
+    }
     return D3D_OK;
 }
 HRESULT WINAPI Device::GetTransform(D3DTRANSFORMSTATETYPE type,D3DMATRIX *out) {
@@ -468,6 +470,7 @@ HRESULT WINAPI Device::MultiplyTransform(D3DTRANSFORMSTATETYPE type,const D3DMAT
     const int slot=Drawing::slotOf(type);
     if (!m || slot<0) return D3DERR_INVALIDCALL;
     drawing.transforms[slot]=product(*m,drawing.transforms[slot]);
+    drawing.changed(slot);
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetMaterial(const D3DMATERIAL9 *m) {
@@ -560,7 +563,7 @@ HRESULT WINAPI StateBlock::Apply() {
             case Kept::Render: device->states[i.a]=w[0]; break;
             case Kept::Stage: g.stages[i.a][i.b]=w[0]; break;
             case Kept::Sampler: g.samplers[i.a][i.b]=w[0]; break;
-            case Kept::Transform: memcpy(&g.transforms[i.a],w,64); break;
+            case Kept::Transform: memcpy(&g.transforms[i.a],w,64); g.changed(i.a); break;
             case Kept::Texture: Drawing::swap(g.textures[i.a],static_cast<Sampled *>(i.object)); break;
             case Kept::Stream: device->SetStreamSource(i.a,static_cast<VertexBuffer *>(i.object),w[0],w[1]); break;
             case Kept::Indices: Drawing::swap(g.indices,static_cast<IndexBuffer *>(i.object)); break;
@@ -706,6 +709,14 @@ static bool wantsTexture(DWORD op,DWORD a,DWORD b,DWORD c) {
     return op>D3DTOP_DISABLE && ((used&1 && is(a)) || (used&2 && is(b)) || (used&4 && is(c)) ||
                                  op==D3DTOP_BLENDTEXTUREALPHA || op==D3DTOP_BLENDTEXTUREALPHAPM);
 }
+// Blended vertices are already in the world when the usual code gets them.
+D3DMATRIX Device::world(const GpuDraw &d) const {
+    const uint32_t blend=d.fixed.flags>>GPU_BLEND&7;
+    if (!blend || blend==GPU_TWEEN) return drawing.transforms[Drawing::WORLD];
+    D3DMATRIX same{};
+    for (int i=0;i<4;i++) same.m[i][i]=1;
+    return same;
+}
 // Without a picture only the vertex side counts, and it does not matter whether the place is visible.
 bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
     for (auto &e : drawing.declaration->elements) {
@@ -723,9 +734,15 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
     if (drawing.pixel) d.pixelShader=drawing.pixel->id;
 
     // Position
+    if (const DWORD blend=states[D3DRS_VERTEXBLEND]; blend && !screen && !d.vertexShader) {
+        const bool indexed=states[D3DRS_INDEXEDVERTEXBLENDENABLE];
+        if (blend==D3DVBF_TWEENING) d.fixed.flags|=GPU_LIGHTING_USED|uint32_t(GPU_TWEEN)<<GPU_BLEND;
+        else if (blend<=D3DVBF_3WEIGHTS || (blend==D3DVBF_0WEIGHTS && indexed))
+            d.fixed.flags|=uint32_t(blend==D3DVBF_0WEIGHTS ? 1 : blend+1)<<GPU_BLEND|(indexed ? GPU_BLEND_INDEXED : 0);
+    }
     auto &c=d.uniforms;
     auto &v=viewport;
-    const D3DMATRIX all=product(product(drawing.transforms[10],drawing.transforms[0]),drawing.transforms[1]);
+    const D3DMATRIX all=product(product(world(d),drawing.transforms[0]),drawing.transforms[1]);
     memcpy(c.transform,&all,sizeof c.transform);
     c.origin[0]=v.X; c.origin[1]=v.Y;
     c.size[0]=v.Width; c.size[1]=v.Height;
@@ -842,7 +859,7 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
         memcpy(&c.fog[0],&states[D3DRS_FOGSTART],4);
         memcpy(&c.fog[1],&states[D3DRS_FOGEND],4);
         memcpy(&c.fog[2],&states[D3DRS_FOGDENSITY],4);
-        const D3DMATRIX eye=product(drawing.transforms[10],drawing.transforms[0]);
+        const D3DMATRIX eye=product(world(d),drawing.transforms[0]);
         for (int i=0;i<4;i++) c.eyeDepth[i]=eye.m[i][2];
         if (states[D3DRS_RANGEFOGENABLE] && vertex && !table && !screen) d.fixed.flags|=GPU_RANGE_FOG|GPU_LIGHTING_USED;
     }
@@ -887,9 +904,10 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
 void Device::sendLighting(const GpuDraw &d) {
     static GpuLighting sent;
     GpuLighting l{};
-    const D3DMATRIX view=product(drawing.transforms[10],drawing.transforms[0]);
+    const D3DMATRIX view=product(world(d),drawing.transforms[0]);
     const bool fixed=!d.vertexShader && !(d.fixed.flags & GPU_PRETRANSFORMED);
     memcpy(l.view,&view,64);
+    memcpy(&l.tween,&states[D3DRS_TWEENFACTOR],4);
     if (fixed) {
         D3DMATRIX turned, small=view;
         for (int i=0;i<3;i++) small.m[i][3]=small.m[3][i]=0;
@@ -962,8 +980,21 @@ void Device::traceDraw(const GpuDraw &d,bool visible) {
 void Device::sendState(const GpuDraw &d) {
     // The Metal side has one set of shader constants, whoever wrote them last.
     static Device *latest;
-    if (latest!=this) for (auto &c : drawing.constants) c.all();
+    if (latest!=this) {
+        for (auto &c : drawing.constants) c.all();
+        drawing.worldFrom=0;
+        drawing.worldTo=GPU_WORLD_COUNT;
+    }
     latest=this;
+    const uint32_t blend=d.fixed.flags>>GPU_BLEND&7;
+    if (blend && blend!=GPU_TWEEN && drawing.worldFrom<drawing.worldTo) {
+        const uint32_t n=drawing.worldTo-drawing.worldFrom;
+        auto w=host.add<GpuWorlds>(GPU_WORLDS,n*64);
+        w->first=drawing.worldFrom;
+        w->count=n;
+        memcpy(w+1,&drawing.transforms[Drawing::WORLD+drawing.worldFrom],n*64);
+        drawing.worldFrom=drawing.worldTo=0;
+    }
     if (d.fixed.flags & GPU_LIGHTING_USED) sendLighting(d);
     if (d.vertexShader) sendConstants(0,drawing.vertex->program.constants);
     if (d.pixelShader) sendConstants(1,drawing.pixel->program.constants);

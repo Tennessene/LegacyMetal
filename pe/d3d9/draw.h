@@ -26,8 +26,16 @@ struct Drawing {
         bool newIntegers, newFlags;
         void all() { from=0; to=256; newIntegers=newFlags=true; }
     } constants[2];
-    // View, projection, eight for textures, then four world matrices.
-    D3DMATRIX transforms[14];
+    // View, projection, eight for textures, then all world matrices.
+    enum { WORLD=10, TRANSFORMS=WORLD+GPU_WORLD_COUNT };
+    D3DMATRIX transforms[TRANSFORMS];
+    UINT worldFrom=0, worldTo=GPU_WORLD_COUNT; // World matrices that changed since they were sent for blending
+    void changed(int slot) {
+        if (slot<WORLD) return;
+        const UINT n=slot-WORLD;
+        if (worldFrom==worldTo) { worldFrom=n; worldTo=n+1; }
+        else { worldFrom=std::min(worldFrom,n); worldTo=std::max(worldTo,n+1); }
+    }
     D3DMATERIAL9 material;
     // Lights by the program's own numbers, which can be any. A light can be on before it is set.
     struct Light { DWORD index; D3DLIGHT9 light; BOOL on; };
@@ -50,7 +58,7 @@ struct Drawing {
 
     static int slotOf(D3DTRANSFORMSTATETYPE type) {
         const DWORD t=type;
-        return t==D3DTS_VIEW ? 0 : t==D3DTS_PROJECTION ? 1 : t>=16 && t<24 ? int(t-14) : t>=256 && t<260 ? int(t-246) : -1;
+        return t==D3DTS_VIEW ? 0 : t==D3DTS_PROJECTION ? 1 : t>=16 && t<24 ? int(t-14) : t>=256 && t<256+GPU_WORLD_COUNT ? int(t-256+WORLD) : -1;
     }
     void defaults() {
         memset(stages,0,sizeof stages);
@@ -70,6 +78,8 @@ struct Drawing {
         }
         memset(transforms,0,sizeof transforms);
         for (auto &t : transforms) for (int i=0;i<4;i++) t.m[i][i]=1;
+        worldFrom=0;
+        worldTo=GPU_WORLD_COUNT;
         material={};
         lights.clear();
         memset(planes,0,sizeof planes);

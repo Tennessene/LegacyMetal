@@ -507,6 +507,12 @@ static bool runBatch(GpuBatch *batch) {
             break;
         }
         case GPU_COUNT: ok = gpuCount(*reinterpret_cast<GpuCount *>(at)); break;
+        case GPU_WORLDS: {
+            auto &w = *reinterpret_cast<GpuWorlds *>(at);
+            memcpy(worlds[w.first],&w+1,w.count*64);
+            worldMemory = nil;
+            break;
+        }
         case GPU_LIGHTING: lighting = *reinterpret_cast<GpuLighting *>(at); break;
         case GPU_GAMMA: gamma9 = *reinterpret_cast<GpuGamma *>(at); break;
         case GPU_COUNTED: ok = gpuCounted(*reinterpret_cast<GpuCounted *>(at)); break;
@@ -537,6 +543,7 @@ static bool runBatch(GpuBatch *batch) {
             heldWindow = 0;
 #endif
             gamma9 = {};
+            worldMemory = nil;
             closeView();
             gpuPipelines = nil;
             gpuLibrary = nil;

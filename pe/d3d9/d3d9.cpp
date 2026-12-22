@@ -423,7 +423,9 @@ struct Direct3D : Direct3D9ExStubs {
         out->TextureOpCaps=0x03ffffff & ~(D3DTEXOPCAPS_PREMODULATE);
         out->MaxTextureBlendStages=out->MaxSimultaneousTextures=GPU_STAGES;
         out->VertexProcessingCaps=D3DVTXPCAPS_TEXGEN|D3DVTXPCAPS_MATERIALSOURCE7|D3DVTXPCAPS_DIRECTIONALLIGHTS|D3DVTXPCAPS_POSITIONALLIGHTS|
-                                   D3DVTXPCAPS_LOCALVIEWER|D3DVTXPCAPS_TEXGEN_SPHEREMAP;
+                                   D3DVTXPCAPS_LOCALVIEWER|D3DVTXPCAPS_TWEENING|D3DVTXPCAPS_TEXGEN_SPHEREMAP;
+        out->MaxVertexBlendMatrices=4;
+        out->MaxVertexBlendMatrixIndex=GPU_WORLD_COUNT-1;
         out->MaxActiveLights=8;
         out->MaxUserClipPlanes=6;
         out->MaxPointSize=64;
@@ -1076,6 +1078,7 @@ struct Device : Direct3DDevice9ExStubs {
     void traceDraw(const GpuDraw &,bool visible);
     void sendLighting(const GpuDraw &);
     void sendState(const GpuDraw &);
+    D3DMATRIX world(const GpuDraw &) const;
     HRESULT WINAPI ProcessVertices(UINT,UINT,UINT,IDirect3DVertexBuffer9 *,IDirect3DVertexDeclaration9 *,DWORD) override;
 };
 

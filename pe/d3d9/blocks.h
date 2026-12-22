@@ -87,7 +87,7 @@ struct StateBlock : Child<StateBlock,Direct3DStateBlock9Stubs> {
             for (DWORD i=0;i<16;i++) add(Kept::Flags,0,i);
         }
         if (all) {
-            for (DWORD i=0;i<14;i++) add(Kept::Transform,i);
+            for (DWORD i=0;i<Drawing::TRANSFORMS;i++) add(Kept::Transform,i);
             for (DWORD i=0;i<6;i++) add(Kept::Plane,i);
             for (DWORD i=0;i<GPU_ALL_SAMPLERS;i++) add(Kept::Texture,i);
             for (DWORD i=0;i<GPU_STREAMS;i++) add(Kept::Stream,i);

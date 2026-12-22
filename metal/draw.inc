@@ -246,6 +246,8 @@ static std::unordered_map<uint32_t,dxso::Program> &programs = *new std::unordere
 static struct { float floats[2][256][4]; int32_t integers[2][16][4]; uint32_t flags[2]; } registers;
 
 static GpuLighting lighting;
+static float worlds[GPU_WORLD_COUNT][16];
+static id<MTLBuffer> worldMemory; // A copy for draws, or nil after a change
 
 static bool gpuShader(const GpuShader &s) {
     if (programs.count(s.id)) return false;
@@ -270,7 +272,7 @@ static const dxso::Program *programFor(uint32_t id) {
 }
 
 // Attribute numbers. A vertex shader names its inputs, the fixed pipeline has its own list.
-enum { AT_POSITION=0, AT_DIFFUSE, AT_SPECULAR, AT_POINT_SIZE, AT_TEXCOORD, AT_NORMAL=12, AT_COUNT=16 };
+enum { AT_POSITION=0, AT_DIFFUSE, AT_SPECULAR, AT_POINT_SIZE, AT_TEXCOORD, AT_NORMAL=12, AT_WEIGHTS, AT_INDICES, AT_POSITION2, AT_NORMAL2 };
 static int attributeOf(const GpuElement &e, const dxso::Program *vertex) {
     const int usage = e.usage&255, index = e.usage>>8&255;
     if (vertex) {
@@ -280,9 +282,11 @@ static int attributeOf(const GpuElement &e, const dxso::Program *vertex) {
     }
     switch (usage) {
         case dxso::USAGE_POSITION: case 9: // Also positions on the screen
-            return index ? -1 : AT_POSITION;
+            return index==1 && usage==dxso::USAGE_POSITION ? AT_POSITION2 : index ? -1 : AT_POSITION;
+        case 1: return index ? -1 : AT_WEIGHTS;
+        case 2: return index ? -1 : AT_INDICES;
         case dxso::USAGE_COLOR: return index<2 ? AT_DIFFUSE+index : -1;
-        case 3: return index ? -1 : AT_NORMAL;
+        case 3: return index==1 ? AT_NORMAL2 : index ? -1 : AT_NORMAL;
         case dxso::USAGE_PSIZE: return index ? -1 : AT_POINT_SIZE;
         case dxso::USAGE_TEXCOORD: return index<8 ? AT_TEXCOORD+index : -1;
         default: return -1;
@@ -444,6 +448,10 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         if (at>=0 && at<8) given[at] = d.elements[i].type<4 ? int(d.elements[i].type)+1 : 4;
     }
     for (int i=0;i<GPU_STAGES;i++) if (f.coord[i]>>GPU_COORD_COUNT&7) key += char('0'+given[f.coord[i]&7]);
+    const uint32_t blend = vertex ? 0 : f.flags>>GPU_BLEND&7;
+    bool smallIndices = false; // Fetched as parts of one
+    for (uint32_t i=0;i<d.elementCount && blend;i++)
+        if (attributeOf(d.elements[i],vertex)==AT_INDICES) key += (smallIndices = d.elements[i].type==4 || d.elements[i].type==8) ? 's' : 'w';
     const bool points = d.primitive==1 && !capture;
     // Colors that both the shader writes and the pass takes.
     uint32_t colors = 0;
@@ -532,14 +540,29 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         if (capture) store("oPts.x");
         if (points) s += extra ? "out.size = clamp(oPts.x,l.points.x,l.points.y);\n" : "out.size = max(oPts.x,1.0f);\n";
     } else {
-        s += result+"In in [[stage_in]], constant Constants &c [[buffer(0)]]"+lightingOf+") {\nMade out;\n";
-        s += "float4 p = "+value(AT_POSITION,"float4(0,0,0,1)")+";\n";
+        s += result+"In in [[stage_in]], constant Constants &c [[buffer(0)]]"+lightingOf+(blend && blend!=GPU_TWEEN ? ", constant float4x4 *worlds [[buffer(7)]]" : "")+") {\nMade out;\n";
+        s += "float4 p = "+value(AT_POSITION,"float4(0,0,0,1)")+";\nfloat3 raw = "+value(AT_NORMAL,"float4(0)")+".xyz;\n(void)raw;\n";
+        if (blend==GPU_TWEEN) {
+            if (types.count(AT_POSITION2)) s += "p.xyz = mix(p.xyz,"+value(AT_POSITION2,"")+".xyz,l.power.z);\n";
+            if (types.count(AT_NORMAL2)) s += "raw = mix(raw,"+value(AT_NORMAL2,"")+".xyz,l.power.z);\n";
+        } else if (blend) {
+            // The last matrix gets what the weights leave. Everything after this is in the world.
+            s += "float4 weights = "+value(AT_WEIGHTS,"float4(0)")+", place = 0;\nfloat3 turned = 0;\nfloat left = 1;\n";
+            s += std::string("int4 which = ")+(!(f.flags&GPU_BLEND_INDEXED) ? "int4(0,1,2,3)" : !types.count(AT_INDICES) ? "int4(0)" :
+                 "clamp(int4("+value(AT_INDICES,"")+(smallIndices ? "*255" : "")+"+0.5f),0,255)")+";\n";
+            for (uint32_t i=0;i<blend;i++) {
+                const auto n = std::string(1,"xyzw"[i]), by = i+1<blend ? "weights."+n : std::string("left");
+                s += "{ constant float4x4 &m = worlds[which."+n+"]; place += "+by+"*(m*float4(p.xyz,1)); turned += "+by+"*(float3x3(m[0].xyz,m[1].xyz,m[2].xyz)*raw); }\n";
+                if (i+1<blend) s += "left -= weights."+n+";\n";
+            }
+            s += "p = float4(place.xyz,1);\nraw = turned;\n";
+        }
         if (f.flags&GPU_PRETRANSFORMED)
             s += "float w = p.w ? 1/p.w : 1;\nfloat2 at = (p.xy-c.origin)/c.size*2-1;\nout.position = float4(float2(at.x,-at.y)*w,p.z*w,w);\n";
         else s += "out.position = c.transform*float4(p.xyz,1);\n";
         const bool lit = f.flags&GPU_LIT;
         if (extra) {
-            s += "float4 eye = l.view*float4(p.xyz,1);\nfloat3 raw = "+value(AT_NORMAL,"float4(0)")+".xyz, n = float3(dot(l.normal[0].xyz,raw),dot(l.normal[1].xyz,raw),dot(l.normal[2].xyz,raw));\n";
+            s += "float4 eye = l.view*float4(p.xyz,1);\nfloat3 n = float3(dot(l.normal[0].xyz,raw),dot(l.normal[1].xyz,raw),dot(l.normal[2].xyz,raw));\n";
             if (f.flags&GPU_NORMALIZE) s += "n = dot(n,n)>0 ? normalize(n) : n;\n";
         }
         if (lit) s += litVertex(f,[&](int which, const char *material) {
@@ -773,6 +796,10 @@ static bool streamsOf(const GpuDraw &d, id<MTLBuffer> __strong (&bound)[GPU_STRE
 static void setVertexSide(id<MTLRenderCommandEncoder> pass, const GpuDraw &d, const dxso::Program *vertex, uint32_t vertexKinds, id<MTLBuffer> __strong (&bound)[GPU_STREAMS]) {
     [pass setVertexBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
     for (unsigned i=0;i<GPU_STREAMS;i++) if (bound[i]) [pass setVertexBuffer:bound[i] offset:d.streams[i].offset atIndex:STREAM_SLOT+i];
+    if (const uint32_t blend = vertex ? 0 : d.fixed.flags>>GPU_BLEND&7; blend && blend!=GPU_TWEEN) {
+        if (!worldMemory) worldMemory = [device newBufferWithBytes:worlds length:sizeof worlds options:MTLResourceStorageModeShared];
+        [pass setVertexBuffer:worldMemory offset:0 atIndex:7];
+    }
     if (d.fixed.flags&GPU_LIGHTING_USED) [pass setVertexBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
     if (vertex) {
         if (vertex->constants) [pass setVertexBytes:registers.floats[0] length:vertex->constants*16 atIndex:1];
