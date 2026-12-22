@@ -202,6 +202,7 @@ static std::string operation(uint32_t packed, unsigned stage, bool textured) {
         case 19: return "float4("+a+".rgb*"+b+".rgb+"+a+".a,1)";
         case 20: return "float4("+a+".rgb+(1-"+a+".a)*"+b+".rgb,1)";
         case 21: return "float4((1-"+a+".rgb)*"+b+".rgb+"+a+".a,1)";
+        case 17: return a; // Premodulate, without the product with the next texture
         case 24: return "float4(4*dot("+a+".rgb-0.5f,"+b+".rgb-0.5f))";
         case 25: return c+"+"+a+"*"+b;
         case 26: return "mix("+b+","+a+","+c+")";
@@ -239,6 +240,8 @@ static bool gpuCounted(GpuCounted &c) {
 static std::unordered_map<uint32_t,dxso::Program> &programs = *new std::unordered_map<uint32_t,dxso::Program>;
 static struct { float floats[2][256][4]; int32_t integers[2][16][4]; uint32_t flags[2]; } registers;
 
+static GpuLighting lighting;
+
 static bool gpuShader(const GpuShader &s) {
     if (programs.count(s.id)) return false;
     dxso::Program p;
@@ -262,7 +265,7 @@ static const dxso::Program *programFor(uint32_t id) {
 }
 
 // Attribute numbers. A vertex shader names its inputs, the fixed pipeline has its own list.
-enum { AT_POSITION=0, AT_DIFFUSE, AT_SPECULAR, AT_POINT_SIZE, AT_TEXCOORD, AT_COUNT=16 };
+enum { AT_POSITION=0, AT_DIFFUSE, AT_SPECULAR, AT_POINT_SIZE, AT_TEXCOORD, AT_NORMAL=12, AT_COUNT=16 };
 static int attributeOf(const GpuElement &e, const dxso::Program *vertex) {
     const int usage = e.usage&255, index = e.usage>>8&255;
     if (vertex) {
@@ -274,6 +277,7 @@ static int attributeOf(const GpuElement &e, const dxso::Program *vertex) {
         case dxso::USAGE_POSITION: case 9: // Also positions on the screen
             return index ? -1 : AT_POSITION;
         case dxso::USAGE_COLOR: return index<2 ? AT_DIFFUSE+index : -1;
+        case 3: return index ? -1 : AT_NORMAL;
         case dxso::USAGE_PSIZE: return index ? -1 : AT_POINT_SIZE;
         case dxso::USAGE_TEXCOORD: return index<8 ? AT_TEXCOORD+index : -1;
         default: return -1;
@@ -306,12 +310,28 @@ static std::set<dxso::Semantic> fixedReads(const GpuFixed &f) {
     return list;
 }
 static std::string fixedPixel(const GpuFixed &f, uint32_t kinds) {
-    std::string s = "float4 diffuse = saturate(in.v10_0), specular = saturate(in.v10_1), current = diffuse, temp = float4(0);\n";
+    std::string s = "float4 diffuse = saturate(in.v10_0), specular = saturate(in.v10_1), current = diffuse, temp = float4(0);\nfloat2 moved = 0;\nfloat brighter = 1;\n";
     for (unsigned i=0;i<GPU_STAGES && (f.color[i]&255)>1;i++) {
         const bool textured = f.coord[i]&256;
         auto n = std::to_string(i);
         s += "{\n";
-        if (textured) s += "float4 texel = x"+n+".sample(s"+n+",in.v5_"+n+(kindAt(kinds,i)==GPU_FLAT_TEXTURE ? ".xy" : ".xyz")+",bias(c.bias["+n+"]));\n";
+        const uint32_t before = i ? f.color[i-1]&255 : 0;
+        const bool moved = before==22 || before==23;
+        if (textured) {
+            const bool flat = kindAt(kinds,i)==GPU_FLAT_TEXTURE;
+            const uint32_t count = f.coord[i]>>GPU_COORD_COUNT&7;
+            std::string at = "in.v5_"+n+(flat ? ".xy" : ".xyz");
+            if (f.coord[i]&GPU_COORD_DIVIDE) at = "("+at+"/in.v5_"+n+"."+"wxyzw"[count<5 ? count : 0]+")";
+            if (moved && flat) at = "("+at+"+moved)";
+            s += "float4 texel = x"+n+".sample(s"+n+","+at+",bias(c.bias["+n+"]));\n";
+            if (before==23) s += "texel.rgb *= brighter;\n";
+        }
+        if ((f.color[i]&255)==22 || (f.color[i]&255)==23) {
+            // The next stage reads its texture at a place moved by this one.
+            if (textured) s += "moved = texel.x*c.bump["+n+"].xy+texel.y*c.bump["+n+"].zw;\nbrighter = saturate(texel.z*c.light["+n+"].x+c.light["+n+"].y);\n";
+            s += "}\n";
+            continue;
+        }
         // DOTPRODUCT3 writes all four channels. Otherwise a disabled alpha keeps the value.
         s += "float4 result = "+operation(f.color[i],i,textured)+";\n";
         if ((f.color[i]&255)!=24) s += "result.a = ("+((f.alpha[i]&255)>1 ? operation(f.alpha[i],i,textured) : std::string("current"))+").a;\n";
@@ -319,6 +339,55 @@ static std::string fixedPixel(const GpuFixed &f, uint32_t kinds) {
     }
     if (f.flags&GPU_ADD_SPECULAR) s += "current.rgb = saturate(current.rgb+specular.rgb);\n";
     return s;
+}
+
+// Direct3D's lighting, one vertex at a time and in view space, where the viewer looks along +z.
+template<class F> static std::string litVertex(const GpuFixed &f, F source) {
+    std::string s = R"msl(
+        float3 allAmbient = l.ambient.xyz, allDiffuse = 0, allSpecular = 0;
+        for (int i=0;i<int(l.power.y);i++) {
+            constant Light &s = l.lights[i];
+            float3 to = -s.direction.xyz;
+            float part = 1;
+            if (s.fade.w<3) {
+                float3 way = s.position.xyz-eye.xyz;
+                float far = length(way);
+                if (far>s.position.w) continue;
+                to = far>0 ? way/far : float3(0);
+                part = 1/max(s.fade.x+s.fade.y*far+s.fade.z*far*far,1e-9f);
+                if (s.fade.w==2) {
+                    float inside = dot(-to,s.direction.xyz);
+                    if (inside<=s.cone.y) part = 0;
+                    else if (inside<s.cone.x) part *= pow((inside-s.cone.y)/(s.cone.x-s.cone.y),s.direction.w);
+                }
+            }
+            allAmbient += s.ambient.xyz*part;
+            float facing = dot(n,to);
+            if (facing<=0) continue;
+            allDiffuse += s.diffuse.xyz*facing*part;
+    )msl";
+    if (f.flags&GPU_LIT_SPECULAR) {
+        s += std::string("float3 viewer = ")+(f.flags&GPU_LOCAL_VIEWER ? "-normalize(eye.xyz)" : "float3(0,0,-1)")+";\n";
+        s += "float shine = dot(n,normalize(to+viewer));\nif (shine>0) allSpecular += s.specular.xyz*part*pow(shine,l.power.x);\n";
+    }
+    s += "}\nfloat4 own = "+source(0,"l.diffuse")+";\n";
+    s += "float4 madeDiffuse = saturate(float4("+source(3,"l.emissive")+".xyz+"+source(1,"l.materialAmbient")+".xyz*allAmbient+own.xyz*allDiffuse,own.w));\n";
+    s += "float4 madeSpecular = saturate(float4("+source(2,"l.specular")+".xyz*allSpecular,0));\n";
+    return s;
+}
+// The coordinate of one stage: from the vertex or generated, then transformed.
+static std::string fixedCoordinate(const GpuFixed &f, int stage, const std::string &own, int given) {
+    const uint32_t source = f.coord[stage]>>GPU_COORD_SOURCE&7, count = f.coord[stage]>>GPU_COORD_COUNT&7;
+    const bool changed = count && !(f.flags&GPU_PRETRANSFORMED);
+    std::string v = own;
+    if (source==1) v = "float4(n,1)";
+    else if (source==2) v = "float4(eye.xyz,1)";
+    else if (source==3) v = "float4(reflect(normalize(eye.xyz),n),1)";
+    else if (source==4) v = "sphere(reflect(normalize(eye.xyz),n))";
+    // Direct3D puts a one after the last value and not always at the end.
+    else if (changed && given==1) v = "float4(("+own+").x,1,0,0)";
+    else if (changed && given==2) v = "float4(("+own+").xy,1,0)";
+    return changed ? "l.textures["+std::to_string(stage)+"]*"+v : v;
 }
 
 // Both stages of a draw in one library.
@@ -335,6 +404,13 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         if (at>=0) types[at] = fetches[d.elements[i].type].type;
     }
     for (auto &t : types) (key += char(t.first)) += t.second[0];
+    // A texture transform fills missing values by how many there are.
+    int given[8] = {};
+    for (uint32_t i=0;i<d.elementCount && !vertex;i++) {
+        const int at = attributeOf(d.elements[i],vertex)-AT_TEXCOORD;
+        if (at>=0 && at<8) given[at] = d.elements[i].type<4 ? int(d.elements[i].type)+1 : 4;
+    }
+    for (int i=0;i<GPU_STAGES;i++) if (f.coord[i]>>GPU_COORD_COUNT&7) key += char('0'+given[f.coord[i]&7]);
     const bool points = d.primitive==1;
         // Colors that both the shader writes and the pass takes.
     uint32_t colors = 0;
@@ -362,13 +438,24 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         using namespace metal;
         struct Constants { float4x4 transform; float4 factor; float2 origin, half_, size; float alphaRef, pointSize, bias[16];
                            float4 constants[8], bump[8]; float2 light[8]; float4 fogColor, fog, eyeDepth, depthBias; };
+        struct Light { float4 diffuse, specular, ambient, position, direction, fade, cone; };
+        struct Lighting { float4x4 view; float4 normal[3]; float4x4 textures[8]; float4 ambient, diffuse, materialAmbient, specular, emissive,
+                          power, points, pointScale, planes[6]; Light lights[8]; };
+        static float4 sphere(float3 r) { float m = 2*length(float3(r.xy,r.z-1)); return float4(m>0 ? r.xy/m+0.5f : float2(0.5f),0,1); }
         static float3 mirrored(float3 n, float3 e) { return 2*dot(n,e)/dot(n,n)*n-e; }
         struct In {)msl";
     for (auto &t : types) s += std::string(" ")+t.second+" a"+std::to_string(t.first)+" [[attribute("+std::to_string(t.first)+")]];";
     s += " };\nstruct Out { float4 position [[position, invariant]];";
     for (auto &w : wanted) s += " float4 "+w.name()+(f.flags&GPU_FLAT && w.usage==dxso::USAGE_COLOR ? " [[flat]];" : ";");
-    if (points) s += " float size [[point_size]];";
     s += " };\n";
+    const uint32_t planes = f.flags>>GPU_PLANES&7;
+    const bool extra = f.flags&GPU_LIGHTING_USED;
+    s += "struct Made { float4 position [[position, invariant]];";
+    for (auto &w : wanted) s += " float4 "+w.name()+(f.flags&GPU_FLAT && w.usage==dxso::USAGE_COLOR ? " [[flat]];" : ";");
+    if (points) s += " float size [[point_size]];";
+    if (planes) s += " float clip [[clip_distance]] ["+std::to_string(planes)+"];";
+    s += " };\n";
+    const std::string lightingOf = extra ? ", constant Lighting &l [[buffer(4)]]" : "";
     const std::string registersOf = ", constant float4 *k [[buffer(1)]], constant int4 *ki [[buffer(2)]], constant uint &kb [[buffer(3)]]";
     auto value = [&](int at, const char *missing) { return types.count(at) ? "float4(in.a"+std::to_string(at)+")" : std::string(missing); };
 
@@ -376,27 +463,43 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         if (!vertex->samplers.empty()) error = "textures in a vertex shader";
         std::map<int,std::string> inputs;
         for (auto &t : types) inputs[t.first] = value(t.first,"");
-        s += dxso::constantAt(*vertex)+"vertex Out vs("+(types.empty() ? "" : "In in [[stage_in]], ")+"constant Constants &c [[buffer(0)]]"+registersOf+") {\nOut out;\n";
+        s += dxso::constantAt(*vertex)+"vertex Made vs("+(types.empty() ? "" : "In in [[stage_in]], ")+"constant Constants &c [[buffer(0)]]"+registersOf+lightingOf+") {\nMade out;\n";
         s += dxso::vertexBody(*vertex,inputs,error)+"out.position = oPos;\n";
         for (auto &w : wanted) s += "out."+w.name()+" = "+dxso::valueOf(*vertex,w)+";\n";
-        if (points) s += "out.size = max(oPts.x,1.0f);\n";
+        if (points) s += extra ? "out.size = clamp(oPts.x,l.points.x,l.points.y);\n" : "out.size = max(oPts.x,1.0f);\n";
     } else {
-        s += "vertex Out vs(In in [[stage_in]], constant Constants &c [[buffer(0)]]) {\nOut out;\n";
+        s += "vertex Made vs(In in [[stage_in]], constant Constants &c [[buffer(0)]]"+lightingOf+") {\nMade out;\n";
         s += "float4 p = "+value(AT_POSITION,"float4(0,0,0,1)")+";\n";
         if (f.flags&GPU_PRETRANSFORMED)
             s += "float w = p.w ? 1/p.w : 1;\nfloat2 at = (p.xy-c.origin)/c.size*2-1;\nout.position = float4(float2(at.x,-at.y)*w,p.z*w,w);\n";
         else s += "out.position = c.transform*float4(p.xyz,1);\n";
+        const bool lit = f.flags&GPU_LIT;
+        if (extra) {
+            s += "float4 eye = l.view*float4(p.xyz,1);\nfloat3 raw = "+value(AT_NORMAL,"float4(0)")+".xyz, n = float3(dot(l.normal[0].xyz,raw),dot(l.normal[1].xyz,raw),dot(l.normal[2].xyz,raw));\n";
+            if (f.flags&GPU_NORMALIZE) s += "n = dot(n,n)>0 ? normalize(n) : n;\n";
+        }
+        if (lit) s += litVertex(f,[&](int which, const char *material) {
+            const uint32_t from = f.flags>>(GPU_SOURCES+which*2)&3;
+            return from && types.count(AT_DIFFUSE+from-1) ? value(AT_DIFFUSE+from-1,"") : std::string(material);
+        });
         for (auto &w : wanted) {
             std::string v = "float4(0)";
             if (w.usage==dxso::USAGE_COLOR && w.index<2) v = value(AT_DIFFUSE+w.index,w.index ? "float4(0)" : "float4(1)");
-            if (w.usage==dxso::USAGE_TEXCOORD && w.index<8) v = value(AT_TEXCOORD+(f.coord[w.index]&7),"float4(0)");
+            if (w.usage==dxso::USAGE_COLOR && w.index<2 && lit) v = w.index ? "madeSpecular" : "madeDiffuse";
+            if (w.usage==dxso::USAGE_TEXCOORD && w.index<8) v = fixedCoordinate(f,w.index,value(AT_TEXCOORD+(f.coord[w.index]&7),"float4(0)"),given[f.coord[w.index]&7]);
             if (w.usage==dxso::USAGE_FOG && !w.index)
                 v = !vertexFog || (f.flags&GPU_PRETRANSFORMED) ? "float4("+value(AT_SPECULAR,"float4(0)")+".w)"
-                    : "float4("+fogFactor(vertexFog,"abs(dot(float4(p.xyz,1),c.eyeDepth))")+")";
+                    : "float4("+fogFactor(vertexFog,f.flags&GPU_RANGE_FOG ? "length(eye.xyz)" : "abs(dot(float4(p.xyz,1),c.eyeDepth))")+")";
             s += "out."+w.name()+" = "+v+";\n";
         }
-        if (points) s += "out.size = max("+(types.count(AT_POINT_SIZE) ? "float(in.a3.x)" : std::string("c.pointSize"))+",1.0f);\n";
+        if (points) {
+            std::string size = types.count(AT_POINT_SIZE) ? "float(in.a3.x)" : "c.pointSize";
+            if (f.flags&GPU_POINT_SCALE) s += "float far = length(eye.xyz);\n";
+            if (f.flags&GPU_POINT_SCALE) size = "("+size+"*l.points.z*rsqrt(max(l.pointScale.x+l.pointScale.y*far+l.pointScale.z*far*far,1e-12f)))";
+            s += "out.size = "+(extra ? "clamp("+size+",l.points.x,l.points.y)" : "max("+size+",1.0f)")+";\n";
+        }
     }
+    for (uint32_t i=0;i<planes;i++) s += "out.clip["+std::to_string(i)+"] = dot(l.planes["+std::to_string(i)+"],out.position);\n";
     // Pixel centers are at whole numbers in Direct3D 9 and halfway in Metal. The shift is a
     // little less than half a pixel, so that edges on a center fall to the same side.
     s += "out.position.xy += c.half_*out.position.w;\nout.position.z += c.depthBias.x*out.position.w;\nreturn out;\n}\n";
@@ -409,13 +512,19 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     // Both stages may define it, each with its own constants.
     if (pixel) s += "#define constantAt pixelConstantAt\n"+dxso::constantAt(*pixel);
     s += std::string("fragment ")+returned+" fs(Out in [[stage_in]], constant Constants &c [[buffer(0)]]"+registersOf;
+    // A sprite shows the whole texture, whatever coordinates its point has.
+    std::string sprite;
+    if (points && f.flags&GPU_POINT_SPRITE) {
+        s += ", float2 spot [[point_coord]]";
+        for (auto &w : wanted) if (w.usage==dxso::USAGE_TEXCOORD) sprite += "in."+w.name()+" = float4(spot,0,1);\n";
+    }
     if (pixel) {
         if (pixel->readsFace) s += ", bool front [[front_facing]]";
         for (auto &x : pixel->samplers) {
             auto n = std::to_string(x.first);
             s += std::string(x.second==3 ? ", texturecube" : x.second==4 ? ", texture3d" : ", texture2d")+"<float> x"+n+" [[texture("+n+")]], sampler s"+n+" [[sampler("+n+")]]";
         }
-        s += ") {\n";
+        s += ") {\n"+sprite;
         if (pixel->readsFace) s += "float face = front ? 1.0 : -1.0;\n";
         s += dxso::pixelBody(*pixel,error)+"float4 current = oC[0];\n";
     } else {
@@ -424,7 +533,7 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
             const uint32_t kind = kindAt(kinds,int(i));
             s += std::string(kind==GPU_CUBE ? ", texturecube" : kind==GPU_VOLUME ? ", texture3d" : ", texture2d")+"<float> x"+n+" [[texture("+n+")]], sampler s"+n+" [[sampler("+n+")]]";
         }
-        s += ") {\n"+fixedPixel(f,kinds);
+        s += ") {\n"+sprite+fixedPixel(f,kinds);
     }
     static const char *const passes[] = {"","false","a<r","a==r","a<=r","a>r","a!=r","a>=r"};
     if (f.alphaTest && f.alphaTest<8)
@@ -703,6 +812,7 @@ static bool gpuDraw(const GpuDraw &d) {
     [pass setVertexBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
     [pass setFragmentBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
     for (unsigned i=0;i<GPU_STREAMS;i++) if (bound[i]) [pass setVertexBuffer:bound[i] offset:d.streams[i].offset atIndex:STREAM_SLOT+i];
+    if (d.fixed.flags&GPU_LIGHTING_USED) [pass setVertexBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
     if (vertex) {
         if (vertex->constants) [pass setVertexBytes:registers.floats[0] length:vertex->constants*16 atIndex:1];
         if (vertex->usesIntegers) [pass setVertexBytes:registers.integers[0] length:sizeof registers.integers[0] atIndex:2];

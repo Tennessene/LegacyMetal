@@ -449,6 +449,7 @@ static bool runBatch(GpuBatch *batch) {
             break;
         }
         case GPU_COUNT: ok = gpuCount(*reinterpret_cast<GpuCount *>(at)); break;
+        case GPU_LIGHTING: lighting = *reinterpret_cast<GpuLighting *>(at); break;
         case GPU_COUNTED: ok = gpuCounted(*reinterpret_cast<GpuCounted *>(at)); break;
         case GPU_CLEAR: ok = gpuClear(*reinterpret_cast<GpuClear *>(at)); break;
         case GPU_MIPS: ok = gpuMips(*reinterpret_cast<GpuMips *>(at)); break;

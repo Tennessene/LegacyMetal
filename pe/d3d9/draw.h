@@ -24,6 +24,24 @@ struct Drawing {
     // View, projection, eight for textures, then four world matrices.
     D3DMATRIX transforms[14];
     D3DMATERIAL9 material;
+    // Lights by the program's own numbers, which can be any. A light can be on before it is set.
+    struct Light { DWORD index; D3DLIGHT9 light; BOOL on; };
+    std::vector<Light> lights;
+    float planes[6][4];
+    Light *light(DWORD index) {
+        for (auto &l : lights) if (l.index==index) return &l;
+        return nullptr;
+    }
+    Light &made(DWORD index) {
+        if (auto l=light(index)) return *l;
+        // A white light along +z, as documented for one that was only switched on.
+        Light fresh{index,{},FALSE};
+        fresh.light.Type=D3DLIGHT_DIRECTIONAL;
+        fresh.light.Diffuse={1,1,1,0};
+        fresh.light.Direction={0,0,1};
+        lights.push_back(fresh);
+        return lights.back();
+    }
 
     static int slotOf(D3DTRANSFORMSTATETYPE type) {
         const DWORD t=type;
@@ -48,6 +66,8 @@ struct Drawing {
         memset(transforms,0,sizeof transforms);
         for (auto &t : transforms) for (int i=0;i<4;i++) t.m[i][i]=1;
         material={};
+        lights.clear();
+        memset(planes,0,sizeof planes);
         memset(constants,0,sizeof constants);
         for (auto &c : constants) c.all();
     }
@@ -75,6 +95,21 @@ static D3DMATRIX product(const D3DMATRIX &a,const D3DMATRIX &b) {
         for (int k=0;k<4;k++) out.m[i][j]+=a.m[i][k]*b.m[k][j];
     }
     return out;
+}
+static bool inverse(const D3DMATRIX &from,D3DMATRIX &to) {
+    double a[4][8]{};
+    for (int i=0;i<4;i++) { for (int j=0;j<4;j++) a[i][j]=from.m[i][j]; a[i][4+i]=1; }
+    for (int c=0;c<4;c++) {
+        int best=c;
+        for (int r=c+1;r<4;r++) if (fabs(a[r][c])>fabs(a[best][c])) best=r;
+        if (fabs(a[best][c])<1e-30) return false;
+        for (int j=0;j<8;j++) std::swap(a[c][j],a[best][j]);
+        const double by=a[c][c];
+        for (int j=0;j<8;j++) a[c][j]/=by;
+        for (int r=0;r<4;r++) if (r!=c) { const double f=a[r][c]; for (int j=0;j<8;j++) a[r][j]-=f*a[c][j]; }
+    }
+    for (int i=0;i<4;i++) for (int j=0;j<4;j++) to.m[i][j]=float(a[i][4+j]);
+    return true;
 }
 static void colorOf(D3DCOLOR c,float *out) {
     for (int i=0;i<4;i++) out[i]=float(c>>(i==3 ? 24 : 16-8*i)&255)/255;

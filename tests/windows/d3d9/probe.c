@@ -603,6 +603,7 @@ static int starts_full(IDirect3D9 *d3d) {
 #include "shader.h"
 #include "depth.h"
 #include "solid.h"
+#include "light.h"
 
 // Without picture checks, so the times are those of a game.
 static int pace(IDirect3DDevice9 *dev) {
@@ -668,7 +669,7 @@ static int run(int pacing) {
     HR(IDirect3D9_CreateDevice(d3d,0,D3DDEVTYPE_HAL,win,D3DCREATE_HARDWARE_VERTEXPROCESSING,&p,&dev));
     if (pacing) CHECK(pace(dev));
     else {
-        CHECK(clears(dev) && copies(dev) && formats(dev) && draws(dev) && shader_checks(dev) && solid_checks(dev) && depth_checks(win,dev) && resets(win,dev));
+        CHECK(clears(dev) && copies(dev) && formats(dev) && draws(dev) && shader_checks(dev) && solid_checks(dev) && light_checks(dev) && depth_checks(win,dev) && resets(win,dev));
         CHECK(two_devices(d3d,dev));
         // Wine needs a display that has these modes.
         if (project) CHECK(fullscreen(win,dev));

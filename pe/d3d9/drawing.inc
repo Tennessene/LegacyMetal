@@ -463,6 +463,39 @@ HRESULT WINAPI Device::GetMaterial(D3DMATERIAL9 *out) {
     *out=drawing.material;
     return D3D_OK;
 }
+HRESULT WINAPI Device::SetLight(DWORD index,const D3DLIGHT9 *light) {
+    if (!light || light->Type<D3DLIGHT_POINT || light->Type>D3DLIGHT_DIRECTIONAL) return D3DERR_INVALIDCALL;
+    static_assert(sizeof *light==104);
+    if (!record(Kept::Light,index&0xffff,index>>16,light,sizeof *light)) drawing.made(index).light=*light;
+    return D3D_OK;
+}
+HRESULT WINAPI Device::GetLight(DWORD index,D3DLIGHT9 *out) {
+    auto l=drawing.light(index);
+    if (!out || !l) return D3DERR_INVALIDCALL;
+    *out=l->light;
+    return D3D_OK;
+}
+HRESULT WINAPI Device::LightEnable(DWORD index,WINBOOL on) {
+    const DWORD value=on!=0;
+    if (!record(Kept::LightOn,index&0xffff,index>>16,&value,4)) drawing.made(index).on=on!=0;
+    return D3D_OK;
+}
+HRESULT WINAPI Device::GetLightEnable(DWORD index,WINBOOL *out) {
+    auto l=drawing.light(index);
+    if (!out || !l) return D3DERR_INVALIDCALL;
+    *out=l->on ? 128 : 0; // Windows answers with this number
+    return D3D_OK;
+}
+HRESULT WINAPI Device::SetClipPlane(DWORD index,const float *plane) {
+    if (!plane || index>=6) return D3DERR_INVALIDCALL;
+    if (!record(Kept::Plane,index,0,plane,16)) memcpy(drawing.planes[index],plane,16);
+    return D3D_OK;
+}
+HRESULT WINAPI Device::GetClipPlane(DWORD index,float *out) {
+    if (!out || index>=6) return D3DERR_INVALIDCALL;
+    memcpy(out,drawing.planes[index],16);
+    return D3D_OK;
+}
 HRESULT WINAPI Device::ValidateDevice(DWORD *passes) {
     if (!passes) return D3DERR_INVALIDCALL;
     *passes=1;
@@ -490,6 +523,9 @@ HRESULT WINAPI StateBlock::Capture() {
             case Kept::Viewport: take(&device->viewport,sizeof device->viewport); break;
             case Kept::Scissor: take(&device->scissor,sizeof device->scissor); break;
             case Kept::Material: if (i.a) take(&g.material.Power,4); else take(&g.material,64); break;
+            case Kept::Light: take(&g.made(i.a|DWORD(i.b)<<16).light,sizeof(D3DLIGHT9)); break;
+            case Kept::LightOn: i.words[0]=g.made(i.a|DWORD(i.b)<<16).on; break;
+            case Kept::Plane: take(g.planes[i.a],16); break;
         }
     }
     return D3D_OK;
@@ -516,6 +552,9 @@ HRESULT WINAPI StateBlock::Apply() {
             case Kept::Viewport: memcpy(&device->viewport,w,sizeof device->viewport); break;
             case Kept::Scissor: memcpy(&device->scissor,w,sizeof device->scissor); break;
             case Kept::Material: if (i.a) memcpy(&g.material.Power,w,4); else memcpy(&g.material,w,64); break;
+            case Kept::Light: memcpy(&g.made(i.a|DWORD(i.b)<<16).light,w,sizeof(D3DLIGHT9)); break;
+            case Kept::LightOn: g.made(i.a|DWORD(i.b)<<16).on=w[0]; break;
+            case Kept::Plane: memcpy(g.planes[i.a],w,16); break;
         }
     }
     return D3D_OK;
@@ -525,7 +564,7 @@ HRESULT WINAPI Device::CreateStateBlock(D3DSTATEBLOCKTYPE type,IDirect3DStateBlo
     *out=nullptr;
     auto made=new(std::nothrow) StateBlock(this);
     if (!made) return E_OUTOFMEMORY;
-    made->list(type);
+    made->list(type,drawing);
     if (type==D3DSBT_ALL) made->items.push_back({Kept::Material,1,0,{},nullptr});
     made->Capture();
     made->AddRef();
@@ -701,7 +740,15 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
     for (DWORD i=0;i<GPU_STAGES;i++) {
         const auto &s=drawing.stages[i];
         // The fixed vertex stage picks the coordinates, also for a pixel shader.
-        if (!d.vertexShader) d.fixed.coord[i]=s[D3DTSS_TEXCOORDINDEX]&7;
+        const DWORD change=s[D3DTSS_TEXTURETRANSFORMFLAGS], count=std::min<DWORD>(change&7,4);
+        if (!d.vertexShader) {
+            d.fixed.coord[i]=s[D3DTSS_TEXCOORDINDEX]&7;
+            const DWORD source=s[D3DTSS_TEXCOORDINDEX]>>16&7;
+            if (!screen) d.fixed.coord[i]|=source<<GPU_COORD_SOURCE|count<<GPU_COORD_COUNT;
+            if (!screen && (source || count)) d.fixed.flags|=GPU_LIGHTING_USED;
+        }
+        if ((change & D3DTTFF_PROJECTED) && drawing.pixel && drawing.pixel->program.major==1 && drawing.pixel->program.minor<4 &&
+            drawing.pixel->program.samplers.count(i)) missing("projected textures in pixel shaders before 1.4");
         const DWORD bump[]={D3DTSS_BUMPENVMAT00,D3DTSS_BUMPENVMAT01,D3DTSS_BUMPENVMAT10,D3DTSS_BUMPENVMAT11};
         for (int n=0;n<4;n++) memcpy(&c.bump[i][n],&s[bump[n]],4);
         memcpy(&c.light[i][0],&s[D3DTSS_BUMPENVLSCALE],4);
@@ -712,7 +759,7 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         const auto &s=drawing.stages[i];
         DWORD op=s[D3DTSS_COLOROP], alpha=s[D3DTSS_ALPHAOP];
         if (op<=D3DTOP_DISABLE) break;
-        if (op==D3DTOP_PREMODULATE || op==D3DTOP_BUMPENVMAP || op==D3DTOP_BUMPENVMAPLUMINANCE) missing("bump mapping and premodulation");
+        if (op==D3DTOP_PREMODULATE) missing("premodulation");
         auto t=drawing.textures[i];
         d.fixed.color[i]=pack(op,s[D3DTSS_COLORARG1],s[D3DTSS_COLORARG2],s[D3DTSS_COLORARG0]);
         d.fixed.alpha[i]=pack(alpha,s[D3DTSS_ALPHAARG1],s[D3DTSS_ALPHAARG2],s[D3DTSS_ALPHAARG0]);
@@ -724,8 +771,8 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         if (s[D3DTSS_RESULTARG]==D3DTA_TEMP) d.fixed.coord[i]|=512;
         colorOf(s[D3DTSS_CONSTANT],c.constant[i]);
         if (!t || !(colorTexture || alphaTexture)) continue;
-        if (s[D3DTSS_TEXCOORDINDEX]>7) missing("generated texture coordinates");
-        if (s[D3DTSS_TEXTURETRANSFORMFLAGS]) missing("texture coordinate transforms");
+        if (s[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED)
+            d.fixed.coord[i]=(d.fixed.coord[i] & ~(7u<<GPU_COORD_COUNT))|GPU_COORD_DIVIDE|std::min<DWORD>(s[D3DTSS_TEXTURETRANSFORMFLAGS]&7,4)<<GPU_COORD_COUNT;
         d.fixed.coord[i]|=256;
         sampler(i);
     }
@@ -773,7 +820,7 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         memcpy(&c.fog[2],&states[D3DRS_FOGDENSITY],4);
         const D3DMATRIX eye=product(drawing.transforms[10],drawing.transforms[0]);
         for (int i=0;i<4;i++) c.eyeDepth[i]=eye.m[i][2];
-        if (states[D3DRS_RANGEFOGENABLE] && vertex && !table) missing("fog by range");
+        if (states[D3DRS_RANGEFOGENABLE] && vertex && !table && !screen) d.fixed.flags|=GPU_RANGE_FOG|GPU_LIGHTING_USED;
     }
     colorOf(states[D3DRS_BLENDFACTOR],d.blendFactor);
     if ((d.blend[0]=states[D3DRS_ALPHABLENDENABLE]!=0)) {
@@ -792,10 +839,85 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
             }
         }
     }
-    if (states[D3DRS_POINTSPRITEENABLE] && d.primitive==D3DPT_POINTLIST) missing("point sprites");
-    if (states[D3DRS_CLIPPLANEENABLE]) missing("clip planes");
-    if (states[D3DRS_LIGHTING] && !screen && !d.vertexShader) missing("lighting");
+    if (d.primitive==D3DPT_POINTLIST) {
+        d.fixed.flags|=GPU_LIGHTING_USED;
+        if (states[D3DRS_POINTSPRITEENABLE]) d.fixed.flags|=GPU_POINT_SPRITE;
+        if (states[D3DRS_POINTSCALEENABLE] && !screen && !d.vertexShader) d.fixed.flags|=GPU_POINT_SCALE;
+    }
+    if (states[D3DRS_CLIPPLANEENABLE]&63 && !screen) {
+        DWORD n=0;
+        for (int i=0;i<6;i++) n+=states[D3DRS_CLIPPLANEENABLE]>>i&1;
+        d.fixed.flags|=GPU_LIGHTING_USED|n<<GPU_PLANES;
+    }
+    if (states[D3DRS_LIGHTING] && !screen && !d.vertexShader) {
+        d.fixed.flags|=GPU_LIT|GPU_LIGHTING_USED;
+        if (states[D3DRS_SPECULARENABLE]) d.fixed.flags|=GPU_LIT_SPECULAR;
+        if (states[D3DRS_LOCALVIEWER]) d.fixed.flags|=GPU_LOCAL_VIEWER;
+        const DWORD sources[]={D3DRS_DIFFUSEMATERIALSOURCE,D3DRS_AMBIENTMATERIALSOURCE,D3DRS_SPECULARMATERIALSOURCE,D3DRS_EMISSIVEMATERIALSOURCE};
+        if (states[D3DRS_COLORVERTEX]) for (int i=0;i<4;i++) d.fixed.flags|=std::min<DWORD>(states[sources[i]],2)<<(GPU_SOURCES+i*2);
+    }
+    if ((d.fixed.flags & GPU_LIGHTING_USED) && states[D3DRS_NORMALIZENORMALS] && !screen && !d.vertexShader) d.fixed.flags|=GPU_NORMALIZE;
     return true;
+}
+// Lights and matrices for the draws that need them. They are sent when they changed.
+void Device::sendLighting(const GpuDraw &d) {
+    static GpuLighting sent;
+    GpuLighting l{};
+    const D3DMATRIX view=product(drawing.transforms[10],drawing.transforms[0]);
+    const bool fixed=!d.vertexShader && !(d.fixed.flags & GPU_PRETRANSFORMED);
+    memcpy(l.view,&view,64);
+    if (fixed) {
+        D3DMATRIX turned, small=view;
+        for (int i=0;i<3;i++) small.m[i][3]=small.m[3][i]=0;
+        small.m[3][3]=1;
+        if (inverse(small,turned)) for (int i=0;i<3;i++) for (int j=0;j<3;j++) l.normal[i][j]=turned.m[i][j];
+        memcpy(l.textures,&drawing.transforms[2],sizeof l.textures);
+    }
+    if (d.fixed.flags & GPU_LIT) {
+        colorOf(states[D3DRS_AMBIENT],l.ambient);
+        auto &m=drawing.material;
+        memcpy(l.materialDiffuse,&m.Diffuse,16); memcpy(l.materialAmbient,&m.Ambient,16);
+        memcpy(l.materialSpecular,&m.Specular,16); memcpy(l.materialEmissive,&m.Emissive,16);
+        l.power=m.Power;
+        const D3DMATRIX &v=drawing.transforms[0];
+        for (auto &from : drawing.lights) {
+            if (!from.on || l.lights==8) continue;
+            const D3DLIGHT9 &a=from.light;
+            GpuLight &to=l.light[int(l.lights++)];
+            memcpy(to.diffuse,&a.Diffuse,16); memcpy(to.specular,&a.Specular,16); memcpy(to.ambient,&a.Ambient,16);
+            for (int i=0;i<3;i++) {
+                to.position[i]=a.Position.x*v.m[0][i]+a.Position.y*v.m[1][i]+a.Position.z*v.m[2][i]+v.m[3][i];
+                to.direction[i]=a.Direction.x*v.m[0][i]+a.Direction.y*v.m[1][i]+a.Direction.z*v.m[2][i];
+            }
+            const float n=sqrtf(to.direction[0]*to.direction[0]+to.direction[1]*to.direction[1]+to.direction[2]*to.direction[2]);
+            if (n>0) for (int i=0;i<3;i++) to.direction[i]/=n;
+            to.position[3]=a.Range; to.direction[3]=a.Falloff;
+            to.fade[0]=a.Attenuation0; to.fade[1]=a.Attenuation1; to.fade[2]=a.Attenuation2; to.fade[3]=float(a.Type);
+            to.cone[0]=cosf(a.Theta/2); to.cone[1]=cosf(a.Phi/2);
+        }
+    }
+    if (d.primitive==D3DPT_POINTLIST) {
+        const DWORD sizes[]={D3DRS_POINTSIZE_MIN,D3DRS_POINTSIZE_MAX}, scales[]={D3DRS_POINTSCALE_A,D3DRS_POINTSCALE_B,D3DRS_POINTSCALE_C};
+        for (int i=0;i<2;i++) memcpy(&l.points[i],&states[sizes[i]],4);
+        for (int i=0;i<3;i++) memcpy(&l.pointScale[i],&states[scales[i]],4);
+        l.points[1]=std::min(std::max(l.points[1],1.f),64.f); // The largest that is reported
+        l.points[0]=std::min(std::max(l.points[0],1.f),l.points[1]);
+        l.points[2]=float(viewport.Height);
+    }
+    // Planes are given in world space, or in clip space for a vertex shader.
+    D3DMATRIX back;
+    bool known=true;
+    if (fixed && d.fixed.flags>>GPU_PLANES&7) known=inverse(product(drawing.transforms[0],drawing.transforms[1]),back);
+    for (int i=0,n=0;i<6;i++) if (states[D3DRS_CLIPPLANEENABLE]>>i&1) {
+        auto &p=drawing.planes[i];
+        for (int j=0;j<4;j++) l.planes[n][j]=!fixed ? p[j] : !known ? 0 : back.m[j][0]*p[0]+back.m[j][1]*p[1]+back.m[j][2]*p[2]+back.m[j][3]*p[3];
+        n++;
+    }
+    l.head={GPU_LIGHTING,sizeof l};
+    if (lightingSent && !memcmp(&l,&sent,sizeof l)) return;
+    lightingSent=true;
+    sent=l;
+    *host.add<GpuLighting>(GPU_LIGHTING)=l;
 }
 // With LEGACYMETAL_TRACE=1 every new kind of draw is written to the log once.
 void Device::traceDraw(const GpuDraw &d,bool visible) {
@@ -839,6 +961,7 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     static Device *latest;
     if (latest!=this) for (auto &c : drawing.constants) c.all();
     latest=this;
+    if (d.fixed.flags & GPU_LIGHTING_USED) sendLighting(d);
     if (d.vertexShader) sendConstants(0,drawing.vertex->program.constants);
     if (d.pixelShader) sendConstants(1,drawing.pixel->program.constants);
     auto to=host.add<GpuDraw>(GPU_DRAW,d.vertexBytes+d.inlineIndexBytes);

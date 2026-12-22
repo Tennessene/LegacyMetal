@@ -4,12 +4,12 @@
 // state from the device again, and Apply sets it. While a program records, every Set call
 // goes into the block and the device stays as it is.
 enum class Kept : BYTE { Render, Stage, Sampler, Transform, Texture, Stream, Indices, Layout, Vertex, Pixel, Floats, Integers, Flags,
-                         Viewport, Scissor, Material };
+                         Viewport, Scissor, Material, Light, LightOn, Plane };
 struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
     struct Item {
         Kept kind;
         WORD a, b; // Stage or register, then the state
-        DWORD words[16];
+        DWORD words[26]; // A light is the largest
         void *object; // Held with a use
     };
     std::vector<Item> items;
@@ -50,7 +50,7 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
     HRESULT WINAPI Capture() override;
     HRESULT WINAPI Apply() override;
     // Every state, or only those of the pixel or the vertex side.
-    void list(D3DSTATEBLOCKTYPE type) {
+    void list(D3DSTATEBLOCKTYPE type,const Drawing &now) {
         const bool all=type==D3DSBT_ALL, pixel=all || type==D3DSBT_PIXELSTATE, vertex=all || type==D3DSBT_VERTEXSTATE;
         auto add=[&](Kept kind,DWORD a=0,DWORD b=0) { items.push_back({kind,WORD(a),WORD(b),{},nullptr}); };
         static constexpr BYTE pixelStates[]={7,8,9,14,15,16,19,20,23,24,25,26,27,36,37,38,52,53,54,55,56,57,58,59,60,
@@ -74,6 +74,10 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
             for (DWORD i=0;i<16;i++) add(Kept::Flags,1,i);
         }
         if (vertex) {
+            for (auto &l : now.lights) {
+                add(Kept::Light,l.index&0xffff,l.index>>16);
+                add(Kept::LightOn,l.index&0xffff,l.index>>16);
+            }
             add(Kept::Vertex);
             add(Kept::Layout);
             for (DWORD i=0;i<256;i++) add(Kept::Floats,0,i);
@@ -82,6 +86,7 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
         }
         if (all) {
             for (DWORD i=0;i<14;i++) add(Kept::Transform,i);
+            for (DWORD i=0;i<6;i++) add(Kept::Plane,i);
             for (DWORD i=0;i<GPU_SAMPLERS;i++) add(Kept::Texture,i);
             for (DWORD i=0;i<GPU_STREAMS;i++) add(Kept::Stream,i);
             for (auto k : {Kept::Indices,Kept::Viewport,Kept::Scissor,Kept::Material}) add(k);

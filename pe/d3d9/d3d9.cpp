@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <d3d9.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <iterator>
 #include <new>
@@ -270,11 +271,11 @@ struct Direct3D final : Direct3D9Stubs {
         out->CursorCaps=D3DCURSORCAPS_COLOR;
         out->RasterCaps=D3DPRASTERCAPS_SCISSORTEST|D3DPRASTERCAPS_MIPMAPLODBIAS|D3DPRASTERCAPS_ANISOTROPY|D3DPRASTERCAPS_ZTEST|
                         D3DPRASTERCAPS_DEPTHBIAS|D3DPRASTERCAPS_SLOPESCALEDEPTHBIAS|D3DPRASTERCAPS_FOGVERTEX|D3DPRASTERCAPS_FOGTABLE|
-                        D3DPRASTERCAPS_ZFOG|D3DPRASTERCAPS_WFOG;
+                        D3DPRASTERCAPS_ZFOG|D3DPRASTERCAPS_WFOG|D3DPRASTERCAPS_FOGRANGE;
         out->AlphaCmpCaps=255; // All eight comparisons
         out->SrcBlendCaps=out->DestBlendCaps=0x3fff; // Every classic factor and the blend factor color
         out->ShadeCaps=D3DPSHADECAPS_COLORGOURAUDRGB|D3DPSHADECAPS_SPECULARGOURAUDRGB|D3DPSHADECAPS_ALPHAGOURAUDBLEND;
-        out->TextureCaps=D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_MIPMAP|D3DPTEXTURECAPS_CUBEMAP|
+        out->TextureCaps=D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_PROJECTED|D3DPTEXTURECAPS_MIPMAP|D3DPTEXTURECAPS_CUBEMAP|
                          D3DPTEXTURECAPS_VOLUMEMAP|D3DPTEXTURECAPS_MIPCUBEMAP|D3DPTEXTURECAPS_MIPVOLUMEMAP;
         out->TextureFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MINFANISOTROPIC|D3DPTFILTERCAPS_MIPFPOINT|
                                D3DPTFILTERCAPS_MIPFLINEAR|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MAGFLINEAR;
@@ -293,9 +294,12 @@ struct Direct3D final : Direct3D9Stubs {
         out->GuardBandLeft=out->GuardBandTop=-32768;
         out->GuardBandRight=out->GuardBandBottom=32768;
         out->FVFCaps=8|D3DFVFCAPS_PSIZE;
-        out->TextureOpCaps=0x03ffffff & ~(D3DTEXOPCAPS_PREMODULATE|D3DTEXOPCAPS_BUMPENVMAP|D3DTEXOPCAPS_BUMPENVMAPLUMINANCE);
+        out->TextureOpCaps=0x03ffffff & ~(D3DTEXOPCAPS_PREMODULATE);
         out->MaxTextureBlendStages=out->MaxSimultaneousTextures=GPU_STAGES;
-        out->VertexProcessingCaps=0;
+        out->VertexProcessingCaps=D3DVTXPCAPS_TEXGEN|D3DVTXPCAPS_MATERIALSOURCE7|D3DVTXPCAPS_DIRECTIONALLIGHTS|D3DVTXPCAPS_POSITIONALLIGHTS|
+                                   D3DVTXPCAPS_LOCALVIEWER|D3DVTXPCAPS_TEXGEN_SPHEREMAP;
+        out->MaxActiveLights=8;
+        out->MaxUserClipPlanes=6;
         out->MaxPointSize=64;
         out->MaxPrimitiveCount=0xfffff;
         out->MaxVertexIndex=0xffffff;
@@ -352,7 +356,7 @@ struct Device final : Direct3DDevice9Stubs {
     RECT scissor{};
     DWORD states[256];
     LONG borrowed=0; // Objects the program holds that a Reset would invalidate
-    bool scene=false, lost=false, seen=false;
+    bool scene=false, lost=false, seen=false, lightingSent=false;
 
     Device(Direct3D *owner,const D3DDEVICE_CREATION_PARAMETERS &p) : parent(owner), creation(p) {
         parent->AddRef();
@@ -750,6 +754,12 @@ struct Device final : Direct3DDevice9Stubs {
     HRESULT WINAPI CreateQuery(D3DQUERYTYPE,IDirect3DQuery9 **) override;
     HRESULT WINAPI SetCursorProperties(UINT,UINT,IDirect3DSurface9 *) override;
     BOOL WINAPI ShowCursor(BOOL) override;
+    HRESULT WINAPI SetLight(DWORD,const D3DLIGHT9 *) override;
+    HRESULT WINAPI GetLight(DWORD,D3DLIGHT9 *) override;
+    HRESULT WINAPI LightEnable(DWORD,WINBOOL) override;
+    HRESULT WINAPI GetLightEnable(DWORD,WINBOOL *) override;
+    HRESULT WINAPI SetClipPlane(DWORD,const float *) override;
+    HRESULT WINAPI GetClipPlane(DWORD,float *) override;
 
     // Resources and drawing, at the end of this file
     HRESULT WINAPI CreateTexture(UINT,UINT,UINT,DWORD,D3DFORMAT,D3DPOOL,IDirect3DTexture9 **,HANDLE *) override;
@@ -821,6 +831,7 @@ struct Device final : Direct3DDevice9Stubs {
     HRESULT draw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &);
     bool fill(GpuDraw &,const Inline &);
     void traceDraw(const GpuDraw &,bool visible);
+    void sendLighting(const GpuDraw &);
 };
 
 template<class Derived,class Base> ULONG WINAPI Child<Derived,Base>::AddRef() {
