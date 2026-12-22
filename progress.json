@@ -1,98 +1,98 @@
 {
   "schema": 1,
-  "session": "Session 58 finished step 3 of Direct3D 9: shaders of models 1 to 3 are translated to Metal and give the expected colors on CrossOver, stock Wine and Schnitzel's engine. Depth, render targets and state blocks are next.",
+  "session": "Session 59 added depth, stencil, several render targets, float formats, sRGB, fog and state blocks to Direct3D 9. They pass on CrossOver, stock Wine and Schnitzel's engine. A first simple game is worth a try.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T16:43:10+00:00"
+      "recorded": "2026-12-22T16:58:25+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T16:41:58+00:00"
+      "recorded": "2026-12-22T16:51:59+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T16:41:58+00:00"
+      "recorded": "2026-12-22T16:51:59+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T16:40:38+00:00"
+      "recorded": "2026-12-22T16:58:24+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T16:40:38+00:00"
+      "recorded": "2026-12-22T16:58:24+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T16:40:38+00:00"
+      "recorded": "2026-12-22T16:58:24+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T16:40:38+00:00"
+      "recorded": "2026-12-22T16:58:24+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T16:40:38+00:00"
+      "recorded": "2026-12-22T16:58:24+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T16:40:38+00:00"
+      "recorded": "2026-12-22T16:58:24+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T16:40:38+00:00"
+      "recorded": "2026-12-22T16:58:24+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:34:47+00:00"
+      "recorded": "2026-12-22T16:52:14+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T16:39:32+00:00"
+      "recorded": "2026-12-22T16:57:16+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T16:41:39+00:00"
+      "recorded": "2026-12-22T16:59:25+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:35:20+00:00"
+      "recorded": "2026-12-22T16:52:47+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:34:39+00:00"
+      "recorded": "2026-12-22T16:52:07+00:00"
     },
     "stock-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T16:37:58+00:00"
+      "recorded": "2026-12-22T16:55:39+00:00"
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-22T16:38:55+00:00"
+      "recorded": "2026-12-22T16:56:35+00:00"
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:42:42+00:00"
+      "recorded": "2026-12-22T16:53:36+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:43:08+00:00"
+      "recorded": "2026-12-22T16:54:13+00:00"
     },
     "schnitzel-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:43:38+00:00"
+      "recorded": "2026-12-22T16:54:46+00:00"
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:42:04+00:00"
+      "recorded": "2026-12-22T16:52:13+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:42:08+00:00"
+      "recorded": "2026-12-22T16:53:01+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:42:11+00:00"
+      "recorded": "2026-12-22T16:52:28+00:00"
     }
   },
   "milestones": [
@@ -897,15 +897,15 @@
         },
         {
           "name": "Depth and stencil",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Queries",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "State blocks",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Multisampling",
@@ -929,7 +929,9 @@
         },
         {
           "name": "Multipass render-to-texture",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/compatibility.md",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Dynamic locks",

@@ -452,7 +452,7 @@ The first step of the [Direct3D 9 plan](direct3d9.md) runs. A program can create
 | Run | Result |
 | --- | --- |
 | CrossOver, stock Wine 11.23, Schnitzel's engine, hidden | Pass on x86 and x64 |
-| The same, visible | Pass on x86 and x64, 36 checked pictures each, with display timestamps. Logs for [CrossOver](logs/d3d9/crossover-d3d9-i386.log), [stock Wine](logs/d3d9/stock-d3d9-i386.log) and [Schnitzel's engine](logs/d3d9/schnitzel-d3d9-i386.log) |
+| The same, visible | Pass on x86 and x64, 37 checked pictures each, with display timestamps. Logs for [CrossOver](logs/d3d9/crossover-d3d9-i386.log), [stock Wine](logs/d3d9/stock-d3d9-i386.log) and [Schnitzel's engine](logs/d3d9/schnitzel-d3d9-i386.log) |
 | Loaded from the component folder on Schnitzel's engine | Pass on [x86](logs/d3d9/builtin-i386.log) and [x64](logs/d3d9/builtin-x86_64.log). Run by hand, not part of a make target |
 | Wine's and CrossOver's own d3d9.dll, x64 | Pass the common checks. They cannot enter 640x480 on this display |
 
@@ -462,17 +462,17 @@ The first step of the [Direct3D 9 plan](direct3d9.md) runs. A program can create
 - With vsync, 240 pictures took 3.1 to 4.0 seconds, so some runs were faster than 60 per second. The cause was not examined.
 - LegacyMetal refuses three copies between memory pools that Wine accepts. The documentation forbids them.
 - Stock Wine searches its own folder first, so the component folder has no effect there. Its own d3d9.dll crashed with the x86 probe in that run.
-- Untested or missing are focus loss to another program, several monitors, calls from several threads, rotation of several back buffers, the x87 precision setting, multisampling and depth buffers.
+- Untested or missing are focus loss to another program, several monitors, calls from several threads, rotation of several back buffers, the x87 precision setting and multisampling.
 
 ## Direct3D 9 triangles and textures
 
-Step 2 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visible, on x86 and x64. No game has run yet. There are no shaders, depth buffers, lights or fog.
+Step 2 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visible, on x86 and x64. No game has run yet.
 
 - The [draw probe](../tests/windows/d3d9/draw.h) checks every pixel of strips, lists, fans, indices, culling, transforms, viewports, two vertex streams, thirteen texture formats, mip levels, three address modes, alpha test, color mask, scissor, dynamic buffers and drawing into a texture. Sixteen texture operations and seven blends are checked at one pixel, within 2 of 255.
 - A smooth triangle differs from the calculated colors by at most 1 of 255.
 - Wine's and CrossOver's own d3d9.dll pass the same draw checks on x64, with small rounding differences allowed.
 - 200,000 draws in 100 pictures cost about 0.7 microseconds each on [CrossOver](logs/d3d9/crossover-pace.log), including sending them to Metal. All of them used the same state, so this is a best case.
-- Draws with lighting, fog, sRGB, generated or transformed texture coordinates, bump mapping or colored borders are drawn without those and logged once. Lighting is on by default in Direct3D, so 3D scenes of fixed-function games will look wrong.
+- Draws with lighting, generated or transformed texture coordinates, bump mapping or colored borders are drawn without those and logged once. Lighting is on by default in Direct3D, so 3D scenes of fixed-function games will look wrong.
 - Untested are point sprites and point sizes, wireframe, lines, linear and anisotropic filtering, border and mirror-once addressing, specular, the TEMP register, separate alpha blending, half-float and packed vertex types, and shared vertex use from several threads.
 
 ## Direct3D 9 shaders
@@ -483,4 +483,15 @@ Step 3 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schni
 - Shaders also work together with the fixed vertex and pixel pipelines, and model 3 values that share a register reach the right inputs.
 - Wine's own d3d9.dll gives the same colors except in four cases, on stock Wine and CrossOver. They are a predicate with different lanes, calls of subroutines in both stages, and a register shared by two values. LegacyMetal follows the documentation there. It was not compared with real Windows.
 - A test with 8 million damaged shaders under the address sanitizer passes. It first found a crash, which is fixed. `make test` runs 500,000.
-- Not written yet are textures in vertex shaders, depth output, several render targets, cube and volume textures, sRGB, fog, clip planes and point sprites. Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
+- Not written yet are textures in vertex shaders, cube and volume textures, clip planes and point sprites. Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
+
+## Direct3D 9 depth and state
+
+The first part of step 4 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visible, on x86 and x64. Wine's and CrossOver's own d3d9.dll pass the same [tests](../tests/windows/d3d9/depth.h) on x64. No game has run yet.
+
+- Every pixel is checked for the eight depth comparisons, hidden surfaces, partial depth clears, stencil marks, two-sided stencil, depth from a pixel shader, depth bias, and two render targets with their own color masks.
+- One pixel is checked for four float formats, sRGB on reading and writing, linear and exponential fog by depth, linear fog by vertex and by distance.
+- State blocks of all states, recorded blocks, automatic depth buffers with Reset, event queries and cursors pass. The cursor's look on screen was not checked. State blocks for only the vertex or pixel side are untested.
+- An event query always answers at once. Occlusion queries are refused, which programs have to allow for.
+- Depth buffers use 32-bit floats for every format. Depth textures, for shadow maps, are refused.
+- Missing for many games are lighting, cube and volume textures, multisampling, calls from several threads, mip levels made by the driver and GetDC on surfaces.

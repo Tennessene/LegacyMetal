@@ -1,4 +1,4 @@
-loaded Z:\private\tmp\LegacyMetal.dauoQyXC\x86_64\d3d9.dll
+loaded Z:\private\tmp\LegacyMetal.GMT7PxQC\x86_64\d3d9.dll
 PASS game-local d3d9.dll and nine exports
 adapter "LegacyMetal" driver d3d9.dll device \\.\DISPLAY1 vendor 106b
 modes 25, desktop 1470x956 at 60
@@ -24,54 +24,60 @@ PASS sixteen texture operations, two stages and no texture
 PASS blending, alpha test, color mask and scissor
 PASS dynamic buffers and textures between draws
 PASS drawing into a texture
-presented 56398.558815 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.592148 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.625482 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.658815 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.692148 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.725482 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.758815 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.792148 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.825482 320x240 exact=76800 picture=0,0,320x240 first=ff202020
-presented 56398.858815 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.275033 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.308366 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.341700 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.375033 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.408366 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.441700 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.475033 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.508366 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.541700 320x240 exact=76800 picture=0,0,320x240 first=ff202020
+presented 57052.575033 320x240 exact=76800 picture=0,0,320x240 first=ff202020
 PASS textured triangle on screen
 LegacyMetal refused shader fffe0200: unknown instruction 75
 PASS 44 pixel shaders
 PASS 12 vertex shaders, links between stages and compiled shaders
-presented 56399.008815 320x240 exact=76800 picture=0,0,320x240 first=ff204080
-presented 56399.042148 320x240 exact=76800 picture=0,0,320x240 first=ff204080
-presented 56399.075482 320x240 exact=76800 picture=0,0,320x240 first=ff204080
-presented 56399.108815 320x240 exact=0 picture=0,0,320x240 first=ff408020
-presented 56399.142148 320x240 exact=0 picture=0,0,320x240 first=ff408020
-presented 56399.175482 320x240 exact=0 picture=0,0,320x240 first=ff844121
-presented 56399.208815 320x240 exact=0 picture=0,0,320x240 first=ff844121
-presented 56399.242148 320x240 exact=76800 picture=20,30,100x80 first=ff654321
-presented 56399.275481 320x240 exact=0 picture=0,0,320x240 first=ff214365
+PASS depth, stencil, parts, both sides, depth output and bias
+PASS two targets, their masks and four float formats
+PASS sRGB and fog
+PASS state blocks, recording, event query and cursor
+presented 57052.741700 320x240 exact=76800 picture=0,0,320x240 first=ff203040
+PASS automatic depth buffer
+presented 57052.775033 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 57052.808366 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 57052.841700 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 57052.875033 320x240 exact=0 picture=0,0,320x240 first=ff408020
+presented 57052.908366 320x240 exact=0 picture=0,0,320x240 first=ff408020
+presented 57052.941700 320x240 exact=0 picture=0,0,320x240 first=ff844121
+presented 57052.975033 320x240 exact=0 picture=0,0,320x240 first=ff844121
+presented 57053.008366 320x240 exact=76800 picture=20,30,100x80 first=ff654321
+presented 57053.041699 320x240 exact=0 picture=0,0,320x240 first=ff214365
 PASS presents, reset loops, refused resets and state defaults
-presented 56399.575481 120x90 exact=10800 picture=0,0,120x90 first=ff900000
-presented 56399.608815 120x90 exact=10800 picture=0,0,120x90 first=ff900000
-presented 56399.892148 320x240 exact=76800 picture=0,0,320x240 first=ff009000
-presented 56399.925481 320x240 exact=76800 picture=0,0,320x240 first=ff009000
+presented 57053.308366 120x90 exact=10800 picture=0,0,120x90 first=ff900000
+presented 57053.341699 120x90 exact=10800 picture=0,0,120x90 first=ff900000
+presented 57053.591699 320x240 exact=76800 picture=0,0,320x240 first=ff009000
+presented 57053.625032 320x240 exact=76800 picture=0,0,320x240 first=ff009000
 PASS a second device leaves the first one intact
-presented 56400.292148 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 56400.325481 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 56400.358814 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 56400.392147 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 56400.425481 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 56402.475480 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
-presented 56402.508813 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
-presented 56402.542146 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 57053.975032 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 57054.008366 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 57054.041699 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 57054.075032 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 57054.108366 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 57056.125031 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 57056.158364 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 57056.191698 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
 PASS exclusive device lost and restored
 window 140,80,468,354 was 140,80,468,354 style 14cf0000 was 14cf0000
-presented 56402.908813 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
-presented 56402.942146 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
+presented 57056.558364 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
+presented 57056.591698 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
 PASS fullscreen 640x480 and window restoration
-LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=90 pipelines=98
-LegacyMetal pictures shown=33 skipped=0 waiting=0
-presented 56403.558813 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
-presented 56403.592146 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
-presented 56403.625479 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=107 pipelines=119
+LegacyMetal pictures shown=34 skipped=0 waiting=0
+presented 57057.208364 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+presented 57057.241697 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+presented 57057.275030 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
 LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=0 pipelines=0
 LegacyMetal pictures shown=3 skipped=0 waiting=0
 PASS fullscreen start and release
-PASS probe presents=36
+PASS probe presents=37

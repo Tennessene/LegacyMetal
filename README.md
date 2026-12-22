@@ -5,13 +5,13 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**25.86% weighted** · 109 of 293 required subtasks complete
+**26.42% weighted** · 110 of 293 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 17/28 | 60.7% |
 | 1. DirectDraw | 20% | 89/92 | 96.7% |
-| 2. D3D9 and 9Ex | 21% | 3/38 | 7.9% |
+| 2. D3D9 and 9Ex | 21% | 4/38 | 10.5% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
 | 5. Glide | 12% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen
 
-Session 58 finished step 3 of Direct3D 9: shaders of models 1 to 3 are translated to Metal and give the expected colors on CrossOver, stock Wine and Schnitzel's engine. Depth, render targets and state blocks are next.
+Session 59 added depth, stencil, several render targets, float formats, sRGB, fog and state blocks to Direct3D 9. They pass on CrossOver, stock Wine and Schnitzel's engine. A first simple game is worth a try.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

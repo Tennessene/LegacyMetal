@@ -1,10 +1,10 @@
-loaded Z:\private\tmp\LegacyMetal.SBpAl8uW\i386\d3d9.dll
+loaded Z:\private\tmp\LegacyMetal.dpQMQ90e\i386\d3d9.dll
 PASS game-local d3d9.dll and nine exports
-interval one 240 pictures in 3818.9 ms
-interval immediate 240 pictures in 31.7 ms
-draws finished after 172 ms
-draws 200000 in 100 pictures, 0.85 microseconds each
+interval one 240 pictures in 3439.7 ms
+interval immediate 240 pictures in 30.8 ms
+draws finished after 221 ms
+draws 200000 in 100 pictures, 1.09 microseconds each
 PASS pace
 LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=1 pipelines=1
-LegacyMetal pictures shown=258 skipped=332 waiting=0
+LegacyMetal pictures shown=261 skipped=329 waiting=0
 PASS probe presents=590
