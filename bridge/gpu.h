@@ -4,8 +4,8 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x3944000f, LM_GPU_MAX_BATCH=256<<20 };
-enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED, GPU_LIGHTING, GPU_GAMMA, GPU_PROCESS, GPU_WORLDS };
+enum { LM_GPU_VERSION=0x39440010, LM_GPU_MAX_BATCH=256<<20 };
+enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED, GPU_LIGHTING, GPU_GAMMA, GPU_PROCESS, GPU_WORLDS, GPU_FETCH };
 enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2, GPU_COUNT_TIME=3 }; // The last one notes when the work so far is done
 enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4, GPU_SHADOW=5 }; // Kinds of textures, numbered as in shaders. A shadow map compares its depth.
 // Every "level" below holds the mip level in its low byte, and above it the cube face or the
@@ -116,11 +116,20 @@ typedef struct {
 // Run only the vertex side of a draw. Each output of each vertex is four floats, and the reply follows the command.
 // The place comes before it is divided and moved to the screen.
 enum { GPU_OUTPUTS=16 };
-typedef struct { GpuDraw draw; uint32_t outputs, usages[GPU_OUTPUTS]; } GpuProcess; // Usages as in GpuElement
+// With a target buffer nothing comes back. Metal writes the values there itself, as floats or as colors.
+typedef struct { uint32_t offset, type, output, screen, fog; } GpuStored; // Divided and moved to the screen, and the output for the fourth value, plus one
+typedef struct {
+    GpuDraw draw;
+    uint32_t outputs, usages[GPU_OUTPUTS]; // Usages as in GpuElement
+    uint32_t target, start, stride, stores; // The first byte to write
+    GpuStored stored[GPU_OUTPUTS];
+    float screen[6]; // Left, top, half the width and height, nearest depth and its range
+} GpuProcess;
+typedef struct { GpuHead head; uint32_t id, size; } GpuFetch; // The bytes of a buffer follow as the reply
 #ifdef __cplusplus
 static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==40 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
               sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==112 && sizeof(GpuUniforms)==560 &&
-              sizeof(GpuDraw)==1648 && sizeof(GpuProcess)==1716 && sizeof(GpuLighting)==2072);
+              sizeof(GpuDraw)==1648 && sizeof(GpuProcess)==2076 && sizeof(GpuLighting)==2072);
 #endif
 // Three bits for each address mode, two for each of the magnify, minify and mip filters,
 // four for the largest level, five for anisotropy two for the border
@@ -236,8 +245,18 @@ static inline int valid_batch(const GpuBatch *batch) {
                 const GpuProcess *p=(const GpuProcess *)at;
                 const GpuDraw *d=&p->draw;
                 if (head->size<sizeof *p || !p->outputs || p->outputs>GPU_OUTPUTS || d->vertexBytes || d->indexBytes || d->primitive!=1 || !d->count ||
-                    d->count>1u<<20 || head->size!=sizeof *p+d->count*p->outputs*16 || d->elementCount>GPU_ELEMENTS) return 0;
+                    d->count>1u<<20 || head->size!=sizeof *p+(p->target ? 0 : d->count*p->outputs*16) ||
+                    p->stores>GPU_OUTPUTS || (p->target && (!p->stores || !p->stride || p->stride%4 || p->start%4)) || d->elementCount>GPU_ELEMENTS) return 0;
                 for (uint32_t i=0;i<d->elementCount;i++) if (d->elements[i].stream>=GPU_STREAMS || d->elements[i].type>16) return 0;
+                for (uint32_t i=0;i<p->stores;i++) {
+                    const GpuStored *s=p->stored+i;
+                    if (s->offset%4 || s->type>4 || s->offset>=p->stride || p->stride-s->offset<(s->type==4 ? 4 : s->type*4+4) || s->output>=p->outputs || s->fog>p->outputs) return 0;
+                }
+                break;
+            }
+            case GPU_FETCH: {
+                const GpuFetch *f=(const GpuFetch *)at;
+                if (head->size<sizeof *f || !f->size || f->size>head->size-sizeof *f || ((f->size+3)&~3u)!=head->size-sizeof *f) return 0;
                 break;
             }
             case GPU_SHADER: {

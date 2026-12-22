@@ -30,6 +30,7 @@ static bool sourceOf(const Drawing &g,const BYTE *given,UINT givenStride,Mesh &m
     if (!g.declaration) return false;
     for (auto &e : g.declaration->elements) {
         if (e.Method==D3DDECLMETHOD_LOOKUP || (given ? e.Stream!=0 : !g.streams[e.Stream].buffer)) continue;
+        if (!given) g.streams[e.Stream].buffer->current();
         from.push_back(&e);
         m.elements.push_back({0,WORD(m.stride),e.Type,D3DDECLMETHOD_DEFAULT,e.Usage,e.UsageIndex});
         m.stride+=elementSize(e.Type);

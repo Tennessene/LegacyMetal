@@ -187,6 +187,8 @@ struct Memory : Child<Derived,Base> {
     UINT from=0, to=0;
     DWORD mode=0;
     LONG locks=0;
+    bool ahead=false; // Metal wrote the buffer, and the memory here does not have it yet
+    void current();
 
     Memory(Device *owner,const Desc &d,const Origin &);
     ~Memory();
@@ -213,6 +215,8 @@ struct Memory : Child<Derived,Base> {
             if (from==to) { from=offset; to=end; mode=asked; }
             else { from=std::min(from,offset); to=std::max(to,end); if (mode!=asked) mode=0; }
         }
+        if (asked==GPU_DISCARD) ahead=false;
+        else current();
         locks++;
         *out=bytes.data()+offset;
         return D3D_OK;

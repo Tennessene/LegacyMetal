@@ -83,6 +83,17 @@ struct Host {
         bytes.resize(sizeof(GpuBatch));
         return ok;
     }
+    bool fetch(uint32_t id,std::vector<BYTE> &out) {
+        flush();
+        const uint32_t size=out.size();
+        auto f=add<GpuFetch>(GPU_FETCH,(size+3)&~3u);
+        f->id=id;
+        f->size=size;
+        const bool ok=send();
+        if (ok) memcpy(out.data(),f+1,size);
+        bytes.resize(sizeof(GpuBatch));
+        return ok;
+    }
     // Runs vertices and waits for their outputs, four floats each.
     bool process(const GpuProcess &how,std::vector<float> &out) {
         flush();

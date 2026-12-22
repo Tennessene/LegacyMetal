@@ -96,6 +96,10 @@ template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::Memory(
     made->size=d.Size;
 }
 template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::~Memory() { if (Shared::drop(id)) this->device->host.destroy(id); }
+template<class Derived,class Base,class Desc> void Memory<Derived,Base,Desc>::current() {
+    if (ahead) this->device->host.fetch(id,bytes);
+    ahead=false;
+}
 template<class Derived,class Base,class Desc> HRESULT WINAPI Memory<Derived,Base,Desc>::Unlock() {
     if (!locks) return D3D_OK; // Windows allows it for buffers
     if (!--locks && from<to) {
@@ -1181,12 +1185,34 @@ HRESULT WINAPI Device::ProcessVertices(UINT first,UINT at,UINT count,IDirect3DVe
     }
     for (auto &c : copies) {
         auto &s=drawing.streams[c.from->Stream];
+        s.buffer->current();
         for (UINT i=0;i<count;i++) {
             const uint64_t from=s.offset+uint64_t(first+i)*s.stride+c.from->Offset;
             if (from+c.size<=s.buffer->bytes.size()) memcpy(b->bytes.data()+size_t(at+i)*stride+c.offset,s.buffer->bytes.data()+from,c.size);
         }
     }
     if (!parts.empty()) sendState(d);
+    // Metal can write floats and colors into the buffer itself. Nothing has to wait then.
+    bool direct=copies.empty() && !parts.empty() && !(stride%4) && count<=1u<<20 && !Shared::find(b->id);
+    for (auto &part : parts) direct&=part.type<=D3DDECLTYPE_D3DCOLOR && !(part.offset%4);
+    for (auto &s : drawing.streams) direct&=s.buffer!=b;
+    if (direct) {
+        p.target=b->id;
+        p.start=at*stride;
+        p.stride=stride;
+        for (auto &part : parts) p.stored[p.stores++]={part.offset,part.type,part.output,part.place,uint32_t(part.fog+1)};
+        const bool flat=d.fixed.flags & GPU_PRETRANSFORMED;
+        const float screen[]={float(viewport.X),float(viewport.Y),viewport.Width/2.f,viewport.Height/2.f,flat ? 0 : viewport.MinZ,flat ? 1 : viewport.MaxZ-viewport.MinZ};
+        memcpy(p.screen,screen,sizeof screen);
+        d.first=first;
+        d.count=count;
+        auto to=host.add<GpuProcess>(GPU_PROCESS);
+        d.head=to->draw.head;
+        *to=p;
+        b->ahead=true;
+        return D3D_OK;
+    }
+    b->current();
     const float width=viewport.Width/2.f, height=viewport.Height/2.f, deep=viewport.MaxZ-viewport.MinZ;
     std::vector<float> rows;
     for (UINT done=0;done<count && !parts.empty();done+=d.count) {

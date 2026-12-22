@@ -510,6 +510,7 @@ static bool runBatch(GpuBatch *batch) {
         case GPU_WRITE: ok = gpuWrite(*reinterpret_cast<GpuWrite *>(at)); break;
         case GPU_SHADER: ok = gpuShader(*reinterpret_cast<GpuShader *>(at)); break;
         case GPU_CONSTANTS: ok = gpuConstants(*reinterpret_cast<GpuConstants *>(at)); break;
+        case GPU_FETCH: ok = gpuFetch(*reinterpret_cast<GpuFetch *>(at)); break;
         case GPU_PROCESS: ok = gpuProcess(*reinterpret_cast<GpuProcess *>(at)); break;
         case GPU_DRAW: ok = gpuDraw(*reinterpret_cast<GpuDraw *>(at)); break;
         case GPU_DESTROY: {

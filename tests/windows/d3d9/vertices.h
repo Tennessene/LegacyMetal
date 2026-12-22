@@ -63,6 +63,30 @@ static int processed(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     HR(IDirect3DDevice9_DrawPrimitive(dev,D3DPT_TRIANGLESTRIP,1,2));
     paint(&want,AREA(20,25,28,31),0xff4080c0);
     MATCH(dev,target);
+    // Twice into one buffer without looking, each drawn before the next call, then a part changed by hand
+    HR(IDirect3DDevice9_SetViewport(dev,&whole));
+    CHECK(wipe(dev,BLACK));
+    for (int i=0;i<3;i++) {
+        const D3DVIEWPORT9 spot={i*20,i*16,16,16,0,1};
+        HR(IDirect3DDevice9_SetViewport(dev,&spot));
+        HR(IDirect3DDevice9_SetFVF(dev,LIT));
+        HR(IDirect3DDevice9_SetStreamSource(dev,0,from,0,sizeof *in));
+        HR(IDirect3DDevice9_ProcessVertices(dev,2,2,4,to,NULL,0));
+        HR(IDirect3DDevice9_SetViewport(dev,&whole));
+        DWORD color=0xff4080c0;
+        if (i==2) {
+            Done *v;
+            color=0xffe0a020;
+            HR(IDirect3DVertexBuffer9_Lock(to,2*sizeof *v,4*sizeof *v,(void **)&v,0));
+            for (int n=0;n<4;n++) v[n].color=color;
+            HR(IDirect3DVertexBuffer9_Unlock(to));
+        }
+        HR(IDirect3DDevice9_SetFVF(dev,DONE));
+        HR(IDirect3DDevice9_SetStreamSource(dev,0,to,0,sizeof *out));
+        HR(IDirect3DDevice9_DrawPrimitive(dev,D3DPT_TRIANGLESTRIP,2,2));
+        paint(&want,AREA(i*20+6,i*16+6,i*20+10,i*16+10),color);
+    }
+    MATCH(dev,target);
     // The buffer is current right after the call, also for a second one that reads it.
     HR(IDirect3DDevice9_SetFVF(dev,LIT));
     HR(IDirect3DDevice9_SetStreamSource(dev,0,from,0,sizeof *in));

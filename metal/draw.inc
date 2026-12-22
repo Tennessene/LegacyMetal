@@ -15,7 +15,8 @@ struct Texture {
 };
 struct Buffer {
     id<MTLBuffer> data;
-    uint64_t used; // The newest work that reads it
+    uint64_t used; // The newest work that needs it
+    uint64_t written; // The newest work that writes it
 };
 static std::unordered_map<uint32_t,Texture> &textures = *new std::unordered_map<uint32_t,Texture>;
 static std::unordered_map<uint32_t,Buffer> &buffers = *new std::unordered_map<uint32_t,Buffer>;
@@ -90,12 +91,12 @@ static id<MTLTexture> encodedOf(Texture &t) {
     return t.encoded = format==t.base.pixelFormat ? t.base : [t.base newTextureViewWithPixelFormat:format];
 }
 
-// Only the CPU writes buffers, so their memory is always current. A write that could
+// Mostly the CPU writes buffers. Only processed vertices come from Metal. A write that could
 // disturb a draw in flight goes to new memory instead of waiting.
 static bool gpuBuffer(const GpuBuffer &b) {
     if (buffers.count(b.id)) return false;
     auto data = [device newBufferWithLength:(b.size+3)&~3u options:MTLResourceStorageModeShared];
-    if (data) buffers[b.id] = {data,0};
+    if (data) buffers[b.id] = {data,0,0};
     return data;
 }
 static bool gpuWrite(const GpuWrite &w) {
@@ -104,14 +105,24 @@ static bool gpuWrite(const GpuWrite &w) {
     auto &b = found->second;
     const NSUInteger length = b.data.length;
     if (w.offset>length || w.size>length-w.offset) return false;
+    if (b.written>finishedWork && w.mode!=GPU_DISCARD && !(finishWork() && startWork())) return false;
+    b.written = 0;
     if (w.mode!=GPU_APPEND && b.used>finishedWork) {
         auto fresh = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
         if (!fresh) return false;
         if (w.mode!=GPU_DISCARD && w.size<length) memcpy(fresh.contents,b.data.contents,length);
-        b = {fresh,0};
+        b = {fresh,0,0};
     }
     memcpy(static_cast<uint8_t *>(b.data.contents)+w.offset,&w+1,w.size);
     return true;
+}
+
+static bool gpuFetch(GpuFetch &f) {
+    auto found = buffers.find(f.id);
+    if (found==buffers.end() || f.size>found->second.data.length || !finishWork()) return false;
+    found->second.written = 0;
+    memcpy(&f+1,found->second.data.contents,f.size);
+    return startWork();
 }
 
 static id<MTLSamplerState> samplerFor(uint32_t key, bool compares) {
@@ -502,6 +513,10 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     const uint32_t ids[] = {d.vertexShader,d.pixelShader,points,colors,depthOut,kinds,vertexKinds};
     key.append(reinterpret_cast<const char *>(ids),sizeof ids);
     if (capture) key.append(reinterpret_cast<const char *>(capture->usages),capture->outputs*4);
+    if (capture && capture->target) {
+        key.append(reinterpret_cast<const char *>(&capture->stride),4);
+        key.append(reinterpret_cast<const char *>(capture->stored),capture->stores*sizeof *capture->stored);
+    }
     auto found = shaders.find(key);
     if (found!=shaders.end()) return found->second;
     auto &made = shaders[key]; // A failure is remembered and not tried again
@@ -535,13 +550,25 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         }
     }
     std::string stored; // The end of a capture
-    const std::string result = capture ? "vertex void vs(uint number [[vertex_id]], constant uint &first [[buffer(5)]], device float4 *stored [[buffer(6)]], " : "vertex Made vs(";
+    const std::string result = capture ? std::string("vertex void vs(uint number [[vertex_id]], constant uint &first [[buffer(5)]], ")+
+        (capture->target ? "device uint *into [[buffer(6)]], constant float *screen [[buffer(24)]], " : "device float4 *stored [[buffer(6)]], ") : "vertex Made vs(";
     auto store = [&](const std::string &pointSize) {
         const auto n = std::to_string(capture->outputs);
         for (uint32_t i=0;i<capture->outputs;i++) {
             const dxso::Semantic w = {int(capture->usages[i]&255),int(capture->usages[i]>>8)};
-            stored += "stored[(number-first)*"+n+"+"+std::to_string(i)+"] = "+(w.index ? "out."+w.name() : w.usage==dxso::USAGE_POSITION ? "out.position" :
+            stored += (capture->target ? "float4 r"+std::to_string(i) : "stored[(number-first)*"+n+"+"+std::to_string(i)+"]")+" = "+(w.index ? "out."+w.name() : w.usage==dxso::USAGE_POSITION ? "out.position" :
                       w.usage==dxso::USAGE_PSIZE ? "float4("+pointSize+")" : "out."+w.name())+";\n";
+        }
+        if (!capture->target) return;
+        stored += "device uint *at = into+(number-first)*"+std::to_string(capture->stride/4)+";\n";
+        for (uint32_t i=0;i<capture->stores;i++) {
+            const auto &p = capture->stored[i];
+            stored += "{ float4 v = r"+std::to_string(p.output)+";\n";
+            if (p.screen) stored += "float w = v.w!=0 ? 1/v.w : 1;\nv = float4(screen[0]+(v.x*w+1)*screen[2],screen[1]+(1-v.y*w)*screen[3],screen[4]+v.z*w*screen[5],w);\n";
+            if (p.fog) stored += "v.w = r"+std::to_string(p.fog-1)+".x;\n";
+            if (p.type==4) stored += "uint4 c = uint4(floor(saturate(v)*255+0.5f));\nat["+std::to_string(p.offset/4)+"] = c.z|c.y<<8|c.x<<16|c.w<<24;\n";
+            else for (uint32_t n=0;n<=p.type;n++) stored += "at["+std::to_string(p.offset/4+n)+"] = as_type<uint>(v."+"xyzw"[n]+");\n";
+            stored += "}\n";
         }
     };
     std::string s = R"msl(
@@ -885,6 +912,10 @@ static bool gpuProcess(GpuProcess &p) {
     add(&d.vertexShader,4);
     add(&vertexKinds,4);
     add(p.usages,p.outputs*4);
+    if (p.target) {
+        add(&p.stride,4);
+        add(p.stored,p.stores*sizeof *p.stored);
+    }
     auto found = drawPipelines.find(key);
     if (found==drawPipelines.end()) {
         id<MTLRenderPipelineState> made = nil;
@@ -902,7 +933,9 @@ static bool gpuProcess(GpuProcess &p) {
     id<MTLBuffer> bound[GPU_STREAMS] = {};
     if (!found->second || !streamsOf(d,bound)) return false;
     const NSUInteger size = NSUInteger(d.count)*p.outputs*16;
-    auto stored = [device newBufferWithLength:size options:MTLResourceStorageModeShared];
+    auto target = buffers.find(p.target);
+    if (p.target && (target==buffers.end() || p.start+uint64_t(d.count)*p.stride>target->second.data.length)) return false;
+    auto stored = p.target ? target->second.data : [device newBufferWithLength:size options:MTLResourceStorageModeShared];
     if (!stored) return false;
     endPass();
     // Nothing is drawn, so the pass has a size and no picture.
@@ -914,9 +947,14 @@ static bool gpuProcess(GpuProcess &p) {
     [encoder setRenderPipelineState:found->second];
     setVertexSide(encoder,d,vertex,vertexKinds,bound);
     [encoder setVertexBytes:&d.first length:4 atIndex:5];
-    [encoder setVertexBuffer:stored offset:0 atIndex:6];
+    [encoder setVertexBuffer:stored offset:p.start atIndex:6];
+    [encoder setVertexBytes:p.screen length:sizeof p.screen atIndex:24];
     [encoder drawPrimitives:MTLPrimitiveTypePoint vertexStart:d.first vertexCount:d.count];
     [encoder endEncoding];
+    if (p.target) {
+        target->second.used = target->second.written = workNumber;
+        return true;
+    }
     if (!finishWork()) return false;
     memcpy(&p+1,stored.contents,size);
     return startWork();

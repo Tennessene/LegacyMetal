@@ -896,6 +896,8 @@ struct Device : Direct3DDevice9ExStubs {
         if (!extended || !a || !b || a==b || !p || !q || a->locked || b->locked || p->locks || q->locks || how<D3DCOMPOSERECTS_COPY || how>D3DCOMPOSERECTS_NEG ||
             a->format->stored!=GPU_A1 || b->format->stored!=GPU_A1 || !a->texture || !b->texture || !(a->desc.Usage & D3DUSAGE_TEXTAPI) || count>0xffff ||
             count*sizeof(D3DCOMPOSERECTDESTINATION)>q->bytes.size()) return D3DERR_INVALIDCALL;
+        p->current();
+        q->current();
         auto pieces=reinterpret_cast<const D3DCOMPOSERECTDESC *>(p->bytes.data());
         auto spots=reinterpret_cast<const D3DCOMPOSERECTDESTINATION *>(q->bytes.data());
         for (UINT i=0;i<count;i++) {
