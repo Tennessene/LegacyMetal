@@ -7,7 +7,7 @@
 // LM_BLIT scales the entire source to dest, or to the client when dest is zero, and
 // clears the rest of the client to black. LM_PATCH uses clipped boxes.
 // LM_READ returns the requested client box in tightly packed rows.
-enum { LM_FRAME_VERSION=7, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_MAX_DIM=4096 };
+enum { LM_FRAME_VERSION=8, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_MAX_DIM=4096 };
 enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
@@ -28,11 +28,14 @@ typedef struct {
     // means the write extent is unknown. LM_BLIT is the only consumer.
     uint32_t baseLo, baseHi;
     Box dirty;
+    // Nonzero for a flip, which follows the display refresh. Direct writes to a
+    // visible surface never waited for it, so they replace the pending picture.
+    uint32_t paced;
 } Frame;
 #ifdef __cplusplus
-static_assert(sizeof(Frame)==132 && alignof(Frame)==4 && offsetof(Frame, source)==48);
+static_assert(sizeof(Frame)==136 && alignof(Frame)==4 && offsetof(Frame, source)==48);
 #else
-_Static_assert(sizeof(Frame)==132 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
+_Static_assert(sizeof(Frame)==136 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
 #endif
 
 static inline uint32_t pixel_bytes(uint32_t format) {
@@ -90,7 +93,7 @@ static inline void touch_box(Frame *f,Box box) {
 }
 
 static inline int valid_frame(const Frame *f) {
-    if (!f || f->version != LM_FRAME_VERSION || !f->hwnd || f->format>=LM_FORMAT_COUNT || f->verify>1) return 0;
+    if (!f || f->version != LM_FRAME_VERSION || !f->hwnd || f->format>=LM_FORMAT_COUNT || f->verify>1 || f->paced>1) return 0;
     if (f->op!=LM_PATCH && f->keys.flags) return 0;
     const int indexed = f->format==LM_INDEX8;
     if (f->op == LM_DETACH || f->op == LM_RESET_PRIMARY || f->op == LM_SUSPEND_VIEW)

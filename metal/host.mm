@@ -153,7 +153,7 @@ struct Source {
     explicit Source(uint32_t format) : header{}, bytes{} {
         unsigned pitch=row_pitch(format,W);
         header={LM_FRAME_VERSION,uint32_t(sizeof(Frame)+pitch*H+(format==LM_INDEX8 ? LM_PALETTE_BYTES : 0)),
-                LM_BLIT,1,137,91,W,H,sizeof(Frame),pitch,1,format,{},{},{},0,0,0,0,{}};
+                LM_BLIT,1,137,91,W,H,sizeof(Frame),pitch,1,format,{},{},{},0,0,0,0,{},0};
         for (unsigned i=0;i<header.size-sizeof(Frame);i++) bytes[i]=uint8_t(i*37+format);
     }
     void write(Box b,uint8_t value) {
@@ -197,13 +197,17 @@ static int pictureTests(id<MTLTexture> target) {
         }
         // Reads rebuild the retained picture with its bars, also after the client shrinks.
         struct { Frame header; uint32_t pixel; } read={
-            {LM_FRAME_VERSION,sizeof(read),LM_READ,1,137,91,1,1,sizeof(Frame),4,1,LM_XRGB32,{},{30,17,1,1},{},0,0,0,0,{}},1};
+            {LM_FRAME_VERSION,sizeof(read),LM_READ,1,137,91,1,1,sizeof(Frame),4,1,LM_XRGB32,{},{30,17,1,1},{},0,0,0,0,{},0},1};
         if (!valid_frame(&read.header) || !readPrimary(&read.header) || read.pixel!=0xff000000) return 44;
         if (!s.draw(target)) return 45;
         read.header.width=20;
         read.header.height=12;
         read.header.dest={19,11,1,1};
         if (!valid_frame(&read.header) || !readPrimary(&read.header) || read.pixel!=0xff000000) return 46;
+        s.header.paced=2;
+        if (valid_frame(&s.header)) return 48;
+        s.header.paced=1;
+        if (!s.draw(target)) return 49;
         s.picture={100,0,38,91};
         if (s.draw(target)) return 47; // One pixel outside the client
     }
@@ -303,7 +307,7 @@ int main() {
     if (handle(&r) || r.reply != ~r.nonce) return 2;
     @autoreleasepool {
         struct { Frame header; uint32_t pixels[6]; } test = {
-            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{},{},0,0,0,0,{}},
+            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{},{},0,0,0,0,{},0},
             {0x123456,0xabcdef,0xff,0x102030,0xabcdef00,0}
         };
         auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -372,7 +376,7 @@ int main() {
         if (valid_frame(&test.header)) return 5;
 
         struct { Frame header; uint8_t indices[8], palette[256][4]; } indexed = {
-            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{},{},0,0,0,0,{}},
+            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{},{},0,0,0,0,{},0},
             {0,1,255,239,2,0,1,239}, {{1,2,3,0},{50,60,70,0},{100,110,120,0}}
         };
         indexed.palette[255][0]=237;
@@ -383,7 +387,7 @@ int main() {
         if (!encodeFrame(&f,target,nil) || cursor!=saved) return 31;
         struct { Frame header; uint32_t pixel; } readback = {
             {LM_FRAME_VERSION,sizeof(readback),LM_READ,1,137,91,1,1,sizeof(Frame),4,1,
-             LM_XRGB32,{},{0,0,1,1},{},0,0,0,0,{}},0
+             LM_XRGB32,{},{0,0,1,1},{},0,0,0,0,{},0},0
         };
         if (!valid_frame(&readback.header) || !readPrimary(&readback.header) ||
             readback.pixel!=0xff010203) return 36;
@@ -419,7 +423,7 @@ int main() {
         if (valid_frame(&f)) return 16;
 
         struct { Frame header; uint16_t pixels[8]; } rgb = {
-            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{},{},0,0,0,0,{}},
+            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{},{},0,0,0,0,{},0},
             {0x8000,0x7c00,0xffff,0xdead,0x1234,0x07e0,0x001f,0xbeef}
         };
         auto &r16 = rgb.header;
@@ -443,7 +447,7 @@ int main() {
             r16.size+=4;
         }
         struct { Frame header; uint8_t pixels[32]; } bgr = {
-            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{},{},0,0,0,0,{}},{}
+            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{},{},0,0,0,0,{},0},{}
         };
         for (unsigned i=0;i<sizeof bgr.pixels;i++) bgr.pixels[i]=i*7;
         auto &f24=bgr.header;

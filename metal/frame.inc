@@ -469,6 +469,12 @@ static bool submitFrame(Frame *f) {
     bool framebufferOnly = !f->verify && f->op==LM_BLIT;
     if (layer.framebufferOnly != framebufferOnly) layer.framebufferOnly = framebufferOnly;
     sizeDrawable(f->width,f->height);
+    // Verification needs a timestamp for every frame, so nothing may be replaced.
+    BOOL sync = f->paced || f->verify;
+    if (layer.displaySyncEnabled != sync) {
+        layer.displaySyncEnabled = sync;
+        [CATransaction flush];
+    }
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width!=f->width || drawable.texture.height!=f->height) return false;
     return encodeFrame(f,drawable.texture,drawable);

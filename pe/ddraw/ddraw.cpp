@@ -1009,7 +1009,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             capacity = bytes;
         }
         auto f = new(staging.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
-                                          sizeof(Frame),box.width*4,0,0,{},box,{},0,0,0,0,{}};
+                                          sizeof(Frame),box.width*4,0,0,{},box,{},0,0,0,0,{},0};
         if (!(flags&DDLOCK_WRITEONLY)) {
             hr = submit(f,client);
             if (FAILED(hr)) return hr;
@@ -1038,7 +1038,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // A logical display owns native pixels. The application window remains the
     // presentation target and the host desktop mode is never changed.
     bool pendingPalette=false, published=false;
-    HRESULT publish(HRESULT hr=DD_OK) {
+    HRESULT publish(HRESULT hr=DD_OK,bool flip=false) {
         if (FAILED(hr) || draw->primary!=this || !pixels->frame) return hr;
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (locked || dc) {
@@ -1059,6 +1059,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         pendingPalette=false;
         pixels->frame->keys={};
         pixels->frame->op=LM_BLIT;
+        pixels->frame->paced=flip;
         pixels->frame->dest=picture_box(draw->mode.width,draw->mode.height,client.right,client.bottom);
         stamp(pixels->frame);
         hr=submit(pixels->frame,client);
@@ -1085,7 +1086,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
 
         // A solid fill has a single source texel, independent of its output size.
         struct { Frame header; DWORD color; } fill = {
-            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{},0,0,0,0,{}},fillColor
+            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{},0,0,0,0,{},0},fillColor
         };
         Frame *f = src ? src->pixels->frame : &fill.header;
         if (src && src->indexed()) {
@@ -1093,6 +1094,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (FAILED(hr)) return hr;
         }
         f->keys={};
+        f->paced=0;
         if (!key && !destKey && !crop && EqualRect(dst,&client)) {
             f->op = LM_BLIT;
             f->dest = {}; // An earlier partial draw may have left a box here.
@@ -1181,14 +1183,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             for (auto member=next;member!=this;member=member->next) {
                 if (member==target) {
                     swapStorage(member);
-                    return publish();
+                    return publish(DD_OK,true);
                 }
             }
             return DDERR_INVALIDPARAMS;
         }
         for (auto member=this;member->next!=this;member=member->next)
             member->swapStorage(member->next);
-        return publish();
+        return publish(DD_OK,true);
     }
     HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override {
         if (!caps || !out) return DDERR_INVALIDPARAMS;
@@ -1613,7 +1615,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         storage = (Frame *)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,bytes);
         if (!storage) return DDERR_OUTOFMEMORY;
         *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),pitch,0,
-                    format,{},{},{},0,0,0,0,{}};
+                    format,{},{},{},0,0,0,0,{},0};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
     auto pixels=new(std::nothrow) SurfacePixels;
