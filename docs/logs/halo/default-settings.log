@@ -1,0 +1,11 @@
+Default profile that Halo 1.0.10 writes at the start, CrossOver, December 22, 2026. The file was removed before each start.
+The four settings are specular, shadows, decals and particles (0 off, 1 low, 2 high).
+LegacyMetal                                           0 0 0 1
+CrossOver's own Direct3D                              0 0 0 1
+LegacyMetal reporting a GeForce FX 5900 Ultra         0 0 0 1
+LegacyMetal reporting a Radeon 9800 Pro               0 0 0 1
+Registry ~MHz 3000 instead of 1000                    0 0 0 1
+config.txt with CpuSpeed 100, recommended 200         0 0 0 1
+The same with the GeForce FX 5900 Ultra               0 0 0 1
+Three starts, two of them after a clean exit          0 0 0 1
+A program that measures the processor clock itself gets 1000 MHz. Halo's config.txt recommends 1400.
