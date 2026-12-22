@@ -6,7 +6,8 @@
 - Blood splats are decals and were turned off as well. With decals on, the owner sees alien blood.
 - Halo's low settings are [its own defaults](compatibility.md#halo-combat-evolved) and do not depend on the graphics card that LegacyMetal reports.
 - Measured [Halo's speed](compatibility.md#halo-combat-evolved) with its own benchmark. LegacyMetal averages 49 to 52 frames per second and CrossOver's own Direct3D 38.
-- Next, try fullscreen and the other two engines, and find out what the Windows side costs.
+- [Halo runs in fullscreen](compatibility.md#halo-combat-evolved) and survives losing and regaining the foreground. Command-Tab was not tested.
+- Next, try Halo on the other two engines, and find out what the Windows side costs.
 
 # Session 61
 

@@ -1,0 +1,11 @@
+Halo 1.0.10 fullscreen at 800x600 on CrossOver, built-in display of 1470x956 points, December 22, 2026.
+LegacyMetal:
+away: front is ours=1 halo minimized=1
+back: front is halo=1 minimized=0 window=0,0,1470,956
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=81 pipelines=83
+quit by itself=1 code=0
+CrossOver's own Direct3D, Halo showed 'A problem occurred initializing Direct3D' and never reached the menu:
+away: front is ours=1 halo minimized=0
+back: front is halo=1 minimized=0 window=331,148,1139,782
+quit by itself=1 code=1
+Unsupported calls logged by LegacyMetal: 0
