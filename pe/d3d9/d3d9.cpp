@@ -50,6 +50,7 @@ struct Surface final : Child<Surface,Direct3DSurface9Stubs> {
 
     Surface(Device *,const Format *,const D3DSURFACE_DESC &,bool lockable);
     ~Surface();
+    bool blocksReset() const { return id; }
     RECT bounds() const { return {0,0,LONG(desc.Width),LONG(desc.Height)}; }
     bool contains(const RECT &r) const {
         return r.left>=0 && r.top>=0 && r.left<r.right && r.top<r.bottom && r.right<=LONG(desc.Width) && r.bottom<=LONG(desc.Height);
@@ -83,6 +84,7 @@ struct SwapChain final : Child<SwapChain,Direct3DSwapChain9Stubs> {
     D3DPRESENT_PARAMETERS params;
     std::vector<Surface *> buffers;
     SwapChain(Device *owner,const D3DPRESENT_PARAMETERS &p) : Child(owner), params(p) {}
+    bool blocksReset() const { return true; }
     ~SwapChain() {
         for (auto b : buffers) {
             b->container=nullptr;
@@ -241,7 +243,7 @@ struct Device final : Direct3DDevice9Stubs {
     D3DVIEWPORT9 viewport{};
     RECT scissor{};
     DWORD states[256];
-    LONG defaults=0; // Program objects that a Reset would invalidate
+    LONG borrowed=0; // Objects the program holds that a Reset would invalidate
     bool scene=false, lost=false, seen=false;
 
     Device(Direct3D *owner,const D3DDEVICE_CREATION_PARAMETERS &p) : parent(owner), creation(p) {
@@ -289,6 +291,8 @@ struct Device final : Direct3DDevice9Stubs {
             missing(p.MultiSampleType ? "multisampled back buffer" : "automatic depth buffer");
             return D3DERR_NOTAVAILABLE;
         }
+        // Leave fullscreen first, because a size of zero means the window's own.
+        if (fullscreen.window && (p.Windowed || fullscreen.window!=window) && !fullscreen.restore()) return D3DERR_INVALIDCALL;
         if (p.Windowed) {
             RECT client;
             if (!GetClientRect(window,&client)) return D3DERR_INVALIDCALL;
@@ -303,7 +307,6 @@ struct Device final : Direct3DDevice9Stubs {
         *given=p;
         p.hDeviceWindow=window;
         dropChain();
-        if (fullscreen.window && (p.Windowed || fullscreen.window!=window) && !fullscreen.restore()) return D3DERR_INVALIDCALL;
         if (!p.Windowed && !fullscreen.enter(window)) return D3DERR_INVALIDCALL;
         host.window=window;
         chain=new(std::nothrow) SwapChain(this,p);
@@ -347,11 +350,6 @@ struct Device final : Direct3DDevice9Stubs {
     HRESULT WINAPI Reset(D3DPRESENT_PARAMETERS *p) override {
         if (!p) return D3DERR_INVALIDCALL;
         if (away()) return D3DERR_DEVICELOST;
-        LONG borrowed=defaults;
-        if (chain) {
-            borrowed+=chain->refs;
-            for (auto b : chain->buffers) borrowed+=b->refs;
-        }
         if (borrowed) {
             lost=true;
             return D3DERR_INVALIDCALL;
@@ -513,7 +511,7 @@ struct Device final : Direct3DDevice9Stubs {
     }
     HRESULT WINAPI Clear(DWORD count,const D3DRECT *rects,DWORD flags,D3DCOLOR color,float,DWORD) override {
         // Depth and stencil need a depth buffer, which does not exist yet.
-        if (!flags || (flags & ~D3DCLEAR_TARGET) || (count && !rects)) return D3DERR_INVALIDCALL;
+        if (!flags || (flags & ~D3DCLEAR_TARGET)) return D3DERR_INVALIDCALL;
         RECT area={LONG(viewport.X),LONG(viewport.Y),LONG(viewport.X+viewport.Width),LONG(viewport.Y+viewport.Height)}, all=target->bounds();
         if (!IntersectRect(&area,&area,&all)) return D3D_OK;
         if (states[D3DRS_SCISSORTESTENABLE] && !IntersectRect(&area,&area,&scissor)) return D3D_OK;
@@ -557,7 +555,10 @@ struct Device final : Direct3DDevice9Stubs {
 
 template<class Derived,class Base> ULONG WINAPI Child<Derived,Base>::AddRef() {
     ULONG count=InterlockedIncrement(&refs);
-    if (count==1) device->AddRef();
+    if (count==1) {
+        device->AddRef();
+        if (static_cast<Derived *>(this)->blocksReset()) InterlockedIncrement(&device->borrowed);
+    }
     return count;
 }
 template<class Derived,class Base> ULONG WINAPI Child<Derived,Base>::Release() {
@@ -565,6 +566,7 @@ template<class Derived,class Base> ULONG WINAPI Child<Derived,Base>::Release() {
     ULONG count=InterlockedDecrement(&refs);
     if (!count) {
         auto owner=device;
+        if (static_cast<Derived *>(this)->blocksReset()) InterlockedDecrement(&owner->borrowed);
         if (!uses) delete static_cast<Derived *>(this);
         owner->Release();
     }
@@ -584,13 +586,10 @@ Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool can
         device->host.create(id,format->gpu,desc.Width,desc.Height);
         // The program sees new surfaces as black. Metal leaves them undefined.
         device->clear(this,bounds(),0);
-        device->defaults++;
     } else memory.resize(pitch*desc.Height);
 }
 Surface::~Surface() {
-    if (!id) return;
-    device->host.destroy(id);
-    device->defaults--;
+    if (id) device->host.destroy(id);
 }
 HRESULT WINAPI Surface::GetContainer(REFIID wanted,void **out) {
     if (!out) return D3DERR_INVALIDCALL;
@@ -631,9 +630,8 @@ HRESULT WINAPI SwapChain::GetDisplayMode(D3DDISPLAYMODE *out) {
     }
     return hr;
 }
-HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,const RGNDATA *dirty,DWORD flags) {
+HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,const RGNDATA *,DWORD flags) {
     if (device->scene || (flags & ~D3DPRESENT_LINEAR_CONTENT)) return D3DERR_INVALIDCALL;
-    if ((from || to || dirty) && params.SwapEffect!=D3DSWAPEFFECT_COPY) return D3DERR_INVALIDCALL;
     if (device->lost |= device->away()) return device->away() ? D3DERR_DEVICELOST : D3DERR_DEVICENOTRESET;
     if (!window) window=params.hDeviceWindow;
     Surface *shown=buffers[0];

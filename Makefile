@@ -33,13 +33,18 @@ build/wine/x86_64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
 	$(METAL) -arch x86_64 -dynamiclib $< -o $@
 
-windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/probe.exe build/x86_64/probe.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
+windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/d3d9.dll build/x86_64/d3d9.dll build/i386/probe.exe build/x86_64/probe.exe build/i386/probe9.exe build/x86_64/probe9.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
 build/i386/probe.exe: MINGW = i686-w64-mingw32-gcc
 build/wine/i386-windows/legacymetal.dll: MINGW = i686-w64-mingw32-gcc $(SSE)
 build/x86_64/probe.exe build/wine/x86_64-windows/legacymetal.dll: MINGW = x86_64-w64-mingw32-gcc
 build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adapters.c tests/windows/ddraw_flip/activation.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c tests/windows/ddraw_flip/gdi.c tests/windows/ddraw_flip/chain.c tests/windows/ddraw_flip/modes.c tests/windows/ddraw_flip/clipper.c tests/windows/ddraw_flip/enumerate.c tests/windows/ddraw_flip/duplicate.c tests/windows/ddraw_flip/device2.c tests/windows/ddraw_flip/caps.c tests/windows/ddraw_flip/stack.c tests/windows/ddraw_flip/version7.c tests/windows/ddraw_flip/loose.c tests/windows/ddraw_flip/memory.c tests/windows/ddraw_flip/startup.c tests/windows/ddraw_flip/virtual.c $(HEADERS)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
+build/i386/probe9.exe: MINGW = i686-w64-mingw32-gcc
+build/x86_64/probe9.exe: MINGW = x86_64-w64-mingw32-gcc
+build/%/probe9.exe: tests/windows/d3d9/probe.c
+	mkdir -p $(@D)
+	$(MINGW) $(CFLAGS) $< -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c bridge/unix.h $(HEADERS)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) -shared -Wl,--kill-at $< -o $@
@@ -63,11 +68,12 @@ crossover: all
 component: windows build/wine/x86_64-unix/legacymetal.so
 	rm -rf build/component
 	mkdir -p build/component/i386-windows build/component/x86_64-windows build/component/x86_64-unix
-	for arch in i386 x86_64; do \
-	    cp build/$$arch/ddraw.dll build/component/$$arch-windows/ddraw.dll && \
-	    printf 'Wine builtin DLL\0' | dd of=build/component/$$arch-windows/ddraw.dll bs=1 seek=64 conv=notrunc 2>/dev/null || exit 1; \
-	done
+	for arch in i386 x86_64; do for name in ddraw d3d9; do \
+	    cp build/$$arch/$$name.dll build/component/$$arch-windows/$$name.dll && \
+	    printf 'Wine builtin DLL\0' | dd of=build/component/$$arch-windows/$$name.dll bs=1 seek=64 conv=notrunc 2>/dev/null || exit 1; \
+	done; done
 	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/ddraw.so
+	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/d3d9.so
 
 # Hidden and visible probes on a Schnitzel engine. Pass ENGINE=/path/to/engine.
 .PHONY: schnitzel-offscreen schnitzel
@@ -85,6 +91,14 @@ stock-activation: windows build/offscreen/legacymetal.so
 	LM_ENGINE="$(ENGINE)" python3 tools/progress.py record stock-activation tools/crossover.sh --activation
 stock: all
 	LM_SKIP_CONTROL=1 LM_ENGINE="$(ENGINE)" python3 tools/progress.py record stock tools/crossover.sh
+
+# Direct3D 9 on CrossOver, and with ENGINE on a Schnitzel engine or stock Wine.
+D3D9 = crossover-d3d9 schnitzel-d3d9 stock-d3d9
+.PHONY: $(D3D9) $(D3D9:=-offscreen)
+$(D3D9): all
+	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d9.sh
+$(D3D9:=-offscreen): windows build/offscreen/legacymetal.so
+	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d9.sh --offscreen
 
 build/wine/aarch64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)

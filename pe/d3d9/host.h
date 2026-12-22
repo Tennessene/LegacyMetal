@@ -12,6 +12,7 @@ struct Host {
     LONG (WINAPI *call)(void *)=nullptr;
     HMODULE module=nullptr;
     inline static UnixLibrary own;
+    inline static LONG sharing=0; // Devices share the Metal side. The last one closes it.
     static LONG WINAPI ownCall(void *batch) { return (*own.dispatch)(own.handle,0,batch); }
 
     bool open() {
@@ -21,6 +22,7 @@ struct Host {
             call=reinterpret_cast<decltype(call)>(reinterpret_cast<void *>(GetProcAddress(module,"LegacyMetalCall")));
         char value[2];
         verify=GetEnvironmentVariableA("LEGACYMETAL_VERIFY",value,2)==1 && value[0]=='1';
+        if (call) InterlockedIncrement(&sharing);
         return call;
     }
     static uint32_t newId() {
@@ -77,8 +79,7 @@ struct Host {
     }
     void close() {
         if (!call) return;
-        flush();
-        add<GpuHead>(GPU_CLOSE);
+        if (!InterlockedDecrement(&sharing)) add<GpuHead>(GPU_CLOSE);
         flush();
         call=nullptr;
         if (module) FreeLibrary(module);

@@ -194,20 +194,21 @@ static bool checkPicture(const GpuPresent &p, id<MTLBuffer> shown, id<MTLBuffer>
             p.to.x,p.to.y,p.to.width,p.to.height,first);
     return true;
 }
-static bool gpuPresent(const GpuPresent &p, uint32_t hwnd, bool verify) {
-    auto source = gpuTexture(p.id);
-    if (!holds(source,p.from)) return false;
-    const NSUInteger pitch = (p.width*4+255)&~255u, from = (p.from.width*4+255)&~255u;
-    id<MTLBuffer> original = verify && source.pixelFormat==MTLPixelFormatBGRA8Unorm ? pixelsOf(source,p.from,from) : nil;
-#if defined(LM_NATIVE) || defined(LM_OFFSCREEN_TEST)
-    (void)hwnd;
-    auto target = gpuTarget(p.width,p.height);
-    if (!target || !showPicture(p,source,target)) return false;
-    auto shown = pixelsOf(target,{0,0,p.width,p.height},pitch);
-    return shown && finishWork() && startWork() && (!verify || checkPicture(p,shown,original,pitch,from,"offscreen",0));
-#else
+#if !defined(LM_NATIVE) && !defined(LM_OFFSCREEN_TEST)
+// Metal hands out three drawables, so a program that presents faster than the display
+// refreshes would wait for one. Keep its newest picture and show one per refresh. A timer
+// shows the last one if the program goes quiet. All of this runs under the gate.
+static id<MTLTexture> heldPicture;
+static GpuPresent held;
+static uint32_t heldWindow; // Zero when nothing is held
+static bool heldTimer;
+static double lastPresent;
+static unsigned picturesShown, picturesSkipped;
+
+// Leave the finished picture in a drawable. The caller commits the work.
+static id<CAMetalDrawable> drawableFor(const GpuPresent &p, uint32_t hwnd, bool verify, id<MTLTexture> source) {
     if (view && owner!=hwnd) closeView();
-    if (!attachView(hwnd,device)) return false;
+    if (!attachView(hwnd,device)) return nil;
     // The new picture itself stands in while macOS confirms the view again.
     resumeView(^id<MTLTexture>{
         auto copy = gpuTarget(p.width,p.height);
@@ -222,13 +223,73 @@ static bool gpuPresent(const GpuPresent &p, uint32_t hwnd, bool verify) {
     }
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width!=p.width || drawable.texture.height!=p.height ||
-        !showPicture(p,source,drawable.texture)) return false;
+        !showPicture(p,source,drawable.texture)) return nil;
+    lastPresent = CACurrentMediaTime();
+    picturesShown++;
+    return drawable;
+}
+static void showHeld(double delay) {
+    heldTimer = true;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,int64_t(delay*NSEC_PER_SEC)),
+                   dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE,0),^{
+        std::lock_guard<std::mutex> hold(gate);
+        heldTimer = false;
+        if (!heldWindow) return;
+        double early = lastPresent+refreshInterval()-CACurrentMediaTime();
+        if (early>0.0005) return showHeld(early);
+        @autoreleasepool {
+            auto drawable = startWork() ? drawableFor(held,heldWindow,false,heldPicture) : nil;
+            heldWindow = 0;
+            if (drawable) [work presentDrawable:drawable];
+            [work commit];
+            work = nil;
+        }
+    });
+}
+static bool holdPicture(const GpuPresent &p, uint32_t hwnd, id<MTLTexture> source, bool *ok) {
+    const double delay = lastPresent+refreshInterval()-CACurrentMediaTime();
+    if (p.interval || !view || owner!=hwnd || delay<=0) return false;
+    if (heldPicture.width!=p.width || heldPicture.height!=p.height) heldPicture = gpuTarget(p.width,p.height);
+    *ok = heldPicture && showPicture(p,source,heldPicture);
+    picturesSkipped += heldWindow!=0;
+    held = p;
+    held.from = held.to = {0,0,p.width,p.height};
+    heldWindow = *ok ? hwnd : 0;
+    if (heldWindow && !heldTimer) showHeld(delay);
+    return true;
+}
+// Without a drawable to wait for, let the program run at most three pictures ahead.
+static bool endPicture() {
+    static dispatch_semaphore_t ahead = dispatch_semaphore_create(3);
+    dispatch_semaphore_wait(ahead,DISPATCH_TIME_FOREVER);
+    [work addCompletedHandler:^(id<MTLCommandBuffer>) { dispatch_semaphore_signal(ahead); }];
+    [work commit];
+    work = nil;
+    return startWork();
+}
+#endif
+static bool gpuPresent(const GpuPresent &p, uint32_t hwnd, bool verify) {
+    auto source = gpuTexture(p.id);
+    if (!holds(source,p.from)) return false;
+    const NSUInteger pitch = (p.width*4+255)&~255u, from = (p.from.width*4+255)&~255u;
+    id<MTLBuffer> original = verify && source.pixelFormat==MTLPixelFormatBGRA8Unorm ? pixelsOf(source,p.from,from) : nil;
+#if defined(LM_NATIVE) || defined(LM_OFFSCREEN_TEST)
+    (void)hwnd;
+    auto target = gpuTarget(p.width,p.height);
+    if (!target || !showPicture(p,source,target)) return false;
+    auto shown = pixelsOf(target,{0,0,p.width,p.height},pitch);
+    return shown && finishWork() && startWork() && (!verify || checkPicture(p,shown,original,pitch,from,"offscreen",0));
+#else
+    bool ok;
+    if (!verify && holdPicture(p,hwnd,source,&ok)) return ok && endPicture();
+    picturesSkipped += heldWindow!=0;
+    heldWindow = 0;
+    auto drawable = drawableFor(p,hwnd,verify,source);
+    if (!drawable) return false;
     if (!verify) {
         if (p.interval>1) [work presentDrawable:drawable afterMinimumDuration:p.interval*refreshInterval()];
         else [work presentDrawable:drawable];
-        [work commit];
-        work = nil;
-        return startWork();
+        return endPicture();
     }
     auto shown = pixelsOf(drawable.texture,{0,0,p.width,p.height},pitch);
     auto finished = dispatch_semaphore_create(0);
@@ -273,6 +334,12 @@ static bool runBatch(GpuBatch *batch) {
             ok = finishWork();
             fprintf(stderr,"LegacyMetal Direct3D closed, textures left=%zu\n",textures.size());
             textures.clear();
+#if !defined(LM_NATIVE) && !defined(LM_OFFSCREEN_TEST)
+            fprintf(stderr,"LegacyMetal pictures shown=%u skipped=%u waiting=%d\n",picturesShown,picturesSkipped,heldWindow!=0);
+            picturesShown = picturesSkipped = 0;
+            heldPicture = nil;
+            heldWindow = 0;
+#endif
             closeView();
             gpuPipelines = nil;
             gpuLibrary = nil;
