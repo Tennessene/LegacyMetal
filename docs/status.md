@@ -9,7 +9,10 @@
 - [Halo runs in fullscreen](compatibility.md#halo-combat-evolved) and survives losing and regaining the foreground, also with Command-Tab. Its menu cursor can then be apart from the pointer of macOS, on CrossOver's own Direct3D as well.
 - Halo also runs on [Schnitzel's engine](compatibility.md#halo-combat-evolved). On stock Wine 11.23 and on the stable 11.0 it draws correctly when it starts, but many starts fail, with Wine's own Direct3D too. The fault is in Wine.
 - All of LegacyMetal takes [5 to 6 percent of the time](compatibility.md#halo-combat-evolved) in Halo's benchmark, so there is little left to gain there.
-- Next, run the suites on stock Wine 11.0. Try Halo again on Wine 12.0 when it is out.
+- The suites pass on stock Wine 11.0 as well.
+- Added [most of what Stage 2 still missed](compatibility.md#direct3d-9-the-rest-of-stage-2) in Direct3D 9: lighting, coordinate transforms, clip planes, point sprites, multisampling, GetDC, more windows, depth textures, textures in vertex shaders, repeated draws, gamma, several threads and 9Ex. All suites pass on the three engines, the Direct3D 9 ones also visible. DirectDraw ran hidden only on the final code.
+- Stage 2 is not finished. It still needs a game on the fixed-function pipeline, a second game with shaders, and the choice of LegacyMetal in Schnitzel. These need downloads or changes outside this repository. The section above lists the calls that are still missing.
+- Next, ProcessVertices, which Halo's old mode asks for, and a game that uses lighting. Try Halo again on Wine 12.0 when it is out.
 
 # Session 61
 

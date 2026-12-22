@@ -472,7 +472,7 @@ Step 2 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schni
 - A smooth triangle differs from the calculated colors by at most 1 of 255.
 - Wine's and CrossOver's own d3d9.dll pass the same draw checks on x64, with small rounding differences allowed.
 - 200,000 draws in 100 pictures cost about 0.7 microseconds each on [CrossOver](logs/d3d9/crossover-pace.log), including sending them to Metal. All of them used the same state, so this is a best case.
-- Draws with lighting, generated or transformed texture coordinates, bump mapping or colored borders are drawn without those and logged once. Lighting is on by default in Direct3D, so 3D scenes of fixed-function games will look wrong.
+- Lighting, generated and transformed coordinates and bump mapping [came later](#direct3d-9-the-rest-of-stage-2). Border colors other than black and white are logged once and not drawn.
 - Untested are point sprites and point sizes, wireframe, lines, linear and anisotropic filtering, border and mirror-once addressing, specular, the TEMP register, separate alpha blending, half-float and packed vertex types, and shared vertex use from several threads.
 
 ## Direct3D 9 shaders
@@ -483,7 +483,7 @@ Step 3 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schni
 - Shaders also work together with the fixed vertex and pixel pipelines, and model 3 values that share a register reach the right inputs.
 - Wine's own d3d9.dll gives the same colors except in four cases, on stock Wine and CrossOver. They are a predicate with different lanes, calls of subroutines in both stages, and a register shared by two values. LegacyMetal follows the documentation there. It was not compared with real Windows.
 - A test with 8 million damaged shaders under the address sanitizer passes. It first found a crash, which is fixed. `make test` runs 500,000.
-- Not written yet are textures in vertex shaders, clip planes and point sprites. Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
+- Textures in vertex shaders, clip planes and point sprites [came later](#direct3d-9-the-rest-of-stage-2). Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
 
 ## Direct3D 9 depth and state
 
@@ -494,8 +494,7 @@ The first part of step 4 of the [plan](direct3d9.md) runs on CrossOver, stock Wi
 - State blocks of all states, recorded blocks, automatic depth buffers with Reset, event queries and cursors pass. The cursor's look on screen was not checked. State blocks for only the vertex or pixel side are untested.
 - An event query always answers at once.
 - Occlusion queries give the [exact number of pixels](logs/d3d9/occlusion.log). Checked are hidden parts, draws that write nothing, two queries that overlap, a clear and a read in between, 150 queries in a row, and one released while it counts. Wine's and CrossOver's own d3d9.dll return an old number for the overlapping ones. Counts across a change of render target are untested, and other kinds of queries are refused.
-- Depth buffers use 32-bit floats for every format. Depth textures, for shadow maps, are refused.
-- Missing for many games are lighting, multisampling, calls from several threads and GetDC on surfaces.
+- Depth buffers use 32-bit floats for every format. Depth textures [came later](#direct3d-9-the-rest-of-stage-2).
 
 ## Direct3D 9 cube and volume textures
 
@@ -504,8 +503,30 @@ They run on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visib
 - All 24 corner texels of a cube are found in the direction that the documentation gives, on two levels, also with a model 1 shader and with the fixed pipeline. Drawing into each face works.
 - Volume textures return the right slice, also after a lock of a part.
 - Automatic mip levels follow locks and drawing. LegacyMetal averages the stored colors and Wine averages in linear light. Direct3D leaves this to the driver.
-- Gamma ramps are stored but do not change the picture.
 - Untested are compressed cube and volume textures, and levels of volumes.
+
+## Direct3D 9, the rest of Stage 2
+
+Most of what was missing runs on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visible, on x86 and x64, and hidden on stock Wine 11.0. The [checks](logs/d3d9/stage2.log) compare with values from the documented formulas. Wine's and CrossOver's own d3d9.dll give the same results, except where noted.
+
+| Part | Checked |
+| --- | --- |
+| [Lights](../tests/windows/d3d9/light.h) | Directional, point and spot lights with range, attenuation and both cones, highlights, material sources, scaled normals, lights in state blocks |
+| Coordinates | Transforms, division, coordinates from position, normal, reflection and a sphere map, bump mapping, fog by range |
+| Clip planes and points | Planes with and without a vertex shader, point sizes, their limits, scaling by distance, sprites |
+| [Several samples](../tests/windows/d3d9/more.h) | Two and four samples with depth, partial clears and copies, and a back buffer with four |
+| GetDC, windows | GDI drawing in four formats, a second window, moving back buffers |
+| [Depth textures](../tests/windows/d3d9/shadow.h) | Shadow maps that compare, plain depth, depth that is read while it is tested |
+| Shaders | Textures in vertex shaders, repeated draws, divided coordinates in model 1 |
+| [Threads](../tests/windows/d3d9/ex.h) | Four threads create, fill, draw and release at once. Without the locks the same test crashes |
+| 9Ex | Objects, modes, ResetEx that keeps surfaces and states, FLIPEX, PresentEx |
+
+- Differences are in what is allowed. Wine hands out a DC for surfaces that cannot be locked, takes lockable targets with several samples, has no WaitForVBlank and keeps no palettes.
+- A brightness curve is checked pixel by pixel in the native test. On screen it only counts in fullscreen and was not looked at.
+- WaitForVBlank and GetRasterStatus work out the time from the refresh rate and do not know the real start of a refresh. GetFrontBufferData returns the last picture of the window and leaves the rest of the desktop black. It is untested.
+- Still missing are ProcessVertices, vertex blending with several matrices, curved patches, shared handles, textures with a palette, border colors other than black and white, copies between depth buffers, and queries other than events and occlusion.
+- Halo has a mode for the old pipeline, started with -useff. The scene, its muzzle flash and the bullet holes look the same on LegacyMetal and on CrossOver's own Direct3D. The rifle and the soldiers are missing on both. LegacyMetal logged ProcessVertices as unsupported there, which is probably why.
+- Halo's normal mode still looks right and averages 49 frames per second in its benchmark.
 
 ## Halo: Combat Evolved
 
@@ -523,7 +544,7 @@ The first real Direct3D 9 game. On December 22, 2026 it started on CrossOver wit
 - After switching back, Halo's own menu cursor and the pointer of macOS can be apart. This is [the same on CrossOver's own Direct3D](logs/halo/pointer.log). Halo draws its cursor itself and names DirectInput for the mouse, so it most likely adds up movements and misses those made elsewhere. The owner also sees the pointer of macOS over the game. That was not reproduced, since Windows reports the pointer as hidden.
 - [Schnitzel's engine](logs/halo/engines.log) runs it with LegacyMetal at every start so far, with the saved game, glows, muzzle flash and the rest of that scene.
 - Stock Wine 11.23 and the stable 11.0 show the same scene correctly with LegacyMetal, but many starts of Halo fail there before anything is drawn. Starts that reached the window were 2 of 19 with LegacyMetal and 2 of 5 with Wine's own Direct3D on 11.23, and 4 of 6 and 1 of 5 on 11.0. So LegacyMetal is not the cause. The logs point to Wine's own handling of exceptions. Schnitzel's engine, also based on 11.0, started 6 of 6 times.
-- Wine 11.0 is wine-stable-11.0_1-macos-x64.tar.xz from [Gcenx](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.0_1), SHA-256 b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388. Only Halo was run on it, not the probes.
+- Wine 11.0 is wine-stable-11.0_1-macos-x64.tar.xz from [Gcenx](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.0_1), SHA-256 b50dc50ec7f41d58b115a6b685d4d1315ba3c797bd3aa0f49213f2703cb82388. The DirectDraw and Direct3D 9 suites pass on it, hidden and visible.
 - The retail disc uses SafeDisc, which is not worked around here. The official patch 1.0.10 is needed. Bungie's download is gone. The copy on archive.org has a valid signature of Bungie Inc. from May 2014 and SHA-256 88979f960a2c4e37218c2b1f3ed9a25773d7da487459fc1956a7142689d1d5a7.
 - The installer needs mfc42.dll from Microsoft's Visual C++ 6 runtime in the bottle.
 - The owner has to enter the product key and accept the license.

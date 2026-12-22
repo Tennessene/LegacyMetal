@@ -1,0 +1,45 @@
+Direct3D 9 probe on CrossOver, hidden, x86 and x64. Each line passed twice.
+PASS 12 vertex shaders, links between stages and compiled shaders
+PASS 44 pixel shaders
+PASS Direct3D 9Ex objects, modes, reset and presentation
+PASS GDI drawing into surfaces
+PASS a second device leaves the first one intact
+PASS adapter, modes, formats and capabilities
+PASS automatic depth buffer
+PASS automatic mip levels
+PASS blending, alpha test, color mask and scissor
+PASS clears with rectangles, viewport, scissor and targets
+PASS clip planes, points and point sprites
+PASS cube textures, their directions, levels and drawing into faces
+PASS depth textures, compared, plain and in use
+PASS depth, stencil, parts, both sides, depth output and bias
+PASS device, back buffer and surface references
+PASS drawing into a texture
+PASS dynamic buffers and textures between draws
+PASS four formats and conversions
+PASS four threads on one device
+PASS fullscreen 640x480 and window restoration
+PASS fullscreen start and release
+PASS game-local d3d9.dll and nine exports
+PASS generated and transformed coordinates, bump mapping and fog by range
+PASS lights, materials, highlights and normals
+PASS locks, uploads, fills and scaled copies
+PASS occlusion queries
+PASS presents, reset loops, refused resets and state defaults
+PASS private data, palettes and small calls
+PASS probe presents=38
+PASS repeated draws and divided coordinates
+PASS sRGB and fog
+PASS second window, flips and a back buffer with samples
+PASS several samples, their depth, clears and copies
+PASS signed, deep and two-channel formats
+PASS sixteen texture operations, two stages and no texture
+PASS smooth colors
+PASS state blocks, recording, event query and cursor
+PASS strips, lists, fans, indices, culling and flat colors
+PASS textured triangle on screen
+PASS textures in vertex shaders
+PASS thirteen texture formats, levels, partial locks and addressing
+PASS transforms, viewport, declarations and two streams
+PASS two targets, their masks and four float formats
+PASS volume textures and partial locks
