@@ -57,7 +57,15 @@ static int offscreen7(IDirectDraw7 *dd) {
     old.dwSize=sizeof(DDSURFACEDESC);
     CHECK(IDirectDraw7_CreateSurface(dd,&old,&got,NULL)==DDERR_INVALIDPARAMS && !got);
     d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_VIDEOMEMORY;
-    CHECK(IDirectDraw7_CreateSurface(dd,&d,&got,NULL)==DDERR_OUTOFVIDEOMEMORY && !got);
+    // Video memory requests succeed and report what was asked for.
+    OK(IDirectDraw7_CreateSurface(dd,&d,&got,NULL));
+    DDSCAPS2 placed={0};
+    OK(IDirectDrawSurface7_GetCaps(got,&placed));
+    CHECK(placed.dwCaps==(DDSCAPS_OFFSCREENPLAIN|DDSCAPS_VIDEOMEMORY|DDSCAPS_LOCALVIDMEM));
+    IDirectDrawSurface7_Release(got);
+    got=NULL;
+    d.ddsCaps.dwCaps|=DDSCAPS_SYSTEMMEMORY;
+    CHECK(IDirectDraw7_CreateSurface(dd,&d,&got,NULL)==DDERR_INVALIDCAPS && !got);
 
     DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0x204060};
     OK(IDirectDrawSurface7_Blt(a,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));

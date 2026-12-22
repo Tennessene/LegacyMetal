@@ -196,7 +196,9 @@ static int startup(HWND win,IDirectDraw *dd) {
     OK(IDirectDrawSurface_GetAttachedSurface(front,&caps,&back));
     d=(DDSURFACEDESC){.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=640,.dwHeight=480};
     d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_VIDEOMEMORY;
-    CHECK(IDirectDraw_CreateSurface(dd,&d,&art,NULL)==DDERR_OUTOFVIDEOMEMORY && !art);
+    OK(IDirectDraw_CreateSurface(dd,&d,&art,NULL));
+    IDirectDrawSurface_Release(art);
+    d=(DDSURFACEDESC){.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=640,.dwHeight=480};
     d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
     OK(IDirectDraw_CreateSurface(dd,&d,&art,NULL));
     OK(IDirectDrawSurface_Lock(art,NULL,&d,DDLOCK_WAIT|DDLOCK_NOSYSLOCK,NULL));
@@ -207,7 +209,10 @@ static int startup(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_CreatePalette(dd,DDPCAPS_8BIT|DDPCAPS_ALLOW256,table,&palette,NULL));
     OK(IDirectDrawSurface_SetPalette(front,palette));
     OK(IDirectDrawSurface_BltFast(back,0,0,art,NULL,DDBLTFAST_WAIT));
+    // The game sizes its window to the mode. The next picture must cover the monitor again.
+    if (IsWindowVisible(win)) CHECK(SetWindowPos(win,HWND_TOP,0,0,640,480,SWP_SHOWWINDOW));
     OK(IDirectDrawSurface_Flip(front,NULL,DDFLIP_WAIT));
+    if (IsWindowVisible(win)) CHECK(covers_monitor(win));
     // The original front storage now sits behind the visible one.
     OK(IDirectDraw_GetGDISurface(dd,&gdi));
     CHECK(gdi==back);

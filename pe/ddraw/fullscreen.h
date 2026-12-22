@@ -4,7 +4,7 @@
 // Change only the game's Win32 frame. The display remains at desktop resolution.
 struct FullscreenWindow {
     HWND window=nullptr;
-    RECT bounds{};
+    RECT bounds{}, screen{};
     LONG style=0, extended=0;
     bool changing=false;
     static constexpr DWORD frame=WS_OVERLAPPEDWINDOW|WS_POPUP;
@@ -20,6 +20,16 @@ struct FullscreenWindow {
     }
     bool move(const RECT &r) {
         return SetWindowPos(window,nullptr,r.left,r.top,r.right-r.left,r.bottom-r.top,flags);
+    }
+    // Games often size their window to the mode they set, which filled the monitor on
+    // period hardware. Here the desktop is larger, so cover the monitor again.
+    bool cover() {
+        RECT now;
+        if (changing || !window || IsIconic(window) || !GetWindowRect(window,&now) || EqualRect(&now,&screen)) return true;
+        changing=true;
+        bool ok=setBits(GWL_STYLE,frame,WS_POPUP) && setBits(GWL_EXSTYLE,edges,0) && move(screen);
+        changing=false;
+        return ok;
     }
     // A game in a 640x480 mode reads pointer positions as 640x480 pixels, but the
     // desktop keeps its own size. Keep the pointer inside the mode's area so every
@@ -70,9 +80,10 @@ struct FullscreenWindow {
         info.cbSize=sizeof info;
         if (!GetWindowRect(target,&bounds) ||
             !GetMonitorInfoW(MonitorFromWindow(target,MONITOR_DEFAULTTONEAREST),&info)) return false;
+        screen=info.rcMonitor;
         changing=true;
         window=target;
-        bool ok=setBits(GWL_STYLE,frame,WS_POPUP) && setBits(GWL_EXSTYLE,edges,0) && move(info.rcMonitor);
+        bool ok=setBits(GWL_STYLE,frame,WS_POPUP) && setBits(GWL_EXSTYLE,edges,0) && move(screen);
         changing=false;
         if (!ok) restore();
         return ok;

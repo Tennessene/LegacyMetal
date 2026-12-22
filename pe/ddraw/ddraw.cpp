@@ -1216,6 +1216,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         // Some games show their window only after mode and primary creation.
         if (draw->fullscreen.changing) return DDERR_SURFACEBUSY;
         if (!draw->fullscreen.window && !draw->fullscreen.enter(draw->hwnd)) return DDERR_UNSUPPORTED;
+        if (!draw->fullscreen.cover()) return DDERR_GENERIC;
         RECT client;
         if (!GetClientRect(draw->hwnd,&client)) return DDERR_INVALIDPARAMS;
         if (IsRectEmpty(&client)) return DD_OK;
@@ -1712,11 +1713,12 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     if (!hwnd) return DDERR_NOCOOPERATIVELEVELSET;
     if (!d || d->dwSize!=sizeof *d || !(d->dwFlags & DDSD_CAPS)) return DDERR_INVALIDPARAMS;
     DWORD caps = d->ddsCaps.dwCaps;
-    // No video heap exists. Games that ask for one normally retry in system memory.
-    // A primary has no alternative placement, so the request is only a preference.
+    // Every surface lives in ordinary memory. Some programs insist on video memory and
+    // stop without it, so accept the request and report the placement they asked for.
     constexpr DWORD video = DDSCAPS_VIDEOMEMORY|DDSCAPS_LOCALVIDMEM;
-    if (caps & DDSCAPS_PRIMARYSURFACE) caps &= ~video;
-    else if (caps & video) return DDERR_OUTOFVIDEOMEMORY;
+    const DWORD placement = caps & video ? DDSCAPS_VIDEOMEMORY|DDSCAPS_LOCALVIDMEM : DDSCAPS_SYSTEMMEMORY;
+    if ((caps & video) && (caps & DDSCAPS_SYSTEMMEMORY)) return DDERR_INVALIDCAPS;
+    caps &= ~video;
     if ((caps & DDSCAPS_PRIMARYSURFACE) && fullscreen.changing) return DDERR_SURFACEBUSY;
     if ((caps & DDSCAPS_PRIMARYSURFACE) && mode.width) {
         if (primary) return DDERR_PRIMARYSURFACEALREADYEXISTS;
@@ -1814,7 +1816,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         if (!storage) return DDERR_OUTOFMEMORY;
         *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),pitch,0,
                     format,{},{},{},0,0,0,0,{},0};
-        caps |= DDSCAPS_SYSTEMMEMORY;
+        caps |= placement;
     }
     auto pixels=new(std::nothrow) SurfacePixels;
     if (!pixels) {
