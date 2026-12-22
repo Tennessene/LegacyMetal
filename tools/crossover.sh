@@ -81,6 +81,9 @@ run() {
         grep -q 'PASS RGB565 fill, key and stretch' "$base/$label.log"
         grep -q 'PASS palette index stretch' "$base/$label.log"
     fi
+    if [[ $label == ddraw-i386 || $label == async ]]; then
+        grep -q 'PASS calls with every four-byte stack alignment' "$base/$label.log"
+    fi
     if [[ $label == ddraw-* || $label == async ]]; then
         test "$(grep -c 'PASS palette RGB 65 pixels' "$base/$label.log")" = 2
         grep -q 'PASS indexed duplicate independent palettes, alternating DC writes and XRGB32 conversion' "$base/$label.log"

@@ -278,7 +278,7 @@ A timing DLL measured each DirectDraw call the demo made in the tutorial map, wi
 | Palette updates per second | 3.2 | 12.5 and 11.5 |
 | Game processor time over 20 s | 3.9 s | 17.7 s and 15.9 s |
 
-Before the change every unlock waited for the display refresh. That also slowed the palette animation, so the game itself was being held back. Direct writes now skip the wait and flips keep it. Some calls still take up to one refresh. The game no longer sleeps inside the wait, so it uses far more processor time. How much of that is the game's own loop is unknown.
+Before the change every unlock waited for the display refresh. That also slowed the palette animation, so the game itself was being held back. Direct writes now skip the wait and flips keep it. Some calls still take up to one refresh. The game no longer sleeps inside the wait, so it uses far more processor time. In both later runs, DirectDraw calls shorter than 1 ms took 1.0% to 2.4% of the time in every phase. Longer calls, which probably wait for a free drawable, took 1% to 40%. The rest passed in the game's own code, so its loop accounts for most of the processor time. Work on other threads was not separated.
 
 CrossOver's builtin DirectDraw loaded WineD3D and the macOS OpenGL engine. Its locks also waited about 16.6 ms and the game used 20.7 s of processor time over 20 s. Its window was black in the virtual desktop used to protect the real display mode, so those numbers do not support a performance claim. A second builtin run did not exit and was closed.
 

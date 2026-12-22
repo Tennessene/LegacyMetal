@@ -1,4 +1,7 @@
 CFLAGS = -O2 -Wall -Wextra -Werror
+# Rosetta runs x87 math in software. Use SSE2 in 32-bit DLLs, and realign the stack on
+# entry because 32-bit callers only guarantee four bytes.
+SSE = -msse2 -mfpmath=sse -mstackrealign
 METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore
 HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
 HOST = metal/host.mm metal/frame.inc bridge/macdrv.h $(HEADERS)
@@ -31,9 +34,10 @@ build/wine/x86_64-unix/legacymetal.so: $(HOST)
 	$(METAL) -arch x86_64 -dynamiclib $< -o $@
 
 windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/probe.exe build/x86_64/probe.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
-build/i386/probe.exe build/wine/i386-windows/legacymetal.dll: MINGW = i686-w64-mingw32-gcc
+build/i386/probe.exe: MINGW = i686-w64-mingw32-gcc
+build/wine/i386-windows/legacymetal.dll: MINGW = i686-w64-mingw32-gcc $(SSE)
 build/x86_64/probe.exe build/wine/x86_64-windows/legacymetal.dll: MINGW = x86_64-w64-mingw32-gcc
-build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adapters.c tests/windows/ddraw_flip/activation.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c tests/windows/ddraw_flip/gdi.c tests/windows/ddraw_flip/chain.c tests/windows/ddraw_flip/modes.c tests/windows/ddraw_flip/clipper.c tests/windows/ddraw_flip/enumerate.c tests/windows/ddraw_flip/duplicate.c tests/windows/ddraw_flip/device2.c tests/windows/ddraw_flip/caps.c tests/windows/ddraw_flip/virtual.c $(HEADERS)
+build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adapters.c tests/windows/ddraw_flip/activation.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c tests/windows/ddraw_flip/gdi.c tests/windows/ddraw_flip/chain.c tests/windows/ddraw_flip/modes.c tests/windows/ddraw_flip/clipper.c tests/windows/ddraw_flip/enumerate.c tests/windows/ddraw_flip/duplicate.c tests/windows/ddraw_flip/device2.c tests/windows/ddraw_flip/caps.c tests/windows/ddraw_flip/stack.c tests/windows/ddraw_flip/virtual.c $(HEADERS)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c $(HEADERS)
@@ -58,7 +62,7 @@ build/wine/aarch64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
 	$(METAL) -arch arm64 -dynamiclib $< -o $@
 
-build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ -Wl,--enable-stdcall-fixup
+build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ $(SSE) -Wl,--enable-stdcall-fixup
 build/x86_64/ddraw.dll: CXXPE = x86_64-w64-mingw32-g++
 build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h bridge/frame.h
 	mkdir -p $(@D)

@@ -13,7 +13,7 @@ Leave the user's DXMT setup for D3D10/11 and D3DMetal 4 setup for D3D12 intact. 
 Real games decide what comes next. Sessions 1 to 36 built features from the API lists without running a game. From session 37 this order replaces the older sequencing notes.
 
 1. **Run original StarCraft** in a disposable bottle, from the title screen into a map. Done with the 1.01 shareware demo in session 37. The full game remains untested.
-2. **Fix what it hits.** Turn every failure into a small probe before fixing it. Pointer positions and the 4:3 picture shape are fixed. Screen writes no longer wait for the display. Reducing processor use comes next.
+2. **Fix what it hits.** Turn every failure into a small probe before fixing it. Pointer positions and the 4:3 picture shape are fixed. Screen writes no longer wait for the display. The remaining waits while scrolling come next.
 3. **Launch it through Schnitzel** with a disposable Pfanne and a reversible per-game install, since that is how this will ship.
 4. **Run a second DirectDraw game** that uses newer interfaces. Add DirectDraw 4 and 7 and the matching surfaces for it.
 5. **Finish Stage 1 exit tests**, then continue with D3D9, D3D8, early Direct3D and Glide in the milestone order. Pick a game before starting each stage and implement what it calls first.
@@ -47,6 +47,7 @@ Default to C or C++ for Windows ABI shims and Objective-C++ for native Metal unl
 - Pass fixed-width fields, checked offsets and opaque handles across bitness boundaries. Marshal pointer-bearing inputs explicitly. Copy transient draw data before return. Batch draws and flush at observable boundaries. Track submission serials so GPU work finishes before storage is recycled.
 - Give each surface one authoritative content version. Track CPU and GPU writes, dirty rectangles, lock modes, staging copies and readback waits. Preserve legacy packed formats and palette indices when Metal lacks a matching format. Share backing storage across DirectDraw and early D3D views.
 - Generate MSL directly from validated tokens or fixed-function state. Cache pipelines by relevant state, attachment formats, sample count and shader identity. Keep ordinary constants dynamic. Test pixel centers, depth range, viewport orientation, winding, fog, alpha test, sRGB and precision per API. Avoid a universal half-pixel correction.
+- Build 32-bit code with SSE2 math and stack realignment, because Rosetta runs x87 in software. SSE math ignores the x87 precision that games and early Direct3D set. Decide what each API does with the FPU control word, including D3DCREATE_FPU_PRESERVE, and test it. Profile a slow game before blaming the graphics, since its own x87 code stays slow.
 - Expose only capabilities backed by tests. Return the appropriate API error for unsupported operations and log the first occurrence with enough state to reproduce it. Keep game-specific workarounds isolated, documented and switchable.
 
 ## CPU architectures and the Wine bridge

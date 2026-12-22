@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 39 timed every DirectDraw call in the StarCraft demo and removed a display wait from direct screen writes, cutting a typical write from 16.4 ms to 0.04 ms. The game now uses more processor time. A valid WineD3D comparison is still missing.",
+  "session": "Session 40 builds the 32-bit DLLs with SSE2 math and stack realignment and adds an alignment probe. That build has not run in Wine yet, so recorded CrossOver results predate it. Existing timing shows StarCraft uses most of the processor time in its own loop.",
   "tests": {
     "native": {
       "status": "pass",
@@ -12,7 +12,7 @@
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T03:12:52+00:00"
+      "recorded": "2026-12-22T04:48:43+00:00"
     },
     "control": {
       "status": "pass",
@@ -607,6 +607,10 @@
         {
           "name": "Skip pictures the display cannot show",
           "state": "pending"
+        },
+        {
+          "name": "32-bit SSE2 math with four-byte caller stack alignment",
+          "state": "untested"
         }
       ]
     },

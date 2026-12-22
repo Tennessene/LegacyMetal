@@ -264,6 +264,7 @@ int test_enumeration(IDirectDraw *dd);
 int test_duplicate(IDirectDraw *dd,int project);
 int test_device2(IDirectDraw *dd,int project);
 int test_caps(IDirectDraw *dd,int project);
+int test_stack(IDirectDraw *dd);
 int test_virtual(HWND win,IDirectDraw *dd);
 int test_delayed_show(HWND win,IDirectDraw *dd);
 int test_modes(IDirectDraw *dd,int project);
@@ -286,7 +287,7 @@ static int control(HWND win) {
     CHECK(test_caps(dd,project));
     CHECK(test_device2(dd,project));
     CHECK(test_duplicate(dd,project));
-    if (project) CHECK(test_enumeration(dd));
+    if (project) CHECK(test_enumeration(dd) && test_stack(dd));
     CHECK(test_clipper(dll,win,project));
     if (!stress) CHECK(offscreen() && test_stretch(dd,project));
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};
