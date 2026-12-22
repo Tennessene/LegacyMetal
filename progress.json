@@ -1,98 +1,98 @@
 {
   "schema": 1,
-  "session": "Session 57 finished step 2 of Direct3D 9: vertex buffers, textures and fixed-function triangles pass pixel checks on CrossOver, stock Wine and Schnitzel's engine. Shaders and depth are next.",
+  "session": "Session 58 finished step 3 of Direct3D 9: shaders of models 1 to 3 are translated to Metal and give the expected colors on CrossOver, stock Wine and Schnitzel's engine. Depth, render targets and state blocks are next.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T16:20:46+00:00"
+      "recorded": "2026-12-22T16:43:10+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T16:07:19+00:00"
+      "recorded": "2026-12-22T16:41:58+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T16:07:19+00:00"
+      "recorded": "2026-12-22T16:41:58+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T16:13:58+00:00"
+      "recorded": "2026-12-22T16:40:38+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T16:13:58+00:00"
+      "recorded": "2026-12-22T16:40:38+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T16:13:58+00:00"
+      "recorded": "2026-12-22T16:40:38+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T16:13:58+00:00"
+      "recorded": "2026-12-22T16:40:38+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T16:13:58+00:00"
+      "recorded": "2026-12-22T16:40:38+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T16:13:58+00:00"
+      "recorded": "2026-12-22T16:40:38+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T16:13:58+00:00"
+      "recorded": "2026-12-22T16:40:38+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:07:36+00:00"
+      "recorded": "2026-12-22T16:34:47+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T16:12:54+00:00"
+      "recorded": "2026-12-22T16:39:32+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T16:19:26+00:00"
+      "recorded": "2026-12-22T16:41:39+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:08:11+00:00"
+      "recorded": "2026-12-22T16:35:20+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:07:29+00:00"
+      "recorded": "2026-12-22T16:34:39+00:00"
     },
     "stock-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T16:11:26+00:00"
+      "recorded": "2026-12-22T16:37:58+00:00"
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-22T16:12:18+00:00"
+      "recorded": "2026-12-22T16:38:55+00:00"
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:20:20+00:00"
+      "recorded": "2026-12-22T16:42:42+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:20:45+00:00"
+      "recorded": "2026-12-22T16:43:08+00:00"
     },
     "schnitzel-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:21:12+00:00"
+      "recorded": "2026-12-22T16:43:38+00:00"
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:19:44+00:00"
+      "recorded": "2026-12-22T16:42:04+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:19:47+00:00"
+      "recorded": "2026-12-22T16:42:08+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:19:51+00:00"
+      "recorded": "2026-12-22T16:42:11+00:00"
     }
   },
   "milestones": [
@@ -863,19 +863,19 @@
         },
         {
           "name": "Shader model 1",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Shader model 2",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Shader model 3",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Validate tokens and emit MSL",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Pipeline specialization and caching",
@@ -883,7 +883,9 @@
         },
         {
           "name": "Dynamic constants",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/compatibility.md",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Draw batching and observable flushes",
@@ -921,7 +923,9 @@
         },
         {
           "name": "Shader fixtures",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/compatibility.md",
+          "check": "crossover-d3d9"
         },
         {
           "name": "Multipass render-to-texture",

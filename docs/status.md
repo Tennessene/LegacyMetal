@@ -1,3 +1,11 @@
+# Session 58
+
+- Step 3 of the [Direct3D 9 plan](direct3d9.md) works. Shaders of models 1 to 3 are translated to Metal and [give the expected colors](compatibility.md#direct3d-9-shaders) on the three engines. The translator is ported from mtld3d, see [NOTICES.md](../NOTICES.md).
+- Passed `make test hosts test-ddraw` and all DirectDraw and Direct3D 9 suites, hidden and visible, on the three engines. The games were not rerun.
+- `make test` now also feeds damaged shaders to the translator under the address sanitizer. That found and fixed a crash.
+- No game can run yet. Depth buffers, automatic depth stencils and state blocks are missing, and many games also need several render targets, cube textures, sRGB and lighting.
+- Next, step 4, starting with depth and state blocks.
+
 # Session 57
 
 - Step 2 of the [Direct3D 9 plan](direct3d9.md) works. Buffers, vertex declarations, 2D textures and fixed-function draws [pass on the three engines](compatibility.md#direct3d-9-triangles-and-textures).

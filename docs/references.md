@@ -1,6 +1,6 @@
 # Source review
 
-Read-only references. No implementation source or binaries incorporated. Project distribution license remains open.
+The sources in this table are read-only references. The only borrowed code is listed in [NOTICES.md](../NOTICES.md). Project distribution license remains open.
 
 | Pinned source | License | Files and purpose |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Recheck individual file notices before any reuse. The diagnostic DLL uses its ow
 
 ## Similar projects
 
-Searched on December 21, 2026. The descriptions come from each project's own page. None was installed or tested.
+Searched on December 21, 2026. The descriptions come from each project's own page. None was installed or tested. The shader translator of mtld3d was ported on December 22, 2026, from commit c25b6c50.
 
 | Project | License | Covers | Notes |
 | --- | --- | --- | --- |

@@ -474,3 +474,13 @@ Step 2 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schni
 - 200,000 draws in 100 pictures cost about 0.7 microseconds each on [CrossOver](logs/d3d9/crossover-pace.log), including sending them to Metal. All of them used the same state, so this is a best case.
 - Draws with lighting, fog, sRGB, generated or transformed texture coordinates, bump mapping or colored borders are drawn without those and logged once. Lighting is on by default in Direct3D, so 3D scenes of fixed-function games will look wrong.
 - Untested are point sprites and point sizes, wireframe, lines, linear and anisotropic filtering, border and mirror-once addressing, specular, the TEMP register, separate alpha blending, half-float and packed vertex types, and shared vertex use from several threads.
+
+## Direct3D 9 shaders
+
+Step 3 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visible, on x86 and x64. The [translator](../shaders/dxso.h) is ported from mtld3d under its [zlib license](../NOTICES.md). No game has run yet.
+
+- The [shader probe](../tests/windows/d3d9/shader.h) assembles 44 pixel and 12 vertex shaders of models 1.1 to 3.0 with the runner's own d3dcompiler. One pixel of each is checked, within 3 of 255, against a color worked out by hand. One vertex and pixel shader pair is compiled from HLSL.
+- Shaders also work together with the fixed vertex and pixel pipelines, and model 3 values that share a register reach the right inputs.
+- Wine's own d3d9.dll gives the same colors except in four cases, on stock Wine and CrossOver. They are a predicate with different lanes, calls of subroutines in both stages, and a register shared by two values. LegacyMetal follows the documentation there. It was not compared with real Windows.
+- A test with 8 million damaged shaders under the address sanitizer passes. It first found a crash, which is fixed. `make test` runs 500,000.
+- Not written yet are textures in vertex shaders, depth output, several render targets, cube and volume textures, sRGB, fog, clip planes and point sprites. Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
