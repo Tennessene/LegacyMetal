@@ -1,0 +1,7 @@
+Halo 1.0.10 on CrossOver, window 800x600, assault rifle held on full automatic at the first checkpoint, December 22, 2026.
+Each line is a run. warm = most orange pixels in one frame at the barrel. cyan = pixels of the plasma weapon's glow, median.
+LegacyMetal-before frames=178 warm=22 cyan=39
+CrossOver-own frames=172 warm=4 cyan=242
+LegacyMetal-after frames=171 warm=69 cyan=231
+LegacyMetal-after,-particles-without-depth-test frames=93 warm=11 cyan=231
+Before: trace query of type 9 refused

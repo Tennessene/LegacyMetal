@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 61 ran the first Direct3D 9 game. Halo: Combat Evolved starts and plays into its first mission on CrossOver. Its pictures and speed have not been checked in detail.",
+  "session": "Session 62 added occlusion queries to Direct3D 9, which brings back the glows in Halo: Combat Evolved. The missing muzzle flash of its rifle is also missing with CrossOver's own Direct3D.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T17:52:13+00:00"
+      "recorded": "2026-12-22T18:07:02+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T17:08:15+00:00"
+      "recorded": "2026-12-22T18:04:08+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T17:08:15+00:00"
+      "recorded": "2026-12-22T18:04:08+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:08:34+00:00"
+      "recorded": "2026-12-22T18:08:00+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,11 +56,11 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:09:06+00:00"
+      "recorded": "2026-12-22T18:08:47+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:08:27+00:00"
+      "recorded": "2026-12-22T18:08:43+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -72,27 +72,27 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T17:51:44+00:00"
+      "recorded": "2026-12-22T18:06:34+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T17:52:12+00:00"
+      "recorded": "2026-12-22T18:07:00+00:00"
     },
     "schnitzel-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T17:52:42+00:00"
+      "recorded": "2026-12-22T18:07:34+00:00"
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:46:30+00:00"
+      "recorded": "2026-12-22T18:07:49+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:47:10+00:00"
+      "recorded": "2026-12-22T18:08:29+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:46:39+00:00"
+      "recorded": "2026-12-22T18:07:57+00:00"
     }
   },
   "milestones": [

@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen
 
-Session 61 ran the first Direct3D 9 game. Halo: Combat Evolved starts and plays into its first mission on CrossOver. Its pictures and speed have not been checked in detail.
+Session 62 added occlusion queries to Direct3D 9, which brings back the glows in Halo: Combat Evolved. The missing muzzle flash of its rifle is also missing with CrossOver's own Direct3D.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

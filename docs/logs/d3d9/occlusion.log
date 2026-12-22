@@ -1,0 +1,15 @@
+== cx hidden
+PASS occlusion queries
+PASS probe presents=34
+PASS occlusion queries
+PASS probe presents=34
+== sch hidden
+PASS occlusion queries
+PASS probe presents=34
+PASS occlusion queries
+PASS probe presents=34
+== stock hidden
+PASS occlusion queries
+PASS probe presents=34
+PASS occlusion queries
+PASS probe presents=34

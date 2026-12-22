@@ -492,7 +492,8 @@ The first part of step 4 of the [plan](direct3d9.md) runs on CrossOver, stock Wi
 - Every pixel is checked for the eight depth comparisons, hidden surfaces, partial depth clears, stencil marks, two-sided stencil, depth from a pixel shader, depth bias, and two render targets with their own color masks.
 - One pixel is checked for four float formats, sRGB on reading and writing, linear and exponential fog by depth, linear fog by vertex and by distance.
 - State blocks of all states, recorded blocks, automatic depth buffers with Reset, event queries and cursors pass. The cursor's look on screen was not checked. State blocks for only the vertex or pixel side are untested.
-- An event query always answers at once. Occlusion queries are refused, which programs have to allow for.
+- An event query always answers at once.
+- Occlusion queries give the [exact number of pixels](logs/d3d9/occlusion.log). Checked are hidden parts, draws that write nothing, two queries that overlap, a clear and a read in between, 150 queries in a row, and one released while it counts. Wine's and CrossOver's own d3d9.dll return an old number for the overlapping ones. Counts across a change of render target are untested, and other kinds of queries are refused.
 - Depth buffers use 32-bit floats for every format. Depth textures, for shadow maps, are refused.
 - Missing for many games are lighting, multisampling, calls from several threads and GetDC on surfaces.
 
@@ -511,9 +512,11 @@ They run on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visib
 The first real Direct3D 9 game. On December 22, 2026 it started on CrossOver with LegacyMetal at the first try, in a window of 800x600. The owner played into the first mission and reported that it works pretty well.
 
 - The menu, the level and the display in the game were drawn by LegacyMetal. The process had only the project's d3d9.dll loaded. Wine's wined3d was loaded as well. Halo also names DirectDraw, which would explain it.
-- One [call was unsupported](logs/halo/first-start.log), SetSoftwareVertexProcessing. It is supported now, but Halo has not been started with that build.
-- Reported fault, not confirmed or explained yet: the muzzle flash of the assault rifle is missing, and alien blood may be too.
-- Not checked yet are the exact pictures, a comparison with another Direct3D 9, speed, fullscreen, other missions, long play, and stock Wine and Schnitzel's engine.
+- One [call was unsupported](logs/halo/first-start.log), SetSoftwareVertexProcessing. It is supported now, and later runs logged nothing as unsupported.
+- The owner missed a muzzle flash on the assault rifle. A held trigger was [recorded at about 30 frames per second](logs/halo/muzzle-flash.log) on LegacyMetal and on CrossOver's own Direct3D. Both show sparks, smoke and light on the floor, and neither shows a flash at the barrel. Drawing the particles without a depth test uncovered none behind the rifle. Halo most likely draws none here. Why is not known, and real Windows was not available to compare.
+- The same pictures showed that glows were missing. Halo asks for occlusion queries before it draws them, and LegacyMetal refused. With them the glow of a plasma weapon on the floor covers 231 pixels, before 39, and 242 with CrossOver's own Direct3D.
+- Alien blood may be missing as well. This was reported and has not been checked.
+- Not checked yet are the exact pictures, other scenes against another Direct3D 9, speed, fullscreen, other missions, long play, and stock Wine and Schnitzel's engine.
 - The retail disc uses SafeDisc, which is not worked around here. The official patch 1.0.10 is needed. Bungie's download is gone. The copy on archive.org has a valid signature of Bungie Inc. from May 2014 and SHA-256 88979f960a2c4e37218c2b1f3ed9a25773d7da487459fc1956a7142689d1d5a7.
 - The installer needs mfc42.dll from Microsoft's Visual C++ 6 runtime in the bottle.
 - The owner has to enter the product key and accept the license.
