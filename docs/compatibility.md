@@ -265,3 +265,21 @@ StarCraft rewrites the whole screen for each update, so 308,224 bytes upload eac
 The [native ARM64 test](logs/shape/native.log) checks box sizes for eight mode and client combinations. In all five formats it verifies bars that replace an earlier full picture, retained reads and a client that shrinks past the box. Hidden [x86](logs/shape/private-i386.log) and [x64](logs/shape/private-x86_64.log), visible [x86](logs/shape/ddraw-i386.log) and [x64](logs/shape/ddraw-x86_64.log) and activation [x86](logs/shape/activation-i386.log) and [x64](logs/shape/activation-x86_64.log) probes verified every pixel, including the bars. See the [import audit](logs/shape/imports.log).
 
 The StarCraft demo then ran from the menu into the tutorial map at 4:3 on the 1470×956 desktop. A click at mode position 220,160 selected the Command Center drawn there, and the game exited cleanly. That run was checked by eye from window captures, without pixel verification.
+
+## StarCraft call timing
+
+A timing DLL measured each DirectDraw call the demo made in the tutorial map, with the pointer idle, moving and scrolling the map for about eight seconds each. The game window stayed in front. See the [full tables](logs/pacing/starcraft-timing.log).
+
+| In the idle phase | Before | After, two runs |
+| --- | ---: | ---: |
+| Median screen unlock | 16.38 ms | 0.04 ms |
+| Share of time inside unlock | 90% | 2% and 15% |
+| Screen updates per second | 57 | 165 and 155 |
+| Palette updates per second | 3.2 | 12.5 and 11.5 |
+| Game processor time over 20 s | 3.9 s | 17.7 s and 15.9 s |
+
+Before the change every unlock waited for the display refresh. That also slowed the palette animation, so the game itself was being held back. Direct writes now skip the wait and flips keep it. Some calls still take up to one refresh. The game no longer sleeps inside the wait, so it uses far more processor time. How much of that is the game's own loop is unknown.
+
+CrossOver's builtin DirectDraw loaded WineD3D and the macOS OpenGL engine. Its locks also waited about 16.6 ms and the game used 20.7 s of processor time over 20 s. Its window was black in the virtual desktop used to protect the real display mode, so those numbers do not support a performance claim. A second builtin run did not exit and was closed.
+
+Hidden, visible and activation probes passed on [x86](logs/pacing/ddraw-i386.log) and [x64](logs/pacing/ddraw-x86_64.log). The [first visible attempt](logs/pacing/first-visible-attempt.log) lost its first Stage 0 timestamp while the leftover builtin game was still running. The rerun passed after closing it.

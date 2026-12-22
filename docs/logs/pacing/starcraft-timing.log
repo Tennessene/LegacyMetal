@@ -1,0 +1,78 @@
+# Before: LegacyMetal at 68cd3f8. Game CPU 3.89 s over 20 s.
+idle    Lock                    56.7/s  median   0.006 ms  p99   0.012  max   0.034  busy   0.0%
+idle    SetEntries               3.2/s  median  16.425 ms  p99  16.715  max  16.715  busy   5.3%
+idle    Unlock                  56.7/s  median  16.381 ms  p99  16.774  max  35.210  busy  90.3%
+idle    time between updates   median  16.659 ms  p99  50.042  max  50.180
+pointer Lock                    55.5/s  median   0.007 ms  p99   0.018  max   0.033  busy   0.0%
+pointer SetEntries               4.5/s  median  16.454 ms  p99  16.692  max  16.692  busy   7.2%
+pointer Unlock                  55.5/s  median  15.928 ms  p99  16.746  max  17.325  busy  87.6%
+pointer time between updates   median  16.663 ms  p99  50.019  max  50.099
+scroll  Lock                    57.1/s  median   0.006 ms  p99   0.011  max   0.014  busy   0.0%
+scroll  SetEntries               2.7/s  median  16.436 ms  p99  36.679  max  36.679  busy   4.6%
+scroll  Unlock                  57.1/s  median  16.228 ms  p99  16.625  max  17.228  busy  90.3%
+scroll  time between updates   median  16.663 ms  p99  50.001  max  71.761
+
+# After, run 1
+cpu 0:24.44 -> 0:42.14 over 20 s
+idle    Lock                   164.9/s  median   0.001 ms  p99   0.002  max   0.002  busy   0.0%
+idle    SetEntries              12.5/s  median   0.030 ms  p99   4.422  max   4.422  busy   0.2%
+idle    Unlock                 164.9/s  median   0.039 ms  p99   2.507  max   4.833  busy   2.4%
+idle    time between updates   median   7.324 ms  p99  11.222  max  29.311
+pointer Lock                   184.7/s  median   0.001 ms  p99   0.001  max   0.011  busy   0.0%
+pointer SetEntries              11.4/s  median   0.032 ms  p99  14.368  max  20.378  busy   2.0%
+pointer Unlock                 184.7/s  median   0.043 ms  p99  15.018  max  20.936  busy  23.0%
+pointer time between updates   median   4.011 ms  p99  20.233  max  22.010
+scroll  Lock                   260.3/s  median   0.001 ms  p99   0.002  max   0.007  busy   0.0%
+scroll  SetEntries              12.5/s  median   0.031 ms  p99   4.088  max   4.088  busy   0.5%
+scroll  Unlock                 260.3/s  median   0.046 ms  p99   4.032  max   7.463  busy   8.6%
+scroll  time between updates   median   0.389 ms  p99  15.914  max  19.488
+
+# After, run 2
+cpu   0:24.60 ->   0:40.46 over 20 s
+idle    Lock                   154.7/s  median   0.001 ms  p99   0.004  max   0.009  busy   0.0%
+idle    SetEntries              11.5/s  median   0.029 ms  p99  16.436  max  16.436  busy   1.3%
+idle    Unlock                 154.7/s  median   0.040 ms  p99  16.527  max  29.209  busy  15.3%
+idle    time between updates   median   7.162 ms  p99  16.675  max  33.007
+pointer Lock                   187.1/s  median   0.001 ms  p99   0.001  max   0.006  busy   0.0%
+pointer SetEntries              11.7/s  median   0.031 ms  p99  14.676  max  15.523  busy   1.7%
+pointer Unlock                 187.1/s  median   0.043 ms  p99  13.726  max  20.238  busy  22.5%
+pointer time between updates   median   3.936 ms  p99  17.294  max  21.540
+scroll  Lock                   247.7/s  median   0.001 ms  p99   0.007  max   0.017  busy   0.0%
+scroll  SetEntries              11.0/s  median   0.041 ms  p99   6.363  max   6.363  busy   1.3%
+scroll  Unlock                 247.7/s  median   0.571 ms  p99   5.699  max  19.050  busy  39.7%
+scroll  time between updates   median   3.265 ms  p99  11.095  max  20.084
+
+# CrossOver builtin through WineD3D in a virtual desktop. The window was black, so this is not a valid comparison.
+cpu 0:30.04 -> 0:50.72 over 20 s
+idle    Lock                    58.6/s  median  16.585 ms  p99  16.688  max  29.841  busy  92.8%
+idle    SetEntries               3.5/s  median  16.600 ms  p99  16.771  max  16.771  busy   5.5%
+idle    Unlock                  58.6/s  median   0.010 ms  p99   0.046  max   0.963  busy   0.1%
+idle    time between updates   median  16.663 ms  p99  50.068  max  50.105
+pointer Lock                    61.1/s  median  16.468 ms  p99  16.718  max  16.752  busy  90.1%
+pointer SetEntries               5.1/s  median  16.572 ms  p99  17.397  max  17.397  busy   7.9%
+pointer Unlock                  61.1/s  median   0.011 ms  p99   0.032  max   0.044  busy   0.1%
+pointer time between updates   median  16.660 ms  p99  50.044  max  50.215
+scroll  Lock                    63.2/s  median  16.533 ms  p99  16.680  max  25.687  busy  94.3%
+scroll  SetEntries               2.7/s  median  16.619 ms  p99  16.756  max  16.756  busy   4.5%
+scroll  Unlock                  63.2/s  median   0.012 ms  p99   0.024  max   0.041  busy   0.1%
+scroll  time between updates   median  16.662 ms  p99  50.046  max  50.173
+
+# Modules loaded in the builtin run
+ddraw.dll
+libMoltenVK.dylib
+opengl32.dll
+opengl32.so
+wined3d.dll
+AppleMetalOpenGLRenderer
+AppleMetalOpenGLRenderer.aot
+AppleMetalOpenGLRenderer.bundle
+GLEngine
+GLEngine.bundle
+libGL.dylib
+libGLImage.dylib
+libGLProgrammability.dylib
+libGLU.dylib
+libMoltenVK.dylib
+libMoltenVK.dylib.aot
+opengl32.so
+opengl32.so.aot

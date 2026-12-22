@@ -184,3 +184,9 @@ The desktop keeps its resolution in a logical mode, so a game sees pointer posit
 Version 7 lets a full draw name a destination box. The host scales the whole source into the box and clears the rest of the client to black. A zero box still means the whole client, so windowed games are unaffected. The PE computes the largest centered box with the mode's shape. Pixels count as square except in 320×200 and 640×400, which filled a 4:3 monitor. Rebuild the PE and host together.
 
 The pointer stays confined to the mode's area as before, so its mapping does not depend on the bars. Verification checks the bars as well as the picture. The logged first color is the first picture pixel.
+
+### Display pacing
+
+Version 8 marks frames that come from Flip. Those follow the display refresh. Locks, blits, fills and palette edits on a visible surface never waited for it on period hardware, so the host turns display sync off for them and a newer picture may replace one that was not shown yet. Verification keeps sync on because it needs a timestamp for every frame. Its passing runs therefore cover pixels, not this pacing. Games that want the refresh call WaitForVerticalBlank.
+
+`tools/timing` holds a DLL that sits between a game and any DirectDraw implementation and logs the duration of each call. It is a test tool and is not part of the runtime.

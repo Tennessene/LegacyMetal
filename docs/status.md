@@ -1,6 +1,8 @@
-# Session 38
+# Session 39
 
-[Picture shape](compatibility.md#picture-shape) is preserved in logical modes through bridge v7. StarCraft shows at 4:3 with black bars. The notes below also cover session 37.
+Direct screen writes skip the display refresh through bridge v8. The notes below also cover sessions 37 and 38.
+
+[Picture shape](compatibility.md#picture-shape) is preserved in logical modes. StarCraft shows at 4:3 with black bars.
 
 [Game startup calls](compatibility.md#game-startup-calls) passed on CrossOver x86 and x64. The [order of work](../PLAN.md#order-of-work) now follows real games.
 
@@ -8,7 +10,9 @@
 - [StarCraft shareware 1.01](compatibility.md#starcraft-shareware-101) runs from the title screen into a map and exits cleanly. 6,055 frames matched exactly.
 - The game exposed wrong pointer positions in logical modes. The pointer is now confined to the mode's area.
 - The first [visible x64 run](logs/shape/first-visible-attempt.log) failed once while waiting for a window to minimize. An immediate rerun passed, as did the same step on x86 and in the activation suite. The cause is unknown.
-- Next, measure game speed. Each unlock of the primary presents a frame, about 100 per second here, and may wait for the display.
+- [StarCraft call timing](compatibility.md#starcraft-call-timing) showed every screen write waiting for the display and slowing the game. Direct writes no longer wait. Flips still do.
+- The game now submits 150 to 260 updates per second, more than the display can show, and uses most of a processor core. Next, find out how much of that is LegacyMetal and skip pictures that cannot be shown.
+- There is still no valid WineD3D comparison. The builtin window was black in a virtual desktop.
 - The visible system cursor does not line up with a scaled logical mode. StarCraft draws its own.
 - Vertical blank timing is simulated. It has the right rate and no fixed phase to the display. DDSCL_MULTITHREADED remains unsupported.
 - [Bounded uploads](compatibility.md#bounded-source-uploads) from session 36 still copy the full source after GDI writes and flips. Improve this only if a game profile shows the cost. A game that writes outside its locked rectangle could show stale pixels.
@@ -18,7 +22,7 @@
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
-- Rebuild the PE and host together for bridge v7. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
+- Rebuild the PE and host together for bridge v8. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
 
 ## Next game test
 

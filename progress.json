@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "session": "Session 38 keeps the 4:3 shape of old display modes with black bars, verified on CrossOver x86 and x64 and seen in the StarCraft demo. One visible x64 run failed at a minimize step and passed on rerun. Game speed is unmeasured.",
+  "session": "Session 39 timed every DirectDraw call in the StarCraft demo and removed a display wait from direct screen writes, cutting a typical write from 16.4 ms to 0.04 ms. The game now uses more processor time. A valid WineD3D comparison is still missing.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T03:16:12+00:00"
+      "recorded": "2026-12-22T03:31:28+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T03:13:20+00:00"
+      "recorded": "2026-12-22T03:26:55+00:00"
     },
     "export": {
       "status": "pass",
@@ -16,39 +16,39 @@
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T03:17:09+00:00"
+      "recorded": "2026-12-22T03:32:25+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T03:17:09+00:00"
+      "recorded": "2026-12-22T03:32:25+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T03:17:09+00:00"
+      "recorded": "2026-12-22T03:32:25+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T03:17:09+00:00"
+      "recorded": "2026-12-22T03:32:25+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T03:17:09+00:00"
+      "recorded": "2026-12-22T03:32:25+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T03:17:09+00:00"
+      "recorded": "2026-12-22T03:32:25+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T03:17:09+00:00"
+      "recorded": "2026-12-22T03:32:25+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T03:13:35+00:00"
+      "recorded": "2026-12-22T03:30:28+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T03:16:06+00:00"
+      "recorded": "2026-12-22T03:31:16+00:00"
     }
   },
   "milestones": [
@@ -598,6 +598,15 @@
           "state": "done",
           "evidence": "docs/logs/shape/ddraw-i386.log",
           "check": "ddraw-i386"
+        },
+        {
+          "name": "Direct screen writes without a display wait",
+          "state": "done",
+          "evidence": "docs/logs/pacing/starcraft-timing.log"
+        },
+        {
+          "name": "Skip pictures the display cannot show",
+          "state": "pending"
         }
       ]
     },
