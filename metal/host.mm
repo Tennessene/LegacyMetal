@@ -51,18 +51,6 @@ static bool check() {
     return true;
 }
 
-// Any view can need its picture confirmed again after a pause.
-static void resumeView(id<MTLTexture> (^last)(void)) {
-#ifdef __x86_64__
-    static double previous;
-    double now = CACurrentMediaTime();
-    bool paused = view && previous && now-previous > 0.5;
-    previous = now;
-    if (paused) primeView(layer,last ? last() : nil);
-#else
-    (void)last;
-#endif
-}
 static void sizeDrawable(unsigned width, unsigned height) {
     CGSize size = CGSizeMake(width,height);
     if (CGSizeEqualToSize(size,layer.drawableSize)) return;
@@ -72,12 +60,28 @@ static void sizeDrawable(unsigned width, unsigned height) {
     [CATransaction flush];
     placeView(size,layer);
 }
+// The view was just attached or had a pause, so macOS may not show the next picture.
+static void resumeView(unsigned width, unsigned height, id<MTLTexture> (^last)(void)) {
+#ifdef __x86_64__
+    static double previous;
+    double now = CACurrentMediaTime();
+    bool paused = view && ((previous && now-previous > 0.5) || newView);
+    previous = now;
+    if (view && newView) sizeDrawable(width,height);
+    newView = false;
+    if (paused) primeView(layer,last ? last() : nil);
+#else
+    (void)width;
+    (void)height;
+    (void)last;
+#endif
+}
 
 static bool present(Request *r) {
     unsigned w = r->width, h = r->height;
     if (!queue || !r->hwnd || !w || !h || w>4096 || h>4096) return false;
     if (!attachView(r->hwnd,device)) return false;
-    resumeView(nil);
+    resumeView(w,h,nil);
     sizeDrawable(w,h);
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width != w || drawable.texture.height != h) return false;

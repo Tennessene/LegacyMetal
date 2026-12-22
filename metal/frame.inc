@@ -495,7 +495,7 @@ static bool submitFrame(Frame *f) {
     if (shapeChanged) applyShape();
     if (f->op==LM_READ) return readPrimary(f);
     bool framebufferOnly = !f->verify && f->op==LM_BLIT;
-    resumeView(^{ return lastPicture(*f); });
+    resumeView(f->width,f->height,^{ return lastPicture(*f); });
     sizeDrawable(f->width,f->height);
     if (layer.framebufferOnly != framebufferOnly) layer.framebufferOnly = framebufferOnly;
     // Verification needs a timestamp for every frame, so nothing may be replaced.

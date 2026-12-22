@@ -239,6 +239,7 @@ static void closeView() {
 }
 
 
+static bool newView; // Attached and not shown yet. Our own views are primed when they are placed.
 static bool attachView(uint32_t hwnd, id<MTLDevice> device) {
 #ifndef __x86_64__
     // The ARM64 runner ABI must be verified before dereferencing a private table.
@@ -274,6 +275,7 @@ static bool attachView(uint32_t hwnd, id<MTLDevice> device) {
             return false;
         }
         owner = hwnd;
+        newView = !ownView;
     }
     if (owner != hwnd) return false;
     return true;

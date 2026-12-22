@@ -400,7 +400,7 @@ static id<CAMetalDrawable> drawableFor(const GpuPresent &p, uint32_t hwnd, bool 
     if (view && owner!=hwnd) closeView();
     if (!attachView(hwnd,device)) return nil;
     // The new picture itself stands in while macOS confirms the view again.
-    resumeView(^id<MTLTexture>{
+    resumeView(p.width,p.height,^id<MTLTexture>{
         auto copy = gpuTarget(p.width,p.height);
         return copy && showPicture(p,source,copy) && finishWork() && startWork() ? copy : nil;
     });
