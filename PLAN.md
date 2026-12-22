@@ -13,7 +13,7 @@ Leave the user's DXMT setup for D3D10/11 and D3DMetal 4 setup for D3D12 intact. 
 Real games decide what comes next. Sessions 1 to 36 built features from the API lists without running a game. From session 37 this order replaces the older sequencing notes.
 
 1. **Run original StarCraft** in a disposable bottle, from the title screen into a map. Done with the 1.01 shareware demo in session 37. The full game remains untested.
-2. **Fix what it hits.** Turn every failure into a small probe before fixing it. Pointer positions are fixed. The 4:3 picture shape and measured game speed come next.
+2. **Fix what it hits.** Turn every failure into a small probe before fixing it. Pointer positions and the 4:3 picture shape are fixed. Measured game speed comes next.
 3. **Launch it through Schnitzel** with a disposable Pfanne and a reversible per-game install, since that is how this will ship.
 4. **Run a second DirectDraw game** that uses newer interfaces. Add DirectDraw 4 and 7 and the matching surfaces for it.
 5. **Finish Stage 1 exit tests**, then continue with D3D9, D3D8, early Direct3D and Glide in the milestone order. Pick a game before starting each stage and implement what it calls first.

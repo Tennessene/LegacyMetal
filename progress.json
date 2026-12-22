@@ -1,54 +1,54 @@
 {
   "schema": 1,
-  "session": "Session 37 ran its first real game. The StarCraft shareware demo plays from the title screen into a map on CrossOver, and 6,055 checked frames matched exactly. The session also added common startup calls and vertical blank timing and fixed pointer positions in logical modes.",
+  "session": "Session 38 keeps the 4:3 shape of old display modes with black bars, verified on CrossOver x86 and x64 and seen in the StarCraft demo. One visible x64 run failed at a minimize step and passed on rerun. Game speed is unmeasured.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T03:10:38+00:00"
+      "recorded": "2026-12-22T03:16:12+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T03:10:38+00:00"
+      "recorded": "2026-12-22T03:13:20+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T03:05:23+00:00"
+      "recorded": "2026-12-22T03:12:52+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T03:09:42+00:00"
+      "recorded": "2026-12-22T03:17:09+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T03:09:42+00:00"
+      "recorded": "2026-12-22T03:17:09+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T03:09:42+00:00"
+      "recorded": "2026-12-22T03:17:09+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T03:09:42+00:00"
+      "recorded": "2026-12-22T03:17:09+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T03:09:42+00:00"
+      "recorded": "2026-12-22T03:17:09+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T03:09:42+00:00"
+      "recorded": "2026-12-22T03:17:09+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T03:09:42+00:00"
+      "recorded": "2026-12-22T03:17:09+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T03:05:43+00:00"
+      "recorded": "2026-12-22T03:13:35+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T03:10:38+00:00"
+      "recorded": "2026-12-22T03:16:06+00:00"
     }
   },
   "milestones": [
@@ -595,7 +595,9 @@
         },
         {
           "name": "Preserve the picture shape of logical display modes",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/shape/ddraw-i386.log",
+          "check": "ddraw-i386"
         }
       ]
     },

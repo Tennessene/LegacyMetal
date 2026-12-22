@@ -178,3 +178,9 @@ Rejected flags and descriptions at the main entry points print one line per call
 ### Pointer area in logical modes
 
 The desktop keeps its resolution in a logical mode, so a game sees pointer positions outside the mode it requested. After each published frame, the foreground window's pointer is confined to the mode's rectangle at the client origin. A smaller region set by the game is left alone. Windows drops the limit on activation changes and the next frame restores it. Leaving the mode clears it. This suits games that draw their own cursor. A visible system cursor would not line up with the scaled picture, and a mode larger than the desktop cannot be fully reached.
+
+### Picture shape in logical modes
+
+Version 7 lets a full draw name a destination box. The host scales the whole source into the box and clears the rest of the client to black. A zero box still means the whole client, so windowed games are unaffected. The PE computes the largest centered box with the mode's shape. Pixels count as square except in 320×200 and 640×400, which filled a 4:3 monitor. Rebuild the PE and host together.
+
+The pointer stays confined to the mode's area as before, so its mapping does not depend on the bars. Verification checks the bars as well as the picture. The logged first color is the first picture pixel.

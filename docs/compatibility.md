@@ -258,4 +258,10 @@ A [run with private Metal targets](logs/starcraft/verified.log) compared 6,055 f
 
 The game reads pointer positions as 640×480 pixels while the desktop is 1470×956. The pointer moved too fast and reached dead zones. The runtime now confines it to the mode's area. The clip region was confirmed in the game, and the [visible x86](logs/starcraft/ddraw-i386.log) and [x64](logs/starcraft/ddraw-x86_64.log) probes check the limits.
 
-StarCraft rewrites the whole screen for each update, so 308,224 bytes upload each time. Bounded uploads do not help it. It submitted about 100 updates per second during verification. Game speed and frame rate were not measured, and there is no WineD3D comparison. The picture fills the display without preserving its 4:3 shape. Sound, movies, multiplayer, longer play and the full 1.16.1 game are untested.
+StarCraft rewrites the whole screen for each update, so 308,224 bytes upload each time. Bounded uploads do not help it. It submitted about 100 updates per second during verification. Game speed and frame rate were not measured, and there is no WineD3D comparison. That run stretched the picture across the display. Sound, movies, multiplayer, longer play and the full 1.16.1 game are untested.
+
+## Picture shape
+
+The [native ARM64 test](logs/shape/native.log) checks box sizes for eight mode and client combinations. In all five formats it verifies bars that replace an earlier full picture, retained reads and a client that shrinks past the box. Hidden [x86](logs/shape/private-i386.log) and [x64](logs/shape/private-x86_64.log), visible [x86](logs/shape/ddraw-i386.log) and [x64](logs/shape/ddraw-x86_64.log) and activation [x86](logs/shape/activation-i386.log) and [x64](logs/shape/activation-x86_64.log) probes verified every pixel, including the bars. See the [import audit](logs/shape/imports.log).
+
+The StarCraft demo then ran from the menu into the tutorial map at 4:3 on the 1470×956 desktop. A click at mode position 220,160 selected the Command Center drawn there, and the game exited cleanly. That run was checked by eye from window captures, without pixel verification.

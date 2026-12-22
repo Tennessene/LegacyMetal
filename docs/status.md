@@ -1,11 +1,14 @@
-# Session 37
+# Session 38
+
+[Picture shape](compatibility.md#picture-shape) is preserved in logical modes through bridge v7. StarCraft shows at 4:3 with black bars. The notes below also cover session 37.
 
 [Game startup calls](compatibility.md#game-startup-calls) passed on CrossOver x86 and x64. The [order of work](../PLAN.md#order-of-work) now follows real games.
 
 - Passed `make test hosts test-ddraw`, `make windows`, `make crossover-offscreen`, `make crossover`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
 - [StarCraft shareware 1.01](compatibility.md#starcraft-shareware-101) runs from the title screen into a map and exits cleanly. 6,055 frames matched exactly.
 - The game exposed wrong pointer positions in logical modes. The pointer is now confined to the mode's area.
-- Next, keep the 4:3 picture shape instead of stretching it, then measure game speed. Each unlock of the primary presents a frame, about 100 per second here, and may wait for the display.
+- The first [visible x64 run](logs/shape/first-visible-attempt.log) failed once while waiting for a window to minimize. An immediate rerun passed, as did the same step on x86 and in the activation suite. The cause is unknown.
+- Next, measure game speed. Each unlock of the primary presents a frame, about 100 per second here, and may wait for the display.
 - The visible system cursor does not line up with a scaled logical mode. StarCraft draws its own.
 - Vertical blank timing is simulated. It has the right rate and no fixed phase to the display. DDSCL_MULTITHREADED remains unsupported.
 - [Bounded uploads](compatibility.md#bounded-source-uploads) from session 36 still copy the full source after GDI writes and flips. Improve this only if a game profile shows the cost. A game that writes outside its locked rectangle could show stale pixels.
@@ -15,10 +18,10 @@
 - Release the logical primary before changing modes. Only the default adapter is exposed. The host supports one active window.
 - Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
-- Rebuild the PE and host together for bridge v6. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
+- Rebuild the PE and host together for bridge v7. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
 
 ## Next game test
 
-StarCraft shareware again, after the picture shape fix. Play a full mission by hand and watch pointer feel, scrolling speed, sound, movies and switching apps. Then launch it through Schnitzel in a disposable Pfanne. The full 1.16.1 game needs the owner's copy.
+StarCraft shareware again. Play a full mission by hand and watch pointer feel, scrolling speed, sound, movies and switching apps. Then launch it through Schnitzel in a disposable Pfanne. The full 1.16.1 game needs the owner's copy.
 
 Game files stay in the disposable bottle and are never committed. Verification needs a visible window. Use the private-target host when another app may cover the game.
