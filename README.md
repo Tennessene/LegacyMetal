@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
 
-Session 35 verified Metal upload reuse after primary readback, independent palettes on shared indexed surfaces and GDI writes through packed duplicates on CrossOver x86 and x64. Source writes still invalidate the entire upload.
+Session 35 verified Metal upload reuse after primary readback, independent palettes on shared indexed surfaces and GDI writes through packed duplicates on CrossOver x86 and x64. Source writes still invalidate the entire upload. Added a Claude Code handoff in HANDOFF.md.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

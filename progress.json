@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 35 verified Metal upload reuse after primary readback, independent palettes on shared indexed surfaces and GDI writes through packed duplicates on CrossOver x86 and x64. Source writes still invalidate the entire upload.",
+  "session": "Session 35 verified Metal upload reuse after primary readback, independent palettes on shared indexed surfaces and GDI writes through packed duplicates on CrossOver x86 and x64. Source writes still invalidate the entire upload. Added a Claude Code handoff in HANDOFF.md.",
   "tests": {
     "native": {
       "status": "pass",
