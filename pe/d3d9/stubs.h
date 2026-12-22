@@ -219,3 +219,15 @@ struct Direct3DPixelShader9Stubs : IDirect3DPixelShader9 {
     HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DPixelShader9::GetDevice"); return D3DERR_INVALIDCALL; }
     HRESULT WINAPI GetFunction(void*,UINT*) override { missing("Direct3DPixelShader9::GetFunction"); return D3DERR_INVALIDCALL; }
 };
+struct Direct3DStateBlock9Stubs : IDirect3DStateBlock9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DStateBlock9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI Capture() override { missing("Direct3DStateBlock9::Capture"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI Apply() override { missing("Direct3DStateBlock9::Apply"); return D3DERR_INVALIDCALL; }
+};
+struct Direct3DQuery9Stubs : IDirect3DQuery9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DQuery9::GetDevice"); return D3DERR_INVALIDCALL; }
+    D3DQUERYTYPE WINAPI GetType() override { missing("Direct3DQuery9::GetType"); return {}; }
+    DWORD WINAPI GetDataSize() override { missing("Direct3DQuery9::GetDataSize"); return {}; }
+    HRESULT WINAPI Issue(DWORD) override { missing("Direct3DQuery9::Issue"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetData(void*,DWORD,DWORD) override { missing("Direct3DQuery9::GetData"); return D3DERR_INVALIDCALL; }
+};

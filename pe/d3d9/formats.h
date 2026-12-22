@@ -4,7 +4,7 @@
 struct Format {
     D3DFORMAT name;
     uint32_t gpu;
-    bool opaque, display, target; // Usable for the display mode and for drawing into
+    bool opaque, display, target, depth=false; // Usable for the display mode, for drawing into and as a depth buffer
 };
 static constexpr Format formats[]={
     {D3DFMT_X8R8G8B8,GPU_BGRX8,true,true,true},
@@ -13,6 +13,21 @@ static constexpr Format formats[]={
     {D3DFMT_X1R5G5B5,GPU_BGR5X1,true,true,true},
     {D3DFMT_A1R5G5B5,GPU_BGR5A1,false,false,true},
     {D3DFMT_A2R10G10B10,GPU_BGR10A2,false,true,true},
+    {D3DFMT_A8B8G8R8,GPU_RGBA8,false,false,true},
+    {D3DFMT_X8B8G8R8,GPU_RGBX8,true,false,true},
+    {D3DFMT_G16R16,GPU_RG16,false,false,true},
+    {D3DFMT_A16B16G16R16,GPU_RGBA16,false,false,true},
+    {D3DFMT_R16F,GPU_R16F,false,false,true},
+    {D3DFMT_G16R16F,GPU_RG16F,false,false,true},
+    {D3DFMT_A16B16G16R16F,GPU_RGBA16F,false,false,true},
+    {D3DFMT_R32F,GPU_R32F,false,false,true},
+    {D3DFMT_G32R32F,GPU_RG32F,false,false,true},
+    {D3DFMT_A32B32G32R32F,GPU_RGBA32F,false,false,true},
+    // Metal has one precision for all of them, at least as fine as asked for.
+    {D3DFMT_D16,GPU_DEPTH,false,false,false,true},
+    {D3DFMT_D32,GPU_DEPTH,false,false,false,true},
+    {D3DFMT_D24X8,GPU_DEPTH,false,false,false,true},
+    {D3DFMT_D24S8,GPU_DEPTH_STENCIL,false,false,false,true},
     {D3DFMT_A4R4G4B4,GPU_BGRA4,false,false,false},
     {D3DFMT_X4R4G4B4,GPU_BGRX4,true,false,false},
     {D3DFMT_A8,GPU_A8,false,false,false},
@@ -28,6 +43,7 @@ static const Format *findFormat(D3DFORMAT name) {
     for (auto &f : formats) if (f.name==name) return &f;
     return nullptr;
 }
+static bool backFormat(const Format *f) { return f && f->gpu<=GPU_BGR10A2; }
 // The back buffer may add alpha to the display format, but not change its layout.
 static bool fitsDisplay(D3DFORMAT display,D3DFORMAT back) {
     if (display==back) return true;

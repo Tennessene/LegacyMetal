@@ -204,12 +204,18 @@ struct Direct3D final : Direct3D9Stubs {
         if (windowed && back==D3DFMT_UNKNOWN) back=display;
         // A window converts to the desktop's format while it is shown.
         auto b=findFormat(back);
-        return d && d->display && b && b->target && (windowed || fitsDisplay(display,back)) ? D3D_OK : D3DERR_NOTAVAILABLE;
+        return d && d->display && backFormat(b) && (windowed || fitsDisplay(display,back)) ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
     HRESULT WINAPI CheckDeviceFormat(UINT adapter,D3DDEVTYPE type,D3DFORMAT display,DWORD usage,D3DRESOURCETYPE kind,D3DFORMAT format) override {
         if (adapter || !findFormat(display)) return D3DERR_INVALIDCALL;
         // Depth buffers, cubes and volumes come with later steps.
         auto f=findFormat(format);
+        if (f && f->depth) return type==D3DDEVTYPE_HAL && kind==D3DRTYPE_SURFACE && usage==D3DUSAGE_DEPTHSTENCIL ? D3D_OK : D3DERR_NOTAVAILABLE;
+        const bool wide=f && (f->gpu==GPU_R32F || f->gpu==GPU_RG32F || f->gpu==GPU_RGBA32F);
+        if (wide && (usage & D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING)) return D3DERR_NOTAVAILABLE;
+        if ((usage & (D3DUSAGE_QUERY_SRGBREAD|D3DUSAGE_QUERY_SRGBWRITE)) && f && f->gpu>GPU_BGRX8 && f->gpu!=GPU_RGBA8 && f->gpu!=GPU_RGBX8 &&
+            f->gpu<GPU_BC1) return D3DERR_NOTAVAILABLE;
+        usage&=~(D3DUSAGE_QUERY_SRGBREAD|D3DUSAGE_QUERY_SRGBWRITE);
         const DWORD target=D3DUSAGE_RENDERTARGET|D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
         const bool possible=kind==D3DRTYPE_SURFACE ? !(usage & ~target) :
             kind==D3DRTYPE_TEXTURE && !(usage & ~(target|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP|D3DUSAGE_QUERY_FILTER));
@@ -221,8 +227,10 @@ struct Direct3D final : Direct3D9Stubs {
         if (levels) *levels=samples==D3DMULTISAMPLE_NONE ? 1 : 0;
         return findFormat(format) && samples==D3DMULTISAMPLE_NONE ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
-    HRESULT WINAPI CheckDepthStencilMatch(UINT adapter,D3DDEVTYPE,D3DFORMAT,D3DFORMAT,D3DFORMAT) override {
-        return adapter ? D3DERR_INVALIDCALL : D3DERR_NOTAVAILABLE;
+    HRESULT WINAPI CheckDepthStencilMatch(UINT adapter,D3DDEVTYPE,D3DFORMAT,D3DFORMAT color,D3DFORMAT depth) override {
+        if (adapter) return D3DERR_INVALIDCALL;
+        auto c=findFormat(color), d=findFormat(depth);
+        return c && c->target && d && d->depth ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
     HRESULT WINAPI CheckDeviceFormatConversion(UINT adapter,D3DDEVTYPE,D3DFORMAT from,D3DFORMAT to) override {
         if (adapter) return D3DERR_INVALIDCALL;
@@ -243,8 +251,15 @@ struct Direct3D final : Direct3D9Stubs {
                      D3DDEVCAPS_TLVERTEXVIDEOMEMORY|D3DDEVCAPS_TEXTUREVIDEOMEMORY|D3DDEVCAPS_HWTRANSFORMANDLIGHT;
         out->DevCaps2=D3DDEVCAPS2_STREAMOFFSET|D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET;
         out->PrimitiveMiscCaps=D3DPMISCCAPS_CULLNONE|D3DPMISCCAPS_CULLCW|D3DPMISCCAPS_CULLCCW|D3DPMISCCAPS_COLORWRITEENABLE|
-            D3DPMISCCAPS_TSSARGTEMP|D3DPMISCCAPS_BLENDOP|D3DPMISCCAPS_SEPARATEALPHABLEND|D3DPMISCCAPS_PERSTAGECONSTANT;
-        out->RasterCaps=D3DPRASTERCAPS_SCISSORTEST|D3DPRASTERCAPS_MIPMAPLODBIAS|D3DPRASTERCAPS_ANISOTROPY;
+            D3DPMISCCAPS_TSSARGTEMP|D3DPMISCCAPS_BLENDOP|D3DPMISCCAPS_SEPARATEALPHABLEND|D3DPMISCCAPS_PERSTAGECONSTANT|D3DPMISCCAPS_MASKZ|
+            D3DPMISCCAPS_INDEPENDENTWRITEMASKS|D3DPMISCCAPS_MRTPOSTPIXELSHADERBLENDING|D3DPMISCCAPS_MRTINDEPENDENTBITDEPTHS;
+        out->ZCmpCaps=255;
+        out->StencilCaps=511; // Every operation, and both sides apart
+        out->Caps3=D3DCAPS3_ALPHA_FULLSCREEN_FLIP_OR_DISCARD|D3DCAPS3_LINEAR_TO_SRGB_PRESENTATION;
+        out->CursorCaps=D3DCURSORCAPS_COLOR;
+        out->RasterCaps=D3DPRASTERCAPS_SCISSORTEST|D3DPRASTERCAPS_MIPMAPLODBIAS|D3DPRASTERCAPS_ANISOTROPY|D3DPRASTERCAPS_ZTEST|
+                        D3DPRASTERCAPS_DEPTHBIAS|D3DPRASTERCAPS_SLOPESCALEDEPTHBIAS|D3DPRASTERCAPS_FOGVERTEX|D3DPRASTERCAPS_FOGTABLE|
+                        D3DPRASTERCAPS_ZFOG|D3DPRASTERCAPS_WFOG;
         out->AlphaCmpCaps=255; // All eight comparisons
         out->SrcBlendCaps=out->DestBlendCaps=0x3fff; // Every classic factor and the blend factor color
         out->ShadeCaps=D3DPSHADECAPS_COLORGOURAUDRGB|D3DPSHADECAPS_SPECULARGOURAUDRGB|D3DPSHADECAPS_ALPHAGOURAUDBLEND;
@@ -273,7 +288,7 @@ struct Direct3D final : Direct3D9Stubs {
         out->DeclTypes=D3DDTCAPS_UBYTE4|D3DDTCAPS_UBYTE4N|D3DDTCAPS_SHORT2N|D3DDTCAPS_SHORT4N|D3DDTCAPS_USHORT2N|D3DDTCAPS_USHORT4N|
                        D3DDTCAPS_DEC3N|D3DDTCAPS_FLOAT16_2|D3DDTCAPS_FLOAT16_4;
         out->StretchRectFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MAGFLINEAR;
-        out->NumSimultaneousRTs=1;
+        out->NumSimultaneousRTs=4;
         out->NumberOfAdaptersInGroup=1;
         out->VertexShaderVersion=D3DVS_VERSION(3,0);
         out->PixelShaderVersion=D3DPS_VERSION(3,0);
@@ -297,6 +312,7 @@ struct Direct3D final : Direct3D9Stubs {
 
 #include "resources.h"
 #include "draw.h"
+#include "blocks.h"
 
 struct Device final : Direct3DDevice9Stubs {
     LONG refs=1;
@@ -305,7 +321,16 @@ struct Device final : Direct3DDevice9Stubs {
     Host host;
     FullscreenWindow fullscreen;
     SwapChain *chain=nullptr;
-    Surface *target=nullptr;
+    Surface *target=nullptr, *others[3]={}, *depth=nullptr; // The first color target, the rest, and depth
+    StateBlock *recording=nullptr;
+    HCURSOR cursor=nullptr;
+    POINT spot{};
+    BOOL cursorShown=FALSE;
+    void bind(Surface *&slot,Surface *next) {
+        if (next) next->use();
+        if (slot) slot->unuse();
+        slot=next;
+    }
     Drawing drawing;
     D3DVIEWPORT9 viewport{};
     RECT scissor{};
@@ -319,6 +344,8 @@ struct Device final : Direct3DDevice9Stubs {
         drawing.defaults();
     }
     ~Device() {
+        if (recording) recording->unuse();
+        if (cursor) DestroyCursor(cursor);
         drawing.release();
         dropChain();
         fullscreen.restore();
@@ -342,8 +369,9 @@ struct Device final : Direct3DDevice9Stubs {
 
     // Presentation parameters, windows and Reset
     void dropChain() {
-        if (target) target->unuse();
-        target=nullptr;
+        for (auto &o : others) bind(o,nullptr);
+        bind(depth,nullptr);
+        bind(target,nullptr);
         if (chain) chain->unuse();
         chain=nullptr;
     }
@@ -356,10 +384,12 @@ struct Device final : Direct3DDevice9Stubs {
         if (p.BackBufferCount>3 || p.SwapEffect<D3DSWAPEFFECT_DISCARD || p.SwapEffect>D3DSWAPEFFECT_COPY ||
             (p.SwapEffect==D3DSWAPEFFECT_COPY && p.BackBufferCount>1)) return D3DERR_INVALIDCALL;
         if (!p.BackBufferCount) p.BackBufferCount=1;
-        if (p.MultiSampleType || p.EnableAutoDepthStencil) {
-            missing(p.MultiSampleType ? "multisampled back buffer" : "automatic depth buffer");
+        if (p.MultiSampleType) {
+            missing("multisampled back buffer");
             return D3DERR_NOTAVAILABLE;
         }
+        auto depthFormat=p.EnableAutoDepthStencil ? findFormat(p.AutoDepthStencilFormat) : nullptr;
+        if (p.EnableAutoDepthStencil && (!depthFormat || !depthFormat->depth)) return D3DERR_INVALIDCALL;
         // Leave fullscreen first, because a size of zero means the window's own.
         if (fullscreen.window && (p.Windowed || fullscreen.window!=window) && !fullscreen.restore()) return D3DERR_INVALIDCALL;
         if (p.Windowed) {
@@ -370,7 +400,7 @@ struct Device final : Direct3DDevice9Stubs {
             if (p.BackBufferFormat==D3DFMT_UNKNOWN) p.BackBufferFormat=D3DFMT_X8R8G8B8;
         }
         auto format=findFormat(p.BackBufferFormat);
-        if (!format || !format->target || !p.BackBufferWidth || !p.BackBufferHeight || p.BackBufferWidth>LM_MAX_DIM || p.BackBufferHeight>LM_MAX_DIM)
+        if (!backFormat(format) || !p.BackBufferWidth || !p.BackBufferHeight || p.BackBufferWidth>LM_MAX_DIM || p.BackBufferHeight>LM_MAX_DIM)
             return D3DERR_INVALIDCALL;
         // Return the values that were filled in, also when a later step fails.
         *given=p;
@@ -393,6 +423,13 @@ struct Device final : Direct3DDevice9Stubs {
             chain->buffers.push_back(made);
         }
         setTarget(chain->buffers[0]);
+        if (depthFormat) {
+            desc.Format=p.AutoDepthStencilFormat;
+            desc.Usage=D3DUSAGE_DEPTHSTENCIL;
+            auto made=new(std::nothrow) Surface(this,depthFormat,desc,false);
+            if (!made) return E_OUTOFMEMORY;
+            bind(depth,made);
+        }
         return host.flush() ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
     void setTarget(Surface *next) {
@@ -427,7 +464,7 @@ struct Device final : Direct3DDevice9Stubs {
         }
         HRESULT hr=start(p);
         lost=FAILED(hr);
-        if (!lost) resetStates(states,false);
+        if (!lost) resetStates(states,depth);
         scene=false;
         return hr;
     }
@@ -546,6 +583,15 @@ struct Device final : Direct3DDevice9Stubs {
         c->box=boxOf(r);
         colorOf(color,c->color);
     }
+    // Flags are 1 for depth and 2 for stencil.
+    void clearDepth(Surface *s,const RECT &r,DWORD flags,float z,DWORD stencil) {
+        auto c=host.add<GpuClearDepth>(GPU_CLEAR_DEPTH);
+        c->id=s->id;
+        c->flags=flags;
+        c->box=boxOf(r);
+        c->depth=std::min(std::max(z,0.f),1.f);
+        c->stencil=stencil;
+    }
     HRESULT WINAPI ColorFill(IDirect3DSurface9 *surface,const RECT *rect,D3DCOLOR color) override {
         auto s=static_cast<Surface *>(surface);
         if (!s || !s->id || !s->format->target || s->locked || (rect && !s->contains(*rect))) return D3DERR_INVALIDCALL;
@@ -554,7 +600,12 @@ struct Device final : Direct3DDevice9Stubs {
     }
     HRESULT WINAPI SetRenderTarget(DWORD index,IDirect3DSurface9 *surface) override {
         auto s=static_cast<Surface *>(surface);
-        if (index>=1) return index<4 && !s ? D3D_OK : D3DERR_INVALIDCALL;
+        if (index>=4) return D3DERR_INVALIDCALL;
+        if (index) {
+            if (s && (!(s->desc.Usage & D3DUSAGE_RENDERTARGET) || s->device!=this)) return D3DERR_INVALIDCALL;
+            bind(others[index-1],s);
+            return D3D_OK;
+        }
         if (!s || !(s->desc.Usage & D3DUSAGE_RENDERTARGET) || s->device!=this) return D3DERR_INVALIDCALL;
         setTarget(s);
         return D3D_OK;
@@ -562,16 +613,34 @@ struct Device final : Direct3DDevice9Stubs {
     HRESULT WINAPI GetRenderTarget(DWORD index,IDirect3DSurface9 **out) override {
         if (!out) return D3DERR_INVALIDCALL;
         *out=nullptr;
-        if (index) return index<4 ? D3DERR_NOTFOUND : D3DERR_INVALIDCALL;
-        target->AddRef();
-        *out=target;
+        if (index>=4) return D3DERR_INVALIDCALL;
+        auto held=index ? others[index-1] : target;
+        if (!held) return D3DERR_NOTFOUND;
+        held->AddRef();
+        *out=held;
         return D3D_OK;
     }
-    HRESULT WINAPI SetDepthStencilSurface(IDirect3DSurface9 *surface) override { return surface ? D3DERR_INVALIDCALL : D3D_OK; }
+    HRESULT WINAPI SetDepthStencilSurface(IDirect3DSurface9 *surface) override {
+        auto s=static_cast<Surface *>(surface);
+        if (s && !(s->desc.Usage & D3DUSAGE_DEPTHSTENCIL)) return D3DERR_INVALIDCALL;
+        bind(depth,s);
+        return D3D_OK;
+    }
+    HRESULT WINAPI CreateDepthStencilSurface(UINT w,UINT h,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD,BOOL,
+                                             IDirect3DSurface9 **out,HANDLE *shared) override {
+        if (out) *out=nullptr;
+        if (samples) return D3DERR_NOTAVAILABLE;
+        auto f=findFormat(format);
+        if (!f || !f->depth) return D3DERR_INVALIDCALL;
+        return make({format,D3DRTYPE_SURFACE,D3DUSAGE_DEPTHSTENCIL,D3DPOOL_DEFAULT,D3DMULTISAMPLE_NONE,0,w,h},false,out,shared);
+    }
     HRESULT WINAPI GetDepthStencilSurface(IDirect3DSurface9 **out) override {
         if (!out) return D3DERR_INVALIDCALL;
         *out=nullptr;
-        return D3DERR_NOTFOUND;
+        if (!depth) return D3DERR_NOTFOUND;
+        depth->AddRef();
+        *out=depth;
+        return D3D_OK;
     }
 
     HRESULT WINAPI BeginScene() override {
@@ -584,21 +653,34 @@ struct Device final : Direct3DDevice9Stubs {
         scene=false;
         return D3D_OK;
     }
-    HRESULT WINAPI Clear(DWORD count,const D3DRECT *rects,DWORD flags,D3DCOLOR color,float,DWORD) override {
-        // Depth and stencil need a depth buffer, which does not exist yet.
-        if (!flags || (flags & ~D3DCLEAR_TARGET)) return D3DERR_INVALIDCALL;
+    HRESULT WINAPI Clear(DWORD count,const D3DRECT *rects,DWORD flags,D3DCOLOR color,float z,DWORD stencil) override {
+        const DWORD deep=flags & (D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL);
+        if (!flags || (flags & ~(D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL)) || (deep && !depth) ||
+            ((flags & D3DCLEAR_STENCIL) && depth->format->gpu!=GPU_DEPTH_STENCIL)) return D3DERR_INVALIDCALL;
         RECT area={LONG(viewport.X),LONG(viewport.Y),LONG(viewport.X+viewport.Width),LONG(viewport.Y+viewport.Height)}, all=target->bounds();
         if (!IntersectRect(&area,&area,&all)) return D3D_OK;
         if (states[D3DRS_SCISSORTESTENABLE] && !IntersectRect(&area,&area,&scissor)) return D3D_OK;
-        if (!rects) clear(target,area,color);
+        auto part=[&](const RECT &r) {
+            if (flags & D3DCLEAR_TARGET) {
+                clear(target,r,color);
+                for (auto o : others) {
+                    RECT all, cut;
+                    if (o && IntersectRect(&cut,&r,&(all=o->bounds()))) clear(o,cut,color);
+                }
+            }
+            RECT all, cut;
+            if (deep && IntersectRect(&cut,&r,&(all=depth->bounds()))) clearDepth(depth,cut,deep>>1,z,stencil);
+        };
+        if (!rects) part(area);
         else for (DWORD i=0;i<count;i++) {
             RECT r={rects[i].x1,rects[i].y1,rects[i].x2,rects[i].y2};
-            if (IntersectRect(&r,&r,&area)) clear(target,r,color);
+            if (IntersectRect(&r,&r,&area)) part(r);
         }
         return D3D_OK;
     }
     HRESULT WINAPI SetViewport(const D3DVIEWPORT9 *v) override {
         if (!v) return D3DERR_INVALIDCALL;
+        if (record(Kept::Viewport,0,0,v,sizeof *v)) return D3D_OK;
         viewport=*v;
         return D3D_OK;
     }
@@ -609,6 +691,7 @@ struct Device final : Direct3DDevice9Stubs {
     }
     HRESULT WINAPI SetScissorRect(const RECT *r) override {
         if (!r) return D3DERR_INVALIDCALL;
+        if (record(Kept::Scissor,0,0,r,sizeof *r)) return D3D_OK;
         scissor=*r;
         return D3D_OK;
     }
@@ -618,7 +701,7 @@ struct Device final : Direct3DDevice9Stubs {
         return D3D_OK;
     }
     HRESULT WINAPI SetRenderState(D3DRENDERSTATETYPE state,DWORD value) override {
-        if (DWORD(state)<std::size(states)) states[state]=value;
+        if (DWORD(state)<std::size(states) && !record(Kept::Render,state,0,&value,4)) states[state]=value;
         return D3D_OK;
     }
     HRESULT WINAPI GetRenderState(D3DRENDERSTATETYPE state,DWORD *out) override {
@@ -626,6 +709,21 @@ struct Device final : Direct3DDevice9Stubs {
         *out=states[state];
         return D3D_OK;
     }
+
+    // Keeps a state for the block that is being recorded. False when none is.
+    bool record(Kept kind,WORD a,WORD b,const void *data,size_t size,void *object=nullptr) {
+        if (!recording) return false;
+        auto &i=recording->at(kind,a,b);
+        if (size) memcpy(i.words,data,size);
+        StateBlock::hold(i,object);
+        return true;
+    }
+    HRESULT WINAPI CreateStateBlock(D3DSTATEBLOCKTYPE,IDirect3DStateBlock9 **) override;
+    HRESULT WINAPI BeginStateBlock() override;
+    HRESULT WINAPI EndStateBlock(IDirect3DStateBlock9 **) override;
+    HRESULT WINAPI CreateQuery(D3DQUERYTYPE,IDirect3DQuery9 **) override;
+    HRESULT WINAPI SetCursorProperties(UINT,UINT,IDirect3DSurface9 *) override;
+    BOOL WINAPI ShowCursor(BOOL) override;
 
     // Resources and drawing, at the end of this file
     HRESULT WINAPI CreateTexture(UINT,UINT,UINT,DWORD,D3DFORMAT,D3DPOOL,IDirect3DTexture9 **,HANDLE *) override;
@@ -721,6 +819,7 @@ Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool can
         device->host.create(id,format->gpu,desc.Width,desc.Height);
         // The program sees new surfaces as black. Metal leaves them undefined.
         if (f->target) device->clear(this,bounds(),0);
+        if (f->depth) device->clearDepth(this,bounds(),f->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
     } else memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
 }
 Surface::Surface(Texture *owner,const Format *f,const D3DSURFACE_DESC &d,uint32_t number,uint32_t which)

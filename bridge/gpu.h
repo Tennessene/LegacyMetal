@@ -4,9 +4,11 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x39440003, LM_GPU_MAX_BATCH=256<<20 };
-enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS };
+enum { LM_GPU_VERSION=0x39440004, LM_GPU_MAX_BATCH=256<<20 };
+enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH };
 enum { GPU_BGRA8=1, GPU_BGRX8, GPU_B5G6R5, GPU_BGR5A1, GPU_BGR5X1, GPU_BGR10A2,
+       GPU_RGBA8, GPU_RGBX8, GPU_RG16, GPU_RGBA16, GPU_R16F, GPU_RG16F, GPU_RGBA16F, GPU_R32F, GPU_RG32F, GPU_RGBA32F, // The last color to draw into
+       GPU_DEPTH, GPU_DEPTH_STENCIL,
        GPU_BGRA4, GPU_BGRX4, GPU_A8, GPU_L8, GPU_LA8, GPU_BC1, GPU_BC2, GPU_BC3, GPU_FORMAT_END };
 enum { GPU_DISCARD=1, GPU_APPEND=2 }; // GpuWrite. Nothing is needed any more, or nothing in use is touched.
 enum { GPU_LINEAR=1, GPU_OPAQUE=2 }; // GpuCopy flags. Opaque sources read as alpha one.
@@ -27,7 +29,8 @@ typedef struct { GpuHead head; uint32_t id, offset, size, mode; } GpuWrite; // P
 // vertices or indices that follow the command, vertices first, each padded to four bytes.
 enum { GPU_STREAMS=16, GPU_ELEMENTS=16, GPU_STAGES=8, GPU_SAMPLERS=16 };
 enum { GPU_FLOATS=0, GPU_INTEGERS, GPU_FLAGS }; // GpuConstants kinds. Flags are one word of bits.
-enum { GPU_PRETRANSFORMED=1, GPU_FLAT=2, GPU_ADD_SPECULAR=4 }; // GpuFixed flags
+enum { GPU_PRETRANSFORMED=1, GPU_FLAT=2, GPU_ADD_SPECULAR=4, GPU_FOG=8, GPU_FOG_W=16, GPU_FOG_TABLE=5, GPU_FOG_VERTEX=7 };
+// GpuFixed flags. The two last are where the fog modes begin, two bits each.
 typedef struct { uint32_t buffer, offset, stride; } GpuStream;
 typedef struct { uint32_t stream, offset, type, usage; } GpuElement; // Usage index in the second byte
 typedef struct { uint32_t id, sampler; } GpuSampled; // Sampler bits are listed at gpu_sampler
@@ -39,20 +42,32 @@ typedef struct {
 } GpuFixed;
 typedef struct {
     float transform[16], factor[4], origin[2], half[2], size[2], alphaRef, pointSize, bias[GPU_SAMPLERS], constant[GPU_STAGES][4],
-          bump[GPU_STAGES][4], light[GPU_STAGES][2]; // Bump matrix by rows, then luminance scale and offset
+          bump[GPU_STAGES][4], light[GPU_STAGES][2], // Bump matrix by rows, then luminance scale and offset
+          fogColor[4], fog[4], eyeDepth[4], depthBias[4]; // Fog start, end and density. One bias.
 } GpuUniforms;
 typedef struct { GpuHead head; uint32_t id, pixel; } GpuShader; // Bytecode follows
 // Shader constants stay until they are changed. Rows of four words follow, or one word.
 typedef struct { GpuHead head; uint32_t pixel, kind, first, count; } GpuConstants;
+typedef struct { uint32_t id, level; } GpuPlace;
+typedef struct {
+    uint32_t test, write, compare, stencil;
+    uint32_t front[4], back[4]; // Compare, then what to do on stencil fail, depth fail and pass
+    uint32_t readMask, writeMask, reference;
+    float slope;
+} GpuDepth;
+typedef struct { GpuHead head; uint32_t id, flags; Box box; float depth; uint32_t stencil; } GpuClearDepth; // Flags 1 depth, 2 stencil
 typedef struct {
     GpuHead head;
     uint32_t vertexShader, pixelShader; // Zero for the fixed pipeline
-    uint32_t target, targetLevel, primitive, first, count; // count is in primitives
+    GpuPlace targets[4], depth; // Zero for none
+    uint32_t srgb; // Encode colors on the way into the targets
+    uint32_t primitive, first, count; // count is in primitives
     int32_t base;
     uint32_t indices, indexBytes, vertexBytes, inlineIndexBytes;
     float viewport[6];
     Box scissor;
-    uint32_t cull, fill, blend[7], mask; // Enable, then source, target, operation for color and alpha
+    uint32_t cull, fill, blend[7], masks[4]; // Enable, then source, target, operation for color and alpha
+    GpuDepth depthState;
     float blendFactor[4];
     GpuStream streams[GPU_STREAMS];
     uint32_t elementCount;
@@ -63,14 +78,15 @@ typedef struct {
 } GpuDraw;
 #ifdef __cplusplus
 static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==28 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
-              sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==104 && sizeof(GpuUniforms)==496 &&
-              sizeof(GpuDraw)==1332);
+              sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==104 && sizeof(GpuUniforms)==560 &&
+              sizeof(GpuDraw)==1508);
 #endif
 // Three bits for each address mode, two for each of the magnify, minify and mip filters,
-// four for the largest level, five for anisotropy and two for the border color.
+// four for the largest level, five for anisotropy two for the border
+// color and one to decode sRGB.
 static inline uint32_t gpu_sampler(uint32_t u, uint32_t v, uint32_t w, uint32_t mag, uint32_t min, uint32_t mip,
-                                   uint32_t level, uint32_t anisotropy, uint32_t border) {
-    return u | v<<3 | w<<6 | mag<<9 | min<<11 | mip<<13 | level<<15 | anisotropy<<19 | border<<24;
+                                   uint32_t level, uint32_t anisotropy, uint32_t border, uint32_t srgb) {
+    return u | v<<3 | w<<6 | mag<<9 | min<<11 | mip<<13 | level<<15 | anisotropy<<19 | border<<24 | srgb<<26;
 }
 static inline uint32_t gpu_vertices(uint32_t primitive, uint32_t count) {
     switch (primitive) {
@@ -83,10 +99,14 @@ static inline uint32_t gpu_vertices(uint32_t primitive, uint32_t count) {
 }
 
 // Bytes of a pixel, or of a block of 4x4 pixels.
+static inline int gpu_drawable(uint32_t format) { return format>=GPU_BGRA8 && format<=GPU_RGBA32F; }
 static inline int gpu_blocks(uint32_t format) { return format>=GPU_BC1; }
 static inline uint32_t gpu_pixel_bytes(uint32_t format) {
     switch (format) {
-        case GPU_BGRA8: case GPU_BGRX8: case GPU_BGR10A2: return 4;
+        case GPU_BGRA8: case GPU_BGRX8: case GPU_BGR10A2: case GPU_RGBA8: case GPU_RGBX8: case GPU_RG16: case GPU_RG16F: case GPU_R32F:
+        case GPU_DEPTH: case GPU_DEPTH_STENCIL: return 4;
+        case GPU_RGBA16: case GPU_RGBA16F: case GPU_RG32F: return 8;
+        case GPU_RGBA32F: return 16;
         case GPU_A8: case GPU_L8: return 1;
         case GPU_BC1: return 8;
         case GPU_BC2: case GPU_BC3: return 16;
@@ -121,6 +141,11 @@ static inline int valid_batch(const GpuBatch *batch) {
             }
             case GPU_DESTROY: if (head->size!=sizeof(GpuDestroy)) return 0; break;
             case GPU_CLEAR: if (head->size!=sizeof(GpuClear) || !gpu_box(((const GpuClear *)at)->box)) return 0; break;
+            case GPU_CLEAR_DEPTH: {
+                const GpuClearDepth *c=(const GpuClearDepth *)at;
+                if (head->size!=sizeof *c || !gpu_box(c->box) || !c->flags || c->flags>3) return 0;
+                break;
+            }
             case GPU_UPLOAD: case GPU_READ: {
                 const GpuPixels *p=(const GpuPixels *)at;
                 if (head->size<sizeof *p || !gpu_box(p->box) || !p->pitch || p->pitch%4 || p->pitch>LM_MAX_DIM*16 ||

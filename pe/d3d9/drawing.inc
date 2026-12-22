@@ -54,7 +54,6 @@ template<class Kind,class Interface> static HRESULT createShader(Device *device,
         return D3DERR_INVALIDCALL;
     }
     if (vertex && !p.samplers.empty()) missing("textures in vertex shaders");
-    if (p.writesDepth) missing("depth output of pixel shaders");
     std::vector<DWORD> tokens(code,code+p.length);
     auto made=new(std::nothrow) Kind(device,std::move(tokens),std::move(p));
     if (!made) return E_OUTOFMEMORY;
@@ -65,10 +64,12 @@ template<class Kind,class Interface> static HRESULT createShader(Device *device,
 HRESULT WINAPI Device::CreateVertexShader(const DWORD *code,IDirect3DVertexShader9 **out) { return createShader<VertexShader>(this,code,out,true); }
 HRESULT WINAPI Device::CreatePixelShader(const DWORD *code,IDirect3DPixelShader9 **out) { return createShader<PixelShader>(this,code,out,false); }
 HRESULT WINAPI Device::SetVertexShader(IDirect3DVertexShader9 *next) {
+    if (record(Kept::Vertex,0,0,nullptr,0,static_cast<VertexShader *>(next))) return D3D_OK;
     Drawing::swap(drawing.vertex,static_cast<VertexShader *>(next));
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetPixelShader(IDirect3DPixelShader9 *next) {
+    if (record(Kept::Pixel,0,0,nullptr,0,static_cast<PixelShader *>(next))) return D3D_OK;
     Drawing::swap(drawing.pixel,static_cast<PixelShader *>(next));
     return D3D_OK;
 }
@@ -87,6 +88,10 @@ HRESULT Device::setFloats(int stage,UINT first,const float *data,UINT count) {
     if (!data || !inside(first,count,stage ? 224 : 256)) return D3DERR_INVALIDCALL;
     auto &c=drawing.constants[stage];
     if (!count) return D3D_OK;
+    if (recording) {
+        for (UINT i=0;i<count;i++) record(Kept::Floats,stage,first+i,data+i*4,16);
+        return D3D_OK;
+    }
     memcpy(c.floats[first],data,count*16);
     if (c.from==c.to) { c.from=first; c.to=first+count; }
     else { c.from=std::min(c.from,first); c.to=std::max(c.to,first+count); }
@@ -99,6 +104,10 @@ HRESULT Device::getFloats(int stage,UINT first,float *out,UINT count) {
 }
 HRESULT Device::setIntegers(int stage,UINT first,const int *data,UINT count) {
     if (!data || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    if (recording) {
+        for (UINT i=0;i<count;i++) record(Kept::Integers,stage,first+i,data+i*4,16);
+        return D3D_OK;
+    }
     memcpy(drawing.constants[stage].integers[first],data,count*16);
     drawing.constants[stage].newIntegers=true;
     return D3D_OK;
@@ -111,6 +120,10 @@ HRESULT Device::getIntegers(int stage,UINT first,int *out,UINT count) {
 HRESULT Device::setFlags(int stage,UINT first,const WINBOOL *data,UINT count) {
     if (!data || !inside(first,count,16)) return D3DERR_INVALIDCALL;
     auto &c=drawing.constants[stage];
+    if (recording) {
+        for (UINT i=0;i<count;i++) record(Kept::Flags,stage,first+i,data+i,4);
+        return D3D_OK;
+    }
     for (UINT i=0;i<count;i++) c.flags=(c.flags & ~(1u<<(first+i)))|(data[i] ? 1u<<(first+i) : 0);
     c.newFlags=true;
     return D3D_OK;
@@ -219,6 +232,8 @@ HRESULT WINAPI Device::CreateVertexDeclaration(const D3DVERTEXELEMENT9 *from,IDi
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetVertexDeclaration(IDirect3DVertexDeclaration9 *next) {
+    const DWORD none=0;
+    if (record(Kept::Layout,0,0,&none,4,static_cast<Declaration *>(next))) return D3D_OK;
     Drawing::swap(drawing.declaration,static_cast<Declaration *>(next));
     drawing.fvf=0;
     return D3D_OK;
@@ -238,6 +253,7 @@ HRESULT WINAPI Device::SetFVF(DWORD fvf) {
         made->use();
         drawing.known.push_back({fvf,made});
     }
+    if (record(Kept::Layout,0,0,&fvf,4,made)) return D3D_OK;
     Drawing::swap(drawing.declaration,made);
     drawing.fvf=fvf;
     return D3D_OK;
@@ -249,6 +265,8 @@ HRESULT WINAPI Device::GetFVF(DWORD *out) {
 }
 HRESULT WINAPI Device::SetStreamSource(UINT index,IDirect3DVertexBuffer9 *buffer,UINT offset,UINT stride) {
     if (index>=GPU_STREAMS || offset%4) return D3DERR_INVALIDCALL;
+    const UINT place[]={offset,stride};
+    if (record(Kept::Stream,index,0,place,8,static_cast<VertexBuffer *>(buffer))) return D3D_OK;
     auto &s=drawing.streams[index];
     Drawing::swap(s.buffer,static_cast<VertexBuffer *>(buffer));
     // Without a buffer the old numbers stay.
@@ -264,6 +282,7 @@ HRESULT WINAPI Device::GetStreamSource(UINT index,IDirect3DVertexBuffer9 **out,U
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetIndices(IDirect3DIndexBuffer9 *buffer) {
+    if (record(Kept::Indices,0,0,nullptr,0,static_cast<IndexBuffer *>(buffer))) return D3D_OK;
     Drawing::swap(drawing.indices,static_cast<IndexBuffer *>(buffer));
     return D3D_OK;
 }
@@ -280,6 +299,7 @@ HRESULT WINAPI Device::SetTexture(DWORD stage,IDirect3DBaseTexture9 *texture) {
     }
     auto t=static_cast<Texture *>(texture);
     if (t && !t->id) return D3DERR_INVALIDCALL;
+    if (record(Kept::Texture,stage,0,nullptr,0,t)) return D3D_OK;
     Drawing::swap(drawing.textures[stage],t);
     return D3D_OK;
 }
@@ -291,7 +311,7 @@ HRESULT WINAPI Device::GetTexture(DWORD stage,IDirect3DBaseTexture9 **out) {
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetTextureStageState(DWORD stage,D3DTEXTURESTAGESTATETYPE type,DWORD value) {
-    if (stage<GPU_STAGES && DWORD(type)<33) drawing.stages[stage][type]=value;
+    if (stage<GPU_STAGES && DWORD(type)<33 && !record(Kept::Stage,stage,type,&value,4)) drawing.stages[stage][type]=value;
     return D3D_OK;
 }
 HRESULT WINAPI Device::GetTextureStageState(DWORD stage,D3DTEXTURESTAGESTATETYPE type,DWORD *out) {
@@ -300,7 +320,7 @@ HRESULT WINAPI Device::GetTextureStageState(DWORD stage,D3DTEXTURESTAGESTATETYPE
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetSamplerState(DWORD stage,D3DSAMPLERSTATETYPE type,DWORD value) {
-    if (stage<GPU_SAMPLERS && DWORD(type)<14) drawing.samplers[stage][type]=value;
+    if (stage<GPU_SAMPLERS && DWORD(type)<14 && !record(Kept::Sampler,stage,type,&value,4)) drawing.samplers[stage][type]=value;
     return D3D_OK;
 }
 HRESULT WINAPI Device::GetSamplerState(DWORD stage,D3DSAMPLERSTATETYPE type,DWORD *out) {
@@ -312,7 +332,7 @@ HRESULT WINAPI Device::SetTransform(D3DTRANSFORMSTATETYPE type,const D3DMATRIX *
     const int slot=Drawing::slotOf(type);
     if (!m) return D3DERR_INVALIDCALL;
     if (slot<0) missing("SetTransform with more than four world matrices");
-    else drawing.transforms[slot]=*m;
+    else if (!record(Kept::Transform,slot,0,m,sizeof *m)) drawing.transforms[slot]=*m;
     return D3D_OK;
 }
 HRESULT WINAPI Device::GetTransform(D3DTRANSFORMSTATETYPE type,D3DMATRIX *out) {
@@ -329,6 +349,9 @@ HRESULT WINAPI Device::MultiplyTransform(D3DTRANSFORMSTATETYPE type,const D3DMAT
 }
 HRESULT WINAPI Device::SetMaterial(const D3DMATERIAL9 *m) {
     if (!m) return D3DERR_INVALIDCALL;
+    static_assert(sizeof *m==68);
+    // One word more than an item holds. The power is kept as its own item.
+    if (record(Kept::Material,0,0,m,64)) { record(Kept::Material,1,0,&m->Power,4); return D3D_OK; }
     drawing.material=*m;
     return D3D_OK;
 }
@@ -341,6 +364,143 @@ HRESULT WINAPI Device::ValidateDevice(DWORD *passes) {
     if (!passes) return D3DERR_INVALIDCALL;
     *passes=1;
     return D3D_OK;
+}
+
+HRESULT WINAPI StateBlock::Capture() {
+    auto &g=device->drawing;
+    for (auto &i : items) {
+        auto take=[&](const void *from,size_t size) { memcpy(i.words,from,size); };
+        switch (i.kind) {
+            case Kept::Render: take(&device->states[i.a],4); break;
+            case Kept::Stage: take(&g.stages[i.a][i.b],4); break;
+            case Kept::Sampler: take(&g.samplers[i.a][i.b],4); break;
+            case Kept::Transform: take(&g.transforms[i.a],64); break;
+            case Kept::Texture: hold(i,g.textures[i.a]); break;
+            case Kept::Stream: take(&g.streams[i.a].offset,8); hold(i,g.streams[i.a].buffer); break;
+            case Kept::Indices: hold(i,g.indices); break;
+            case Kept::Layout: take(&g.fvf,4); hold(i,g.declaration); break;
+            case Kept::Vertex: hold(i,g.vertex); break;
+            case Kept::Pixel: hold(i,g.pixel); break;
+            case Kept::Floats: take(g.constants[i.a].floats[i.b],16); break;
+            case Kept::Integers: take(g.constants[i.a].integers[i.b],16); break;
+            case Kept::Flags: i.words[0]=g.constants[i.a].flags>>i.b&1; break;
+            case Kept::Viewport: take(&device->viewport,sizeof device->viewport); break;
+            case Kept::Scissor: take(&device->scissor,sizeof device->scissor); break;
+            case Kept::Material: if (i.a) take(&g.material.Power,4); else take(&g.material,64); break;
+        }
+    }
+    return D3D_OK;
+}
+HRESULT WINAPI StateBlock::Apply() {
+    if (device->recording) return D3DERR_INVALIDCALL;
+    auto &g=device->drawing;
+    for (auto &i : items) {
+        const DWORD *w=i.words;
+        switch (i.kind) {
+            case Kept::Render: device->states[i.a]=w[0]; break;
+            case Kept::Stage: g.stages[i.a][i.b]=w[0]; break;
+            case Kept::Sampler: g.samplers[i.a][i.b]=w[0]; break;
+            case Kept::Transform: memcpy(&g.transforms[i.a],w,64); break;
+            case Kept::Texture: Drawing::swap(g.textures[i.a],static_cast<Texture *>(i.object)); break;
+            case Kept::Stream: device->SetStreamSource(i.a,static_cast<VertexBuffer *>(i.object),w[0],w[1]); break;
+            case Kept::Indices: Drawing::swap(g.indices,static_cast<IndexBuffer *>(i.object)); break;
+            case Kept::Layout: Drawing::swap(g.declaration,static_cast<Declaration *>(i.object)); g.fvf=w[0]; break;
+            case Kept::Vertex: Drawing::swap(g.vertex,static_cast<VertexShader *>(i.object)); break;
+            case Kept::Pixel: Drawing::swap(g.pixel,static_cast<PixelShader *>(i.object)); break;
+            case Kept::Floats: device->setFloats(i.a,i.b,reinterpret_cast<const float *>(w),1); break;
+            case Kept::Integers: device->setIntegers(i.a,i.b,reinterpret_cast<const int *>(w),1); break;
+            case Kept::Flags: device->setFlags(i.a,i.b,reinterpret_cast<const WINBOOL *>(w),1); break;
+            case Kept::Viewport: memcpy(&device->viewport,w,sizeof device->viewport); break;
+            case Kept::Scissor: memcpy(&device->scissor,w,sizeof device->scissor); break;
+            case Kept::Material: if (i.a) memcpy(&g.material.Power,w,4); else memcpy(&g.material,w,64); break;
+        }
+    }
+    return D3D_OK;
+}
+HRESULT WINAPI Device::CreateStateBlock(D3DSTATEBLOCKTYPE type,IDirect3DStateBlock9 **out) {
+    if (!out || type<D3DSBT_ALL || type>D3DSBT_VERTEXSTATE || recording) return D3DERR_INVALIDCALL;
+    *out=nullptr;
+    auto made=new(std::nothrow) StateBlock(this);
+    if (!made) return E_OUTOFMEMORY;
+    made->list(type);
+    if (type==D3DSBT_ALL) made->items.push_back({Kept::Material,1,0,{},nullptr});
+    made->Capture();
+    made->AddRef();
+    *out=made;
+    return D3D_OK;
+}
+HRESULT WINAPI Device::BeginStateBlock() {
+    if (recording) return D3DERR_INVALIDCALL;
+    recording=new(std::nothrow) StateBlock(this);
+    if (!recording) return E_OUTOFMEMORY;
+    recording->use();
+    return D3D_OK;
+}
+HRESULT WINAPI Device::EndStateBlock(IDirect3DStateBlock9 **out) {
+    if (!out || !recording) return D3DERR_INVALIDCALL;
+    auto made=recording;
+    recording=nullptr;
+    made->AddRef();
+    made->unuse();
+    *out=made;
+    return D3D_OK;
+}
+HRESULT WINAPI Query::GetData(void *out,DWORD size,DWORD flags) {
+    if ((size && !out) || (flags & ~D3DGETDATA_FLUSH)) return D3DERR_INVALIDCALL;
+    if (flags & D3DGETDATA_FLUSH) device->host.flush();
+    const BOOL done=TRUE;
+    if (out) memcpy(out,&done,std::min<DWORD>(size,sizeof done));
+    return S_OK;
+}
+HRESULT WINAPI Device::CreateQuery(D3DQUERYTYPE type,IDirect3DQuery9 **out) {
+    if (out) *out=nullptr;
+    if (type!=D3DQUERYTYPE_EVENT) return D3DERR_NOTAVAILABLE;
+    if (!out) return D3D_OK; // Only asking
+    auto made=new(std::nothrow) Query(this);
+    if (!made) return E_OUTOFMEMORY;
+    made->AddRef();
+    *out=made;
+    return D3D_OK;
+}
+HRESULT WINAPI Device::SetCursorProperties(UINT x,UINT y,IDirect3DSurface9 *surface) {
+    auto s=static_cast<Surface *>(surface);
+    if (!s || s->desc.Format!=D3DFMT_A8R8G8B8 || x>=s->desc.Width || y>=s->desc.Height) return D3DERR_INVALIDCALL;
+    D3DLOCKED_RECT l;
+    HRESULT hr=s->LockRect(&l,nullptr,D3DLOCK_READONLY);
+    if (FAILED(hr)) return hr;
+    const LONG w=s->desc.Width, h=s->desc.Height;
+    BITMAPV5HEADER info{};
+    info.bV5Size=sizeof info;
+    info.bV5Width=w;
+    info.bV5Height=-h;
+    info.bV5Planes=1;
+    info.bV5BitCount=32;
+    info.bV5Compression=BI_BITFIELDS;
+    info.bV5RedMask=0xff0000; info.bV5GreenMask=0xff00; info.bV5BlueMask=0xff; info.bV5AlphaMask=0xff000000;
+    void *pixels=nullptr;
+    HDC dc=GetDC(nullptr);
+    HBITMAP color=CreateDIBSection(dc,reinterpret_cast<BITMAPINFO *>(&info),DIB_RGB_COLORS,&pixels,nullptr,0);
+    ReleaseDC(nullptr,dc);
+    HBITMAP mask=CreateBitmap(w,h,1,1,nullptr);
+    if (pixels) for (LONG row=0;row<h;row++) memcpy(static_cast<BYTE *>(pixels)+row*w*4,static_cast<BYTE *>(l.pBits)+row*l.Pitch,w*4);
+    s->UnlockRect();
+    ICONINFO icon{FALSE,x,y,mask,color};
+    HCURSOR made=color && mask ? CreateIconIndirect(&icon) : nullptr;
+    if (color) DeleteObject(color);
+    if (mask) DeleteObject(mask);
+    if (!made) return D3DERR_INVALIDCALL;
+    if (cursorShown) SetCursor(made);
+    if (cursor) DestroyCursor(cursor);
+    cursor=made;
+    return D3D_OK;
+}
+BOOL WINAPI Device::ShowCursor(BOOL show) {
+    const BOOL before=cursorShown;
+    if (cursor) {
+        cursorShown=show!=0;
+        SetCursor(show ? cursor : nullptr);
+    }
+    return before;
 }
 
 // The color parts of the pipeline, in the numbers that the Metal side takes.
@@ -381,6 +541,10 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
     const float view[]={float(v.X),float(v.Y),float(v.Width),float(v.Height),screen ? 0 : v.MinZ,screen ? 1 : v.MaxZ};
     memcpy(d.viewport,view,sizeof view);
     RECT area={LONG(v.X),LONG(v.Y),LONG(v.X+v.Width),LONG(v.Y+v.Height)}, whole=target->bounds();
+    for (auto o : {others[0],others[1],others[2],depth}) {
+        RECT size;
+        if (o && !IntersectRect(&whole,&whole,&(size=o->bounds()))) return false;
+    }
     if (!IntersectRect(&area,&area,&whole) || (states[D3DRS_SCISSORTESTENABLE] && !IntersectRect(&area,&area,&scissor))) return false;
     d.scissor=boxOf(area);
     memcpy(&c.pointSize,&states[D3DRS_POINTSIZE],4);
@@ -391,12 +555,11 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         auto t=drawing.textures[i];
         const auto &p=drawing.samplers[i];
         const DWORD border=p[D3DSAMP_BORDERCOLOR];
-        if (p[D3DSAMP_SRGBTEXTURE]) missing("sRGB textures");
         auto filter=[](DWORD f) { return f>D3DTEXF_ANISOTROPIC ? DWORD(D3DTEXF_LINEAR) : f; };
         d.textures[i]={t ? t->id : 0,gpu_sampler(p[D3DSAMP_ADDRESSU]&7,p[D3DSAMP_ADDRESSV]&7,p[D3DSAMP_ADDRESSW]&7,filter(p[D3DSAMP_MAGFILTER]),
             filter(p[D3DSAMP_MINFILTER]),std::min<DWORD>(filter(p[D3DSAMP_MIPFILTER]),2),
             std::min<DWORD>(std::max(p[D3DSAMP_MAXMIPLEVEL],t ? t->lod : 0),15),std::min<DWORD>(p[D3DSAMP_MAXANISOTROPY],16),
-            border>>24<128 ? 0 : (border&0xff)>=128 ? 2 : 1)};
+            border>>24<128 ? 0 : (border&0xff)>=128 ? 2 : 1,p[D3DSAMP_SRGBTEXTURE]!=0)};
         if (border && border!=0xff000000 && border!=0xffffffff && (p[D3DSAMP_ADDRESSU]==D3DTADDRESS_BORDER || p[D3DSAMP_ADDRESSV]==D3DTADDRESS_BORDER))
             missing("border colors other than black and white");
         memcpy(&c.bias[i],&p[D3DSAMP_MIPMAPLODBIAS],4);
@@ -442,7 +605,42 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
     }
     d.cull=states[D3DRS_CULLMODE];
     d.fill=states[D3DRS_FILLMODE];
-    d.mask=states[D3DRS_COLORWRITEENABLE]&15;
+    const DWORD masks[]={D3DRS_COLORWRITEENABLE,D3DRS_COLORWRITEENABLE1,D3DRS_COLORWRITEENABLE2,D3DRS_COLORWRITEENABLE3};
+    for (int i=0;i<4;i++) d.masks[i]=states[masks[i]]&15;
+    d.srgb=states[D3DRS_SRGBWRITEENABLE]!=0;
+    if (depth) {
+        auto &z=d.depthState;
+        z.test=states[D3DRS_ZENABLE]!=D3DZB_FALSE;
+        z.write=states[D3DRS_ZWRITEENABLE]!=0;
+        z.compare=states[D3DRS_ZFUNC];
+        z.stencil=states[D3DRS_STENCILENABLE]!=0;
+        const DWORD one[]={D3DRS_STENCILFUNC,D3DRS_STENCILFAIL,D3DRS_STENCILZFAIL,D3DRS_STENCILPASS};
+        const DWORD two[]={D3DRS_CCW_STENCILFUNC,D3DRS_CCW_STENCILFAIL,D3DRS_CCW_STENCILZFAIL,D3DRS_CCW_STENCILPASS};
+        for (int i=0;i<4;i++) {
+            z.front[i]=states[one[i]];
+            z.back[i]=states[states[D3DRS_TWOSIDEDSTENCILMODE] ? two[i] : one[i]];
+        }
+        z.readMask=states[D3DRS_STENCILMASK]&255;
+        z.writeMask=states[D3DRS_STENCILWRITEMASK]&255;
+        z.reference=states[D3DRS_STENCILREF]&255;
+        memcpy(&z.slope,&states[D3DRS_SLOPESCALEDEPTHBIAS],4);
+        memcpy(&c.depthBias[0],&states[D3DRS_DEPTHBIAS],4);
+    }
+    // Model 3 pixel shaders make their own fog.
+    if (states[D3DRS_FOGENABLE] && !(drawing.pixel && drawing.pixel->program.major==3)) {
+        const DWORD table=states[D3DRS_FOGTABLEMODE]&3, vertex=states[D3DRS_FOGVERTEXMODE]&3;
+        auto &p=drawing.transforms[1];
+        // A perspective projection fogs by the distance, others by depth.
+        const bool distance=!screen && (p.m[0][3] || p.m[1][3] || p.m[2][3] || p.m[3][3]!=1);
+        d.fixed.flags|=GPU_FOG|table<<GPU_FOG_TABLE|(table ? 0 : vertex<<GPU_FOG_VERTEX)|(table && distance ? GPU_FOG_W : 0);
+        colorOf(states[D3DRS_FOGCOLOR],c.fogColor);
+        memcpy(&c.fog[0],&states[D3DRS_FOGSTART],4);
+        memcpy(&c.fog[1],&states[D3DRS_FOGEND],4);
+        memcpy(&c.fog[2],&states[D3DRS_FOGDENSITY],4);
+        const D3DMATRIX eye=product(drawing.transforms[10],drawing.transforms[0]);
+        for (int i=0;i<4;i++) c.eyeDepth[i]=eye.m[i][2];
+        if (states[D3DRS_RANGEFOGENABLE] && vertex && !table) missing("fog by range");
+    }
     colorOf(states[D3DRS_BLENDFACTOR],d.blendFactor);
     if ((d.blend[0]=states[D3DRS_ALPHABLENDENABLE]!=0)) {
         const bool apart=states[D3DRS_SEPARATEALPHABLENDENABLE];
@@ -461,8 +659,6 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         }
     }
     if (states[D3DRS_LIGHTING] && !screen && !d.vertexShader) missing("lighting");
-    if (states[D3DRS_FOGENABLE]) missing("fog");
-    if (states[D3DRS_SRGBWRITEENABLE]) missing("sRGB writes");
     return true;
 }
 HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT indexSize,const Inline &given) {
@@ -471,8 +667,9 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     if (!count) return D3D_OK;
     if (count>1u<<24 || lost) return lost ? D3D_OK : D3DERR_INVALIDCALL;
     GpuDraw d{};
-    d.target=target->id;
-    d.targetLevel=target->level;
+    d.targets[0]={target->id,target->level};
+    for (int i=0;i<3;i++) if (others[i]) d.targets[i+1]={others[i]->id,others[i]->level};
+    if (depth) d.depth={depth->id,0};
     d.primitive=type;
     d.first=first;
     d.count=count;

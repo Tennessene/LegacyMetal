@@ -13,6 +13,17 @@ static MTLPixelFormat gpuFormat(uint32_t format) {
         case GPU_B5G6R5: return MTLPixelFormatB5G6R5Unorm;
         case GPU_BGR5A1: case GPU_BGR5X1: return MTLPixelFormatBGR5A1Unorm;
         case GPU_BGR10A2: return MTLPixelFormatBGR10A2Unorm;
+        case GPU_RGBA8: case GPU_RGBX8: return MTLPixelFormatRGBA8Unorm;
+        case GPU_RG16: return MTLPixelFormatRG16Unorm;
+        case GPU_RGBA16: return MTLPixelFormatRGBA16Unorm;
+        case GPU_R16F: return MTLPixelFormatR16Float;
+        case GPU_RG16F: return MTLPixelFormatRG16Float;
+        case GPU_RGBA16F: return MTLPixelFormatRGBA16Float;
+        case GPU_R32F: return MTLPixelFormatR32Float;
+        case GPU_RG32F: return MTLPixelFormatRG32Float;
+        case GPU_RGBA32F: return MTLPixelFormatRGBA32Float;
+        case GPU_DEPTH: return MTLPixelFormatDepth32Float;
+        case GPU_DEPTH_STENCIL: return MTLPixelFormatDepth32Float_Stencil8;
         case GPU_BGRA4: case GPU_BGRX4: return MTLPixelFormatABGR4Unorm;
         case GPU_A8: return MTLPixelFormatA8Unorm;
         case GPU_L8: return MTLPixelFormatR8Unorm;
@@ -27,8 +38,7 @@ static bool gpuCreate(const GpuCreate &c) {
     if (textures.count(c.id)) return false;
     auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:gpuFormat(c.format) width:c.width height:c.height mipmapped:NO];
     desc.mipmapLevelCount = c.levels;
-    // Formats up to this one can be drawn into.
-    desc.usage = MTLTextureUsageShaderRead | (c.format<=GPU_BGR10A2 ? MTLTextureUsageRenderTarget : 0);
+    desc.usage = MTLTextureUsageShaderRead | (c.format<=GPU_DEPTH_STENCIL ? MTLTextureUsageRenderTarget : 0);
     desc.storageMode = MTLStorageModePrivate;
     auto base = [device newTextureWithDescriptor:desc], sampled = base;
     // Samplers see missing alpha as one, and gray in all three colors.
@@ -36,17 +46,19 @@ static bool gpuCreate(const GpuCreate &c) {
     const auto R = MTLTextureSwizzleRed, G = MTLTextureSwizzleGreen, B = MTLTextureSwizzleBlue, A = MTLTextureSwizzleAlpha, one = MTLTextureSwizzleOne;
     bool mapped = true;
     switch (c.format) {
-        case GPU_BGRX8: case GPU_BGR5X1: map.alpha = one; break;
+        case GPU_BGRX8: case GPU_BGR5X1: case GPU_RGBX8: map.alpha = one; break;
         case GPU_BGRA4: map = MTLTextureSwizzleChannelsMake(G,B,A,R); break;
         case GPU_BGRX4: map = MTLTextureSwizzleChannelsMake(G,B,A,one); break;
         case GPU_L8: map = MTLTextureSwizzleChannelsMake(R,R,R,one); break;
+        case GPU_R16F: case GPU_R32F: map = MTLTextureSwizzleChannelsMake(R,one,one,one); break;
+        case GPU_RG16: case GPU_RG16F: case GPU_RG32F: map = MTLTextureSwizzleChannelsMake(R,G,one,one); break;
         case GPU_LA8: map = MTLTextureSwizzleChannelsMake(R,R,R,G); break;
         default: mapped = false;
     }
     if (base && mapped)
         sampled = [base newTextureViewWithPixelFormat:base.pixelFormat textureType:MTLTextureType2D levels:NSMakeRange(0,c.levels)
                                                slices:NSMakeRange(0,1) swizzle:map];
-    if (sampled) textures[c.id] = {base,sampled};
+    if (sampled) textures[c.id] = {base,sampled,nil,nil};
     return sampled;
 }
 static bool openGpu() {
@@ -75,6 +87,10 @@ static bool openGpu() {
             constexpr sampler s(filter::linear, coord::pixel);
             float4 c = t.sample(s,p.uv);
             return opaque ? float4(c.rgb,1) : c;
+        }
+        vertex float4 cornerAt(uint i [[vertex_id]], constant float4 *r [[buffer(0)]]) {
+            float2 at = float2(i&1, i>>1);
+            return float4(mix(r[0].xy,r[0].zw,at),r[1].x,1);
         }
     )msl" options:nil error:&error];
     if (!gpuLibrary) NSLog(@"LegacyMetal %@",error);
@@ -153,6 +169,55 @@ static bool gpuClear(const GpuClear &c) {
     auto encoder = [work renderCommandEncoderWithDescriptor:pass];
     [encoder endEncoding];
     return encoder;
+}
+static bool gpuClearDepth(const GpuClearDepth &c) {
+    auto target = gpuTexture(c.id);
+    if (!holds(target,c.box)) return false;
+    const bool stencil = target.pixelFormat==MTLPixelFormatDepth32Float_Stencil8;
+    if (!stencil && target.pixelFormat!=MTLPixelFormatDepth32Float) return false;
+    endPass();
+    const bool whole = c.box.width==target.width && c.box.height==target.height;
+    auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.depthAttachment.texture = target;
+    pass.depthAttachment.loadAction = whole && (c.flags&1) ? MTLLoadActionClear : MTLLoadActionLoad;
+    pass.depthAttachment.storeAction = MTLStoreActionStore;
+    pass.depthAttachment.clearDepth = c.depth;
+    if (stencil) {
+        pass.stencilAttachment.texture = target;
+        pass.stencilAttachment.loadAction = whole && (c.flags&2) ? MTLLoadActionClear : MTLLoadActionLoad;
+        pass.stencilAttachment.storeAction = MTLStoreActionStore;
+        pass.stencilAttachment.clearStencil = c.stencil&255;
+    }
+    id<MTLRenderPipelineState> pipeline = nil;
+    if (!whole) {
+        NSNumber *key = @(~uint64_t(target.pixelFormat));
+        if (!(pipeline = gpuPipelines[key])) {
+            auto desc = [MTLRenderPipelineDescriptor new];
+            desc.vertexFunction = [gpuLibrary newFunctionWithName:@"cornerAt"];
+            desc.depthAttachmentPixelFormat = target.pixelFormat;
+            if (stencil) desc.stencilAttachmentPixelFormat = target.pixelFormat;
+            NSError *error = nil;
+            pipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+            if (!pipeline) { NSLog(@"LegacyMetal %@",error); return false; }
+            gpuPipelines[key] = pipeline;
+        }
+    }
+    auto encoder = [work renderCommandEncoderWithDescriptor:pass];
+    if (!encoder) return false;
+    if (!whole) {
+        const float w = target.width, h = target.height;
+        const float corners[2][4] = {{c.box.x/w*2-1,1-c.box.y/h*2,(c.box.x+c.box.width)/w*2-1,1-(c.box.y+c.box.height)/h*2},{c.depth}};
+        // Always passes, and writes only what was asked for.
+        GpuDepth all = {c.flags&1,1,8,c.flags>>1,{8,1,1,3},{8,1,1,3},255,255,0,0};
+        [encoder setRenderPipelineState:pipeline];
+        [encoder setDepthStencilState:depthStateFor(all,target.pixelFormat)];
+        [encoder setStencilReferenceValue:c.stencil&255];
+        [encoder setScissorRect:MTLScissorRect{c.box.x,c.box.y,c.box.width,c.box.height}];
+        [encoder setVertexBytes:corners length:sizeof corners atIndex:0];
+        [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+    }
+    [encoder endEncoding];
+    return true;
 }
 static id<MTLBuffer> pixelsOf(id<MTLTexture> texture, Box box, NSUInteger pitch, uint32_t level=0) {
     endPass();
@@ -367,6 +432,7 @@ static bool runBatch(GpuBatch *batch) {
             break;
         }
         case GPU_CLEAR: ok = gpuClear(*reinterpret_cast<GpuClear *>(at)); break;
+        case GPU_CLEAR_DEPTH: ok = gpuClearDepth(*reinterpret_cast<GpuClearDepth *>(at)); break;
         case GPU_UPLOAD: ok = gpuUpload(*reinterpret_cast<GpuPixels *>(at)); break;
         case GPU_READ: ok = gpuRead(*reinterpret_cast<GpuPixels *>(at)); break;
         case GPU_COPY: ok = gpuCopy(*reinterpret_cast<GpuCopy *>(at)); break;
@@ -381,6 +447,7 @@ static bool runBatch(GpuBatch *batch) {
             shaders.clear();
             drawPipelines.clear();
             samplers.clear();
+            depthStates.clear();
 #if !defined(LM_NATIVE) && !defined(LM_OFFSCREEN_TEST)
             fprintf(stderr,"LegacyMetal pictures shown=%u skipped=%u waiting=%d\n",picturesShown,picturesSkipped,heldWindow!=0);
             picturesShown = picturesSkipped = 0;

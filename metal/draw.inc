@@ -7,6 +7,7 @@
 // create: shaders, pipelines and samplers.
 struct Texture {
     id<MTLTexture> base, sampled; // The second one maps old channel layouts
+    id<MTLTexture> decoded, encoded; // The same as sRGB, to sample and to draw into. Made when needed.
 };
 struct Buffer {
     id<MTLBuffer> data;
@@ -23,7 +24,7 @@ static uint64_t workNumber;
 static std::atomic<uint64_t> finishedWork;
 // Draws into one target share a pass. Everything else ends it first.
 static id<MTLRenderCommandEncoder> pass;
-static uint32_t passTarget, passLevel;
+static struct { GpuPlace targets[4], depth; uint32_t srgb; } passPlaces;
 static void endPass() {
     [pass endEncoding];
     pass = nil;
@@ -43,6 +44,30 @@ static bool finishWork() {
     auto done = work;
     work = nil;
     return completed(done);
+}
+
+static MTLPixelFormat srgbOf(MTLPixelFormat format) {
+    switch (format) {
+        case MTLPixelFormatBGRA8Unorm: return MTLPixelFormatBGRA8Unorm_sRGB;
+        case MTLPixelFormatRGBA8Unorm: return MTLPixelFormatRGBA8Unorm_sRGB;
+        case MTLPixelFormatR8Unorm: return MTLPixelFormatR8Unorm_sRGB;
+        case MTLPixelFormatBC1_RGBA: return MTLPixelFormatBC1_RGBA_sRGB;
+        case MTLPixelFormatBC2_RGBA: return MTLPixelFormatBC2_RGBA_sRGB;
+        case MTLPixelFormatBC3_RGBA: return MTLPixelFormatBC3_RGBA_sRGB;
+        default: return format;
+    }
+}
+static id<MTLTexture> decodedOf(Texture &t) {
+    if (t.decoded) return t.decoded;
+    const auto format = srgbOf(t.base.pixelFormat);
+    if (format==t.base.pixelFormat) return t.decoded = t.sampled;
+    return t.decoded = [t.base newTextureViewWithPixelFormat:format textureType:t.base.textureType levels:NSMakeRange(0,t.base.mipmapLevelCount)
+                                                      slices:NSMakeRange(0,1) swizzle:t.sampled.swizzle];
+}
+static id<MTLTexture> encodedOf(Texture &t) {
+    if (t.encoded) return t.encoded;
+    const auto format = srgbOf(t.base.pixelFormat);
+    return t.encoded = format==t.base.pixelFormat ? t.base : [t.base newTextureViewWithPixelFormat:format];
 }
 
 // Only the CPU writes buffers, so their memory is always current. A write that could
@@ -70,7 +95,7 @@ static bool gpuWrite(const GpuWrite &w) {
 }
 
 static id<MTLSamplerState> samplerFor(uint32_t key) {
-    auto &made = samplers[key];
+    auto &made = samplers[key&=~(1u<<26)];
     if (made) return made;
     auto address = [](uint32_t mode) {
         switch (mode) {
@@ -237,6 +262,10 @@ static std::string fixedPixel(const GpuFixed &f) {
 }
 
 // Both stages of a draw in one library.
+static std::string fogFactor(uint32_t mode, const std::string &distance) {
+    return mode==1 ? "exp(-c.fog.z*"+distance+")" : mode==2 ? "exp(-pow(c.fog.z*"+distance+",2))" :
+           "(c.fog.y==c.fog.x ? step("+distance+",c.fog.y) : (c.fog.y-"+distance+")/(c.fog.y-c.fog.x))";
+}
 static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, const dxso::Program *pixel) {
     const auto &f = d.fixed;
     std::string key(reinterpret_cast<const char *>(&f),sizeof f);
@@ -247,19 +276,26 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     }
     for (auto &t : types) (key += char(t.first)) += t.second[0];
     const bool points = d.primitive==1;
-    const uint32_t ids[] = {d.vertexShader,d.pixelShader,points};
+        // Colors that both the shader writes and the pass takes.
+    uint32_t colors = 0;
+    for (int i=0;i<4;i++) if (d.targets[i].id && (pixel ? pixel->colors : 1)>>i&1) colors |= 1u<<i;
+    const bool depthOut = pixel && pixel->writesDepth && d.depth.id;
+    const uint32_t ids[] = {d.vertexShader,d.pixelShader,points,colors,depthOut};
     key.append(reinterpret_cast<const char *>(ids),sizeof ids);
     auto found = shaders.find(key);
     if (found!=shaders.end()) return found->second;
     auto &made = shaders[key]; // A failure is remembered and not tried again
 
     std::string error;
-    const auto wanted = pixel ? dxso::readsOf(*pixel) : fixedReads(f);
+    auto wanted = pixel ? dxso::readsOf(*pixel) : fixedReads(f);
+    const uint32_t table = f.flags>>GPU_FOG_TABLE&3, vertexFog = f.flags>>GPU_FOG_VERTEX&3;
+    const bool fog = f.flags&GPU_FOG;
+    if (fog && !table) wanted.insert({dxso::USAGE_FOG,0});
     std::string s = R"msl(
         #include <metal_stdlib>
         using namespace metal;
         struct Constants { float4x4 transform; float4 factor; float2 origin, half_, size; float alphaRef, pointSize, bias[16];
-                           float4 constants[8], bump[8]; float2 light[8]; };
+                           float4 constants[8], bump[8]; float2 light[8]; float4 fogColor, fog, eyeDepth, depthBias; };
         static float3 mirrored(float3 n, float3 e) { return 2*dot(n,e)/dot(n,n)*n-e; }
         struct In {)msl";
     for (auto &t : types) s += std::string(" ")+t.second+" a"+std::to_string(t.first)+" [[attribute("+std::to_string(t.first)+")]];";
@@ -288,17 +324,25 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
             std::string v = "float4(0)";
             if (w.usage==dxso::USAGE_COLOR && w.index<2) v = value(AT_DIFFUSE+w.index,w.index ? "float4(0)" : "float4(1)");
             if (w.usage==dxso::USAGE_TEXCOORD && w.index<8) v = value(AT_TEXCOORD+(f.coord[w.index]&7),"float4(0)");
+            if (w.usage==dxso::USAGE_FOG && !w.index)
+                v = !vertexFog || (f.flags&GPU_PRETRANSFORMED) ? "float4("+value(AT_SPECULAR,"float4(0)")+".w)"
+                    : "float4("+fogFactor(vertexFog,"abs(dot(float4(p.xyz,1),c.eyeDepth))")+")";
             s += "out."+w.name()+" = "+v+";\n";
         }
         if (points) s += "out.size = max("+(types.count(AT_POINT_SIZE) ? "float(in.a3.x)" : std::string("c.pointSize"))+",1.0f);\n";
     }
     // Pixel centers are at whole numbers in Direct3D 9 and halfway in Metal. The shift is a
     // little less than half a pixel, so that edges on a center fall to the same side.
-    s += "out.position.xy += c.half_*out.position.w;\nreturn out;\n}\n";
+    s += "out.position.xy += c.half_*out.position.w;\nout.position.z += c.depthBias.x*out.position.w;\nreturn out;\n}\n";
+    s += "struct Colors {";
+    for (int i=0;i<4;i++) if (colors>>i&1) s += " float4 c"+std::to_string(i)+" [[color("+std::to_string(i)+")]];";
+    if (depthOut) s += " float depth [[depth(any)]];";
+    s += " };\n";
+    const char *returned = colors || depthOut ? "Colors" : "void";
 
     // Both stages may define it, each with its own constants.
     if (pixel) s += "#define constantAt pixelConstantAt\n"+dxso::constantAt(*pixel);
-    s += "fragment float4 fs(Out in [[stage_in]], constant Constants &c [[buffer(0)]]"+registersOf;
+    s += std::string("fragment ")+returned+" fs(Out in [[stage_in]], constant Constants &c [[buffer(0)]]"+registersOf;
     if (pixel) {
         if (pixel->readsFace) s += ", bool front [[front_facing]]";
         for (auto &x : pixel->samplers) {
@@ -318,7 +362,15 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     static const char *const passes[] = {"","false","a<r","a==r","a<=r","a>r","a!=r","a>=r"};
     if (f.alphaTest && f.alphaTest<8)
         s += std::string("{ float a = round(saturate(current.a)*255), r = c.alphaRef; if (!(")+passes[f.alphaTest]+")) discard_fragment(); }\n";
-    s += "return current;\n}\n";
+    if (fog) s += "current.rgb = mix(c.fogColor.rgb,current.rgb,saturate("+
+        (table ? fogFactor(table,f.flags&GPU_FOG_W ? "(1/in.position.w)" : "in.position.z") : std::string("in.v11_0.x"))+"));\n";
+    if (colors || depthOut) {
+        s += "Colors made;\n";
+        for (int i=0;i<4;i++) if (colors>>i&1) s += "made.c"+std::to_string(i)+" = "+(i ? "oC["+std::to_string(i)+"]" : std::string("current"))+";\n";
+        if (depthOut) s += "made.depth = oDepth.x;\n";
+        s += "return made;\n";
+    }
+    s += "}\n";
     // The member name constant is reserved.
     for (size_t at=0;(at=s.find("c.constant[",at))!=std::string::npos;) s.replace(at,11,"c.constants[");
     if (!error.empty()) {
@@ -353,15 +405,17 @@ static MTLBlendOperation blendOperation(uint32_t op) {
            op==4 ? MTLBlendOperationMin : op==5 ? MTLBlendOperationMax : MTLBlendOperationAdd;
 }
 enum { STREAM_SLOT=8 }; // Constants use the first buffer index
-static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, MTLPixelFormat format, const dxso::Program *vertex, const dxso::Program *pixel) {
+static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFormat (&formats)[5], const dxso::Program *vertex, const dxso::Program *pixel) {
     // Everything that Metal bakes into a pipeline.
     std::string key(reinterpret_cast<const char *>(&d.fixed),sizeof d.fixed);
     auto add = [&](const void *p, size_t n) { key.append(static_cast<const char *>(p),n); };
     add(d.elements,d.elementCount*sizeof *d.elements);
     for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,4);
     if (d.blend[0]) add(d.blend,sizeof d.blend);
-    const uint32_t rest[] = {uint32_t(format),d.mask,d.primitive==1,d.vertexShader,d.pixelShader};
+    const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader};
     add(rest,sizeof rest);
+    add(formats,sizeof formats);
+    add(d.masks,sizeof d.masks);
     auto found = drawPipelines.find(key);
     if (found!=drawPipelines.end()) return found->second;
 
@@ -386,11 +440,17 @@ static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, MTLPixelFormat f
         slot.stepRate = stride ? 1 : 0;
     }
     desc.vertexDescriptor = layout;
-    auto color = desc.colorAttachments[0];
-    color.pixelFormat = format;
-    color.writeMask = (d.mask&1 ? MTLColorWriteMaskRed : 0) | (d.mask&2 ? MTLColorWriteMaskGreen : 0) |
-                      (d.mask&4 ? MTLColorWriteMaskBlue : 0) | (d.mask&8 ? MTLColorWriteMaskAlpha : 0);
-    if (d.blend[0]) {
+    for (int i=0;i<4;i++) {
+        if (formats[i]==MTLPixelFormatInvalid) continue;
+        auto color = desc.colorAttachments[i];
+        color.pixelFormat = formats[i];
+        // Targets that the shader does not write keep what they hold.
+        const uint32_t mask = (pixel ? pixel->colors : 1)>>i&1 ? d.masks[i] : 0;
+        color.writeMask = (mask&1 ? MTLColorWriteMaskRed : 0) | (mask&2 ? MTLColorWriteMaskGreen : 0) |
+                          (mask&4 ? MTLColorWriteMaskBlue : 0) | (mask&8 ? MTLColorWriteMaskAlpha : 0);
+        // Metal cannot blend 32-bit floats on every device, and neither could the cards of the time.
+        const bool wide = formats[i]==MTLPixelFormatR32Float || formats[i]==MTLPixelFormatRG32Float || formats[i]==MTLPixelFormatRGBA32Float;
+        if (!d.blend[0] || wide) continue;
         color.blendingEnabled = YES;
         color.sourceRGBBlendFactor = blendFactor(d.blend[1],false);
         color.destinationRGBBlendFactor = blendFactor(d.blend[2],false);
@@ -399,25 +459,66 @@ static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, MTLPixelFormat f
         color.destinationAlphaBlendFactor = blendFactor(d.blend[5],true);
         color.alphaBlendOperation = blendOperation(d.blend[6]);
     }
+    desc.depthAttachmentPixelFormat = formats[4];
+    if (formats[4]==MTLPixelFormatDepth32Float_Stencil8) desc.stencilAttachmentPixelFormat = formats[4];
     NSError *error = nil;
     auto made = [device newRenderPipelineStateWithDescriptor:desc error:&error];
     if (!made) NSLog(@"LegacyMetal %@",error);
     return drawPipelines[key] = made;
 }
 
+static std::map<std::string,id<MTLDepthStencilState>> &depthStates = *new std::map<std::string,id<MTLDepthStencilState>>;
+static id<MTLDepthStencilState> depthStateFor(const GpuDepth &d, MTLPixelFormat format) {
+    GpuDepth k = d;
+    k.reference = 0;
+    k.slope = 0;
+    if (format==MTLPixelFormatInvalid) k = {};
+    if (format!=MTLPixelFormatDepth32Float_Stencil8) k.stencil = 0;
+    auto &made = depthStates[std::string(reinterpret_cast<const char *>(&k),sizeof k)];
+    if (made) return made;
+    // Both sides number comparisons and operations alike, one apart.
+    auto compare = [](uint32_t c) { return c>=1 && c<=8 ? MTLCompareFunction(c-1) : MTLCompareFunctionAlways; };
+    auto operation = [](uint32_t o) { return o>=1 && o<=8 ? MTLStencilOperation(o-1) : MTLStencilOperationKeep; };
+    auto desc = [MTLDepthStencilDescriptor new];
+    desc.depthCompareFunction = k.test ? compare(k.compare) : MTLCompareFunctionAlways;
+    desc.depthWriteEnabled = k.test && k.write;
+    if (k.stencil) for (int i=0;i<2;i++) {
+        const uint32_t *from = i ? k.back : k.front;
+        auto side = [MTLStencilDescriptor new];
+        side.stencilCompareFunction = compare(from[0]);
+        side.stencilFailureOperation = operation(from[1]);
+        side.depthFailureOperation = operation(from[2]);
+        side.depthStencilPassOperation = operation(from[3]);
+        side.readMask = k.readMask;
+        side.writeMask = k.writeMask;
+        if (i) desc.backFaceStencil = side;
+        else desc.frontFaceStencil = side;
+    }
+    return made = [device newDepthStencilStateWithDescriptor:desc];
+}
 static id<MTLBuffer> inlineData(const uint8_t *from, uint32_t size) {
     return [device newBufferWithBytes:from length:size options:MTLResourceStorageModeShared];
 }
 static bool gpuDraw(const GpuDraw &d) {
-    auto target = textures.find(d.target);
-    if (target==textures.end()) return false;
-    auto texture = target->second.base;
-    if (d.targetLevel>=texture.mipmapLevelCount) return false;
-    const auto width = std::max<NSUInteger>(texture.width>>d.targetLevel,1), height = std::max<NSUInteger>(texture.height>>d.targetLevel,1);
-    if (!inside_box(d.scissor,uint32_t(width),uint32_t(height)) || !(texture.usage&MTLTextureUsageRenderTarget)) return false;
+    id<MTLTexture> attached[5] = {};
+    MTLPixelFormat formats[5] = {};
+    static_assert(MTLPixelFormatInvalid==0);
+    for (int i=0;i<5;i++) {
+        const GpuPlace &p = i<4 ? d.targets[i] : d.depth;
+        if (!p.id) continue;
+        auto found = textures.find(p.id);
+        if (found==textures.end()) return false;
+        auto t = attached[i] = i<4 && d.srgb ? encodedOf(found->second) : found->second.base;
+        if (p.level>=t.mipmapLevelCount || !(t.usage&MTLTextureUsageRenderTarget) ||
+            !inside_box(d.scissor,uint32_t(std::max<NSUInteger>(t.width>>p.level,1)),uint32_t(std::max<NSUInteger>(t.height>>p.level,1)))) return false;
+        formats[i] = t.pixelFormat;
+        const bool depth = t.pixelFormat==MTLPixelFormatDepth32Float || t.pixelFormat==MTLPixelFormatDepth32Float_Stencil8;
+        if (depth!=(i==4)) return false;
+    }
+    if (!attached[0]) return false;
     auto vertex = programFor(d.vertexShader), pixel = programFor(d.pixelShader);
     if ((d.vertexShader && (!vertex || !vertex->vertex)) || (d.pixelShader && (!pixel || pixel->vertex))) return false;
-    auto pipeline = pipelineFor(d,texture.pixelFormat,vertex,pixel);
+    auto pipeline = pipelineFor(d,formats,vertex,pixel);
     if (!pipeline) return true; // Reported when it was first tried. The rest of the batch goes on.
 
     // Collect the memory first, so a refused draw leaves no half-set pass.
@@ -470,18 +571,36 @@ static bool gpuDraw(const GpuDraw &d) {
         count = d.count*3;
     }
 
-    if (!pass || passTarget!=d.target || passLevel!=d.targetLevel) {
+    decltype(passPlaces) places = {};
+    memcpy(places.targets,d.targets,sizeof places.targets);
+    places.depth = d.depth;
+    places.srgb = d.srgb;
+    if (!pass || memcmp(&places,&passPlaces,sizeof places)) {
         endPass();
         auto desc = [MTLRenderPassDescriptor renderPassDescriptor];
-        desc.colorAttachments[0].texture = texture;
-        desc.colorAttachments[0].level = d.targetLevel;
-        desc.colorAttachments[0].loadAction = MTLLoadActionLoad;
-        desc.colorAttachments[0].storeAction = MTLStoreActionStore;
+        for (int i=0;i<4;i++) if (attached[i]) {
+            desc.colorAttachments[i].texture = attached[i];
+            desc.colorAttachments[i].level = d.targets[i].level;
+            desc.colorAttachments[i].loadAction = MTLLoadActionLoad;
+            desc.colorAttachments[i].storeAction = MTLStoreActionStore;
+        }
+        if (attached[4]) {
+            desc.depthAttachment.texture = attached[4];
+            desc.depthAttachment.loadAction = MTLLoadActionLoad;
+            desc.depthAttachment.storeAction = MTLStoreActionStore;
+            if (formats[4]==MTLPixelFormatDepth32Float_Stencil8) {
+                desc.stencilAttachment.texture = attached[4];
+                desc.stencilAttachment.loadAction = MTLLoadActionLoad;
+                desc.stencilAttachment.storeAction = MTLStoreActionStore;
+            }
+        }
         pass = [work renderCommandEncoderWithDescriptor:desc];
         if (!pass) return false;
-        passTarget = d.target;
-        passLevel = d.targetLevel;
+        passPlaces = places;
     }
+    [pass setDepthStencilState:depthStateFor(d.depthState,formats[4])];
+    [pass setStencilReferenceValue:d.depthState.reference];
+    [pass setDepthBias:0 slopeScale:d.depthState.slope clamp:0];
     [pass setRenderPipelineState:pipeline];
     [pass setViewport:MTLViewport{d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.viewport[4],d.viewport[5]}];
     [pass setScissorRect:MTLScissorRect{d.scissor.x,d.scissor.y,d.scissor.width,d.scissor.height}];
@@ -508,7 +627,7 @@ static bool gpuDraw(const GpuDraw &d) {
         if (pixel ? !pixel->samplers.count(i) : i>=GPU_STAGES || !(d.fixed.coord[i]&256)) continue;
         auto found = textures.find(d.textures[i].id);
         // A shader reads black where no texture is bound.
-        [pass setFragmentTexture:found!=textures.end() ? found->second.sampled : blackTexture(pixel ? pixel->samplers.at(i) : 2) atIndex:i];
+        [pass setFragmentTexture:found!=textures.end() ? (d.textures[i].sampler>>26&1 ? decodedOf(found->second) : found->second.sampled) : blackTexture(pixel ? pixel->samplers.at(i) : 2) atIndex:i];
         [pass setFragmentSamplerState:samplerFor(d.textures[i].sampler) atIndex:i];
     }
     static const MTLPrimitiveType kinds[] = {MTLPrimitiveTypePoint,MTLPrimitiveTypeLine,MTLPrimitiveTypeLineStrip,

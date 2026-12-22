@@ -1,0 +1,109 @@
+#pragma once
+
+// State blocks. A block is a list of states with their values. Capture reads each listed
+// state from the device again, and Apply sets it. While a program records, every Set call
+// goes into the block and the device stays as it is.
+enum class Kept : BYTE { Render, Stage, Sampler, Transform, Texture, Stream, Indices, Layout, Vertex, Pixel, Floats, Integers, Flags,
+                         Viewport, Scissor, Material };
+struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
+    struct Item {
+        Kept kind;
+        WORD a, b; // Stage or register, then the state
+        DWORD words[16];
+        void *object; // Held with a use
+    };
+    std::vector<Item> items;
+    explicit StateBlock(Device *owner) : Child(owner) {}
+    ~StateBlock() { for (auto &i : items) hold(i,nullptr); }
+    bool blocksReset() const { return true; }
+    static void hold(Item &i,void *next) {
+        // Each kind has one type of object.
+        auto change=[&](auto *type) {
+            using T=std::remove_pointer_t<decltype(type)>;
+            auto slot=static_cast<T *>(i.object);
+            Drawing::swap(slot,static_cast<T *>(next));
+        };
+        switch (i.kind) {
+            case Kept::Texture: change(static_cast<Texture *>(nullptr)); break;
+            case Kept::Stream: change(static_cast<VertexBuffer *>(nullptr)); break;
+            case Kept::Indices: change(static_cast<IndexBuffer *>(nullptr)); break;
+            case Kept::Layout: change(static_cast<Declaration *>(nullptr)); break;
+            case Kept::Vertex: change(static_cast<VertexShader *>(nullptr)); break;
+            case Kept::Pixel: change(static_cast<PixelShader *>(nullptr)); break;
+            default: return;
+        }
+        i.object=next;
+    }
+    Item &at(Kept kind,WORD a,WORD b) {
+        for (auto &i : items) if (i.kind==kind && i.a==a && i.b==b) return i;
+        items.push_back({kind,a,b,{},nullptr});
+        return items.back();
+    }
+    HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
+        if (!out) return E_POINTER;
+        *out=nullptr;
+        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DStateBlock9) return E_NOINTERFACE;
+        *out=static_cast<IDirect3DStateBlock9 *>(this);
+        AddRef();
+        return S_OK;
+    }
+    HRESULT WINAPI Capture() override;
+    HRESULT WINAPI Apply() override;
+    // Every state, or only those of the pixel or the vertex side.
+    void list(D3DSTATEBLOCKTYPE type) {
+        const bool all=type==D3DSBT_ALL, pixel=all || type==D3DSBT_PIXELSTATE, vertex=all || type==D3DSBT_VERTEXSTATE;
+        auto add=[&](Kept kind,DWORD a=0,DWORD b=0) { items.push_back({kind,WORD(a),WORD(b),{},nullptr}); };
+        static constexpr BYTE pixelStates[]={7,8,9,14,15,16,19,20,23,24,25,26,27,36,37,38,52,53,54,55,56,57,58,59,60,
+            128,129,130,131,132,133,134,135,168,171,174,175,176,185,186,187,188,189,190,191,192,193,194,195,
+            198,199,200,201,202,203,204,205,206,207,208,209};
+        static constexpr BYTE vertexStates[]={9,22,28,29,34,35,36,37,38,48,136,137,139,140,141,142,143,145,146,147,148,151,152,
+            154,155,156,157,158,159,160,161,162,163,166,167,170,172,173,178,179,180,181,182,183,184};
+        bool chosen[256]={};
+        if (pixel) for (auto s : pixelStates) chosen[s]=true;
+        if (vertex) for (auto s : vertexStates) chosen[s]=true;
+        for (int s=0;s<256;s++) if (chosen[s]) add(Kept::Render,s);
+        for (DWORD i=0;i<GPU_STAGES;i++) for (DWORD s=1;s<33;s++) {
+            const bool coordinates=s==D3DTSS_TEXCOORDINDEX || s==D3DTSS_TEXTURETRANSFORMFLAGS;
+            if (pixel || (vertex && coordinates)) add(Kept::Stage,i,s);
+        }
+        if (pixel) {
+            for (DWORD i=0;i<GPU_SAMPLERS;i++) for (DWORD s=1;s<14;s++) add(Kept::Sampler,i,s);
+            add(Kept::Pixel);
+            for (DWORD i=0;i<224;i++) add(Kept::Floats,1,i);
+            for (DWORD i=0;i<16;i++) add(Kept::Integers,1,i);
+            for (DWORD i=0;i<16;i++) add(Kept::Flags,1,i);
+        }
+        if (vertex) {
+            add(Kept::Vertex);
+            add(Kept::Layout);
+            for (DWORD i=0;i<256;i++) add(Kept::Floats,0,i);
+            for (DWORD i=0;i<16;i++) add(Kept::Integers,0,i);
+            for (DWORD i=0;i<16;i++) add(Kept::Flags,0,i);
+        }
+        if (all) {
+            for (DWORD i=0;i<14;i++) add(Kept::Transform,i);
+            for (DWORD i=0;i<GPU_SAMPLERS;i++) add(Kept::Texture,i);
+            for (DWORD i=0;i<GPU_STREAMS;i++) add(Kept::Stream,i);
+            for (auto k : {Kept::Indices,Kept::Viewport,Kept::Scissor,Kept::Material}) add(k);
+        }
+    }
+};
+
+// Programs wait for an event query to keep the graphics card from falling behind. Batches
+// are already limited to three pictures, so the answer is immediate.
+struct Query final : Child<Query,Direct3DQuery9Stubs> {
+    explicit Query(Device *owner) : Child(owner) {}
+    bool blocksReset() const { return false; }
+    HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
+        if (!out) return E_POINTER;
+        *out=nullptr;
+        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DQuery9) return E_NOINTERFACE;
+        *out=static_cast<IDirect3DQuery9 *>(this);
+        AddRef();
+        return S_OK;
+    }
+    D3DQUERYTYPE WINAPI GetType() override { return D3DQUERYTYPE_EVENT; }
+    DWORD WINAPI GetDataSize() override { return sizeof(BOOL); }
+    HRESULT WINAPI Issue(DWORD flags) override { return flags==D3DISSUE_END ? D3D_OK : D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetData(void *out,DWORD size,DWORD flags) override;
+};

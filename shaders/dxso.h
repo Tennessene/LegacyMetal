@@ -26,7 +26,7 @@
 //
 // Changes for LegacyMetal: a vertex and a pixel stage are written together, so only the
 // values that the pixel stage reads pass between them. Constants of all kinds have their own
-// buffers. Depth output, more than one color output and projected stages are not written yet.
+// buffers. Projected stages of the fixed pipeline are not written yet.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -80,6 +80,7 @@ struct Program {
     std::map<int,std::vector<Instruction>> routines;
     // What the generated code reads from the constant buffers
     int constants=0; // Rows
+    int colors=1; // Bits of the color outputs that a pixel shader writes
     bool relative=false, usesIntegers=false, usesFlags=false, writesDepth=false, readsPlace=false, readsFace=false;
     template<class F> void each(F f) const {
         for (auto &i : main) f(i);
@@ -226,6 +227,7 @@ static inline std::string parse(const uint32_t *code, size_t size, Program &p) {
         if (p.major==1 && samples(i.op)) p.samplers.insert({i.to.reg.index,2}); // The stage is implied
         if (p.major>=2 && (i.op==TEX || i.op==TEXLDL || i.op==TEXLDD)) p.samplers.insert({i.from[1].reg.index,2});
         if (i.op==TEXDEPTH || i.op==TEXM3X2DEPTH || (i.stores && i.to.reg.kind==DEPTHOUT)) p.writesDepth=true;
+        if (p.major>=2 && i.stores && i.to.reg.kind==COLOROUT) p.colors|=1<<i.to.reg.index;
         const int rows=i.op==M4X4 || i.op==M3X4 ? 4 : i.op==M4X3 || i.op==M3X3 ? 3 : i.op==M3X2 ? 2 : 1;
         for (size_t n=0;n<i.from.size();n++) {
             const auto &s=i.from[n];
@@ -614,6 +616,12 @@ static inline std::string vertexBody(const Program &p, const std::map<int,std::s
     return w.out;
 }
 static inline std::string valueOf(const Program &p, const Semantic &s) {
+    if (s.usage==USAGE_FOG && !s.index && p.major<3) {
+        // A shader that writes no fog leaves it to the alpha of the second color.
+        bool writes=false;
+        p.each([&](const Instruction &i) { writes|=i.stores && i.to.reg.kind==RASTOUT && i.to.reg.index==1; });
+        return writes ? "oFog" : "float4(saturate(oD[1]).w)";
+    }
     const std::string n=std::to_string(s.index), missing=s.usage==USAGE_COLOR && !s.index ? "float4(1.0)" : "float4(0.0)";
     if (p.major<3) {
         if (s.usage==USAGE_COLOR && s.index<2) return "saturate(oD["+n+"])";
