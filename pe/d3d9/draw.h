@@ -8,8 +8,19 @@ struct Drawing {
     Declaration *declaration=nullptr;
     DWORD fvf=0;
     std::vector<std::pair<DWORD,Declaration *>> known; // Layouts made from vertex formats
-    Texture *textures[GPU_STAGES]{};
-    DWORD stages[GPU_STAGES][33], samplers[GPU_STAGES][14];
+    Texture *textures[GPU_SAMPLERS]{};
+    DWORD stages[GPU_STAGES][33], samplers[GPU_SAMPLERS][14];
+    VertexShader *vertex=nullptr;
+    PixelShader *pixel=nullptr;
+    // Shader constants of the vertex and the pixel stage. Changed ones are sent with the next draw.
+    struct Constants {
+        float floats[256][4];
+        int integers[16][4];
+        DWORD flags;
+        UINT from, to; // Changed rows
+        bool newIntegers, newFlags;
+        void all() { from=0; to=256; newIntegers=newFlags=true; }
+    } constants[2];
     // View, projection, eight for textures, then four world matrices.
     D3DMATRIX transforms[14];
     D3DMATERIAL9 material;
@@ -28,7 +39,8 @@ struct Drawing {
             s[D3DTSS_COLORARG1]=s[D3DTSS_ALPHAARG1]=D3DTA_TEXTURE;
             s[D3DTSS_COLORARG2]=s[D3DTSS_ALPHAARG2]=s[D3DTSS_COLORARG0]=s[D3DTSS_ALPHAARG0]=s[D3DTSS_RESULTARG]=D3DTA_CURRENT;
             s[D3DTSS_TEXCOORDINDEX]=i;
-            auto &p=samplers[i];
+        }
+        for (auto &p : samplers) {
             p[D3DSAMP_ADDRESSU]=p[D3DSAMP_ADDRESSV]=p[D3DSAMP_ADDRESSW]=D3DTADDRESS_WRAP;
             p[D3DSAMP_MAGFILTER]=p[D3DSAMP_MINFILTER]=D3DTEXF_POINT;
             p[D3DSAMP_MAXANISOTROPY]=1;
@@ -36,6 +48,8 @@ struct Drawing {
         memset(transforms,0,sizeof transforms);
         for (auto &t : transforms) for (int i=0;i<4;i++) t.m[i][i]=1;
         material={};
+        memset(constants,0,sizeof constants);
+        for (auto &c : constants) c.all();
     }
     template<class T> static void swap(T *&slot,T *next) {
         if (next) next->use();
@@ -47,6 +61,8 @@ struct Drawing {
         for (auto &t : textures) swap<Texture>(t,nullptr);
         swap<IndexBuffer>(indices,nullptr);
         swap<Declaration>(declaration,nullptr);
+        swap<VertexShader>(vertex,nullptr);
+        swap<PixelShader>(pixel,nullptr);
         fvf=0;
         for (auto &k : known) k.second->unuse();
         known.clear();

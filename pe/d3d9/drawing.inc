@@ -33,6 +33,112 @@ template<class Derived,class Base,class Desc> HRESULT WINAPI Memory<Derived,Base
     return D3D_OK;
 }
 
+template<class Derived,class Base> Shader<Derived,Base>::Shader(Device *owner,std::vector<DWORD> tokens,dxso::Program parsed)
+    : Child<Derived,Base>(owner), code(std::move(tokens)), id(Host::newId()), program(std::move(parsed)) {
+    const uint32_t size=code.size()*4;
+    auto made=owner->host.template add<GpuShader>(GPU_SHADER,size);
+    made->id=id;
+    made->pixel=!program.vertex;
+    memcpy(made+1,code.data(),size);
+}
+template<class Derived,class Base> Shader<Derived,Base>::~Shader() { this->device->host.destroy(id); }
+template<class Kind,class Interface> static HRESULT createShader(Device *device,const DWORD *code,Interface **out,bool vertex) {
+    if (!code || !out) return D3DERR_INVALIDCALL;
+    *out=nullptr;
+    dxso::Program p;
+    static_assert(sizeof(DWORD)==4);
+    // The program does not say how long its shader is. The end marks it.
+    const std::string why=dxso::parse(reinterpret_cast<const uint32_t *>(code),1<<20,p);
+    if (!why.empty() || p.vertex!=vertex) {
+        std::fprintf(stderr,"LegacyMetal refused shader %08lx: %s\n",code[0],why.empty() ? "wrong stage" : why.c_str());
+        return D3DERR_INVALIDCALL;
+    }
+    if (vertex && !p.samplers.empty()) missing("textures in vertex shaders");
+    if (p.writesDepth) missing("depth output of pixel shaders");
+    std::vector<DWORD> tokens(code,code+p.length);
+    auto made=new(std::nothrow) Kind(device,std::move(tokens),std::move(p));
+    if (!made) return E_OUTOFMEMORY;
+    made->AddRef();
+    *out=made;
+    return D3D_OK;
+}
+HRESULT WINAPI Device::CreateVertexShader(const DWORD *code,IDirect3DVertexShader9 **out) { return createShader<VertexShader>(this,code,out,true); }
+HRESULT WINAPI Device::CreatePixelShader(const DWORD *code,IDirect3DPixelShader9 **out) { return createShader<PixelShader>(this,code,out,false); }
+HRESULT WINAPI Device::SetVertexShader(IDirect3DVertexShader9 *next) {
+    Drawing::swap(drawing.vertex,static_cast<VertexShader *>(next));
+    return D3D_OK;
+}
+HRESULT WINAPI Device::SetPixelShader(IDirect3DPixelShader9 *next) {
+    Drawing::swap(drawing.pixel,static_cast<PixelShader *>(next));
+    return D3D_OK;
+}
+HRESULT WINAPI Device::GetVertexShader(IDirect3DVertexShader9 **out) {
+    if (!out) return D3DERR_INVALIDCALL;
+    if ((*out=drawing.vertex)) (*out)->AddRef();
+    return D3D_OK;
+}
+HRESULT WINAPI Device::GetPixelShader(IDirect3DPixelShader9 **out) {
+    if (!out) return D3DERR_INVALIDCALL;
+    if ((*out=drawing.pixel)) (*out)->AddRef();
+    return D3D_OK;
+}
+static bool inside(UINT first,UINT count,UINT most) { return first<=most && count<=most-first; }
+HRESULT Device::setFloats(int stage,UINT first,const float *data,UINT count) {
+    if (!data || !inside(first,count,stage ? 224 : 256)) return D3DERR_INVALIDCALL;
+    auto &c=drawing.constants[stage];
+    if (!count) return D3D_OK;
+    memcpy(c.floats[first],data,count*16);
+    if (c.from==c.to) { c.from=first; c.to=first+count; }
+    else { c.from=std::min(c.from,first); c.to=std::max(c.to,first+count); }
+    return D3D_OK;
+}
+HRESULT Device::getFloats(int stage,UINT first,float *out,UINT count) {
+    if (!out || !inside(first,count,stage ? 224 : 256)) return D3DERR_INVALIDCALL;
+    memcpy(out,drawing.constants[stage].floats[first],count*16);
+    return D3D_OK;
+}
+HRESULT Device::setIntegers(int stage,UINT first,const int *data,UINT count) {
+    if (!data || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    memcpy(drawing.constants[stage].integers[first],data,count*16);
+    drawing.constants[stage].newIntegers=true;
+    return D3D_OK;
+}
+HRESULT Device::getIntegers(int stage,UINT first,int *out,UINT count) {
+    if (!out || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    memcpy(out,drawing.constants[stage].integers[first],count*16);
+    return D3D_OK;
+}
+HRESULT Device::setFlags(int stage,UINT first,const WINBOOL *data,UINT count) {
+    if (!data || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    auto &c=drawing.constants[stage];
+    for (UINT i=0;i<count;i++) c.flags=(c.flags & ~(1u<<(first+i)))|(data[i] ? 1u<<(first+i) : 0);
+    c.newFlags=true;
+    return D3D_OK;
+}
+HRESULT Device::getFlags(int stage,UINT first,WINBOOL *out,UINT count) {
+    if (!out || !inside(first,count,16)) return D3DERR_INVALIDCALL;
+    for (UINT i=0;i<count;i++) out[i]=drawing.constants[stage].flags>>(first+i)&1;
+    return D3D_OK;
+}
+// Rows past those that the shader reads stay marked for a later one.
+void Device::sendConstants(int stage,uint32_t rows) {
+    auto &c=drawing.constants[stage];
+    auto send=[&](uint32_t kind,uint32_t first,uint32_t count,const void *data,uint32_t size) {
+        auto to=host.add<GpuConstants>(GPU_CONSTANTS,size);
+        to->pixel=stage; to->kind=kind; to->first=first; to->count=count;
+        memcpy(to+1,data,size);
+    };
+    const UINT end=std::min<UINT>(c.to,rows);
+    if (c.from<end) {
+        send(GPU_FLOATS,c.from,end-c.from,c.floats[c.from],(end-c.from)*16);
+        c.from=end;
+        if (c.from==c.to) c.from=c.to=0;
+    }
+    if (c.newIntegers) send(GPU_INTEGERS,0,16,c.integers,sizeof c.integers);
+    if (c.newFlags) send(GPU_FLAGS,0,1,&c.flags,4);
+    c.newIntegers=c.newFlags=false;
+}
+
 static bool goodPool(D3DPOOL pool,DWORD usage) {
     return DWORD(pool)<=D3DPOOL_SCRATCH && !(pool==D3DPOOL_MANAGED && (usage & (D3DUSAGE_DYNAMIC|D3DUSAGE_RENDERTARGET)));
 }
@@ -168,9 +274,9 @@ HRESULT WINAPI Device::GetIndices(IDirect3DIndexBuffer9 **out) {
 }
 
 HRESULT WINAPI Device::SetTexture(DWORD stage,IDirect3DBaseTexture9 *texture) {
-    if (stage>=GPU_STAGES) {
-        if (texture) missing("SetTexture beyond stage 7");
-        return stage<16 || (stage>=D3DDMAPSAMPLER && stage<=D3DVERTEXTEXTURESAMPLER3) ? D3D_OK : D3DERR_INVALIDCALL;
+    if (stage>=GPU_SAMPLERS) {
+        if (texture) missing("textures for the vertex stage");
+        return (stage>=D3DDMAPSAMPLER && stage<=D3DVERTEXTEXTURESAMPLER3) ? D3D_OK : D3DERR_INVALIDCALL;
     }
     auto t=static_cast<Texture *>(texture);
     if (t && !t->id) return D3DERR_INVALIDCALL;
@@ -180,7 +286,7 @@ HRESULT WINAPI Device::SetTexture(DWORD stage,IDirect3DBaseTexture9 *texture) {
 HRESULT WINAPI Device::GetTexture(DWORD stage,IDirect3DBaseTexture9 **out) {
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
-    if (stage>=GPU_STAGES) return D3D_OK;
+    if (stage>=GPU_SAMPLERS) return D3D_OK;
     if ((*out=drawing.textures[stage])) (*out)->AddRef();
     return D3D_OK;
 }
@@ -194,11 +300,11 @@ HRESULT WINAPI Device::GetTextureStageState(DWORD stage,D3DTEXTURESTAGESTATETYPE
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetSamplerState(DWORD stage,D3DSAMPLERSTATETYPE type,DWORD value) {
-    if (stage<GPU_STAGES && DWORD(type)<14) drawing.samplers[stage][type]=value;
+    if (stage<GPU_SAMPLERS && DWORD(type)<14) drawing.samplers[stage][type]=value;
     return D3D_OK;
 }
 HRESULT WINAPI Device::GetSamplerState(DWORD stage,D3DSAMPLERSTATETYPE type,DWORD *out) {
-    if (!out || stage>=GPU_STAGES || DWORD(type)>=14) return D3DERR_INVALIDCALL;
+    if (!out || stage>=GPU_SAMPLERS || DWORD(type)>=14) return D3DERR_INVALIDCALL;
     *out=drawing.samplers[stage][type];
     return D3D_OK;
 }
@@ -250,29 +356,22 @@ static bool wantsTexture(DWORD op,DWORD a,DWORD b,DWORD c) {
                                  op==D3DTOP_BLENDTEXTUREALPHA || op==D3DTOP_BLENDTEXTUREALPHAPM);
 }
 bool Device::fill(GpuDraw &d,const Inline &given) {
-    // Vertex layout. Elements the fixed pipeline has no use for are left out.
     for (auto &e : drawing.declaration->elements) {
-        uint32_t location;
-        if (!e.UsageIndex && (e.Usage==D3DDECLUSAGE_POSITION || e.Usage==D3DDECLUSAGE_POSITIONT)) location=GPU_POSITION;
-        else if (!e.UsageIndex && e.Usage==D3DDECLUSAGE_NORMAL) location=GPU_NORMAL;
-        else if (e.Usage==D3DDECLUSAGE_COLOR && e.UsageIndex<2) location=GPU_DIFFUSE+e.UsageIndex;
-        else if (!e.UsageIndex && e.Usage==D3DDECLUSAGE_PSIZE) location=GPU_POINT_SIZE;
-        else if (e.Usage==D3DDECLUSAGE_TEXCOORD && e.UsageIndex<8) location=GPU_TEXCOORD+e.UsageIndex;
-        else continue;
         if (e.Usage==D3DDECLUSAGE_POSITIONT) d.fixed.flags|=GPU_PRETRANSFORMED;
         auto &s=drawing.streams[e.Stream];
-        if (given.vertices ? e.Stream!=0 : !s.buffer) {
-            if (location==GPU_POSITION) return false;
-            continue;
-        }
-        if (d.elementCount==GPU_ELEMENTS) break;
+        if (given.vertices ? e.Stream!=0 : !s.buffer) continue;
+        if (d.elementCount==GPU_ELEMENTS) { missing("more than 16 vertex elements"); break; }
         d.streams[e.Stream]=given.vertices ? GpuStream{0,0,given.stride} : GpuStream{s.buffer->id,s.offset,s.stride};
-        d.elements[d.elementCount++]={e.Stream,e.Offset,e.Type,location};
+        d.elements[d.elementCount++]={e.Stream,e.Offset,e.Type,uint32_t(e.Usage)|uint32_t(e.UsageIndex)<<8};
     }
+    if (!d.elementCount) return false;
     const bool screen=d.fixed.flags & GPU_PRETRANSFORMED;
+    // Vertices in screen coordinates skip the vertex shader.
+    if (drawing.vertex && !screen) d.vertexShader=drawing.vertex->id;
+    if (drawing.pixel) d.pixelShader=drawing.pixel->id;
 
     // Position
-    auto &c=d.constants;
+    auto &c=d.uniforms;
     auto &v=viewport;
     const D3DMATRIX all=product(product(drawing.transforms[10],drawing.transforms[0]),drawing.transforms[1]);
     memcpy(c.transform,&all,sizeof c.transform);
@@ -288,7 +387,31 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
 
     // Texture stages
     colorOf(states[D3DRS_TEXTUREFACTOR],c.factor);
+    auto sampler=[&](DWORD i) {
+        auto t=drawing.textures[i];
+        const auto &p=drawing.samplers[i];
+        const DWORD border=p[D3DSAMP_BORDERCOLOR];
+        if (p[D3DSAMP_SRGBTEXTURE]) missing("sRGB textures");
+        auto filter=[](DWORD f) { return f>D3DTEXF_ANISOTROPIC ? DWORD(D3DTEXF_LINEAR) : f; };
+        d.textures[i]={t ? t->id : 0,gpu_sampler(p[D3DSAMP_ADDRESSU]&7,p[D3DSAMP_ADDRESSV]&7,p[D3DSAMP_ADDRESSW]&7,filter(p[D3DSAMP_MAGFILTER]),
+            filter(p[D3DSAMP_MINFILTER]),std::min<DWORD>(filter(p[D3DSAMP_MIPFILTER]),2),
+            std::min<DWORD>(std::max(p[D3DSAMP_MAXMIPLEVEL],t ? t->lod : 0),15),std::min<DWORD>(p[D3DSAMP_MAXANISOTROPY],16),
+            border>>24<128 ? 0 : (border&0xff)>=128 ? 2 : 1)};
+        if (border && border!=0xff000000 && border!=0xffffffff && (p[D3DSAMP_ADDRESSU]==D3DTADDRESS_BORDER || p[D3DSAMP_ADDRESSV]==D3DTADDRESS_BORDER))
+            missing("border colors other than black and white");
+        memcpy(&c.bias[i],&p[D3DSAMP_MIPMAPLODBIAS],4);
+    };
     for (DWORD i=0;i<GPU_STAGES;i++) {
+        const auto &s=drawing.stages[i];
+        // The fixed vertex stage picks the coordinates, also for a pixel shader.
+        if (!d.vertexShader) d.fixed.coord[i]=s[D3DTSS_TEXCOORDINDEX]&7;
+        const DWORD bump[]={D3DTSS_BUMPENVMAT00,D3DTSS_BUMPENVMAT01,D3DTSS_BUMPENVMAT10,D3DTSS_BUMPENVMAT11};
+        for (int n=0;n<4;n++) memcpy(&c.bump[i][n],&s[bump[n]],4);
+        memcpy(&c.light[i][0],&s[D3DTSS_BUMPENVLSCALE],4);
+        memcpy(&c.light[i][1],&s[D3DTSS_BUMPENVLOFFSET],4);
+    }
+    if (drawing.pixel) for (auto &x : drawing.pixel->program.samplers) sampler(x.first);
+    else for (DWORD i=0;i<GPU_STAGES;i++) {
         const auto &s=drawing.stages[i];
         DWORD op=s[D3DTSS_COLOROP], alpha=s[D3DTSS_ALPHAOP];
         if (op<=D3DTOP_DISABLE) break;
@@ -301,28 +424,18 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         // An operation on a texture that is not there passes the color through.
         if (!t && colorTexture) d.fixed.color[i]=pack(D3DTOP_SELECTARG1,D3DTA_CURRENT,0,0);
         if (!t && alphaTexture) d.fixed.alpha[i]=pack(D3DTOP_SELECTARG1,D3DTA_CURRENT,0,0);
-        d.fixed.coord[i]=s[D3DTSS_RESULTARG]==D3DTA_TEMP ? 512 : 0;
+        if (s[D3DTSS_RESULTARG]==D3DTA_TEMP) d.fixed.coord[i]|=512;
         colorOf(s[D3DTSS_CONSTANT],c.constant[i]);
         if (!t || !(colorTexture || alphaTexture)) continue;
         if (s[D3DTSS_TEXCOORDINDEX]>7) missing("generated texture coordinates");
         if (s[D3DTSS_TEXTURETRANSFORMFLAGS]) missing("texture coordinate transforms");
-        d.fixed.coord[i]|=256|(s[D3DTSS_TEXCOORDINDEX]&7);
-        const auto &p=drawing.samplers[i];
-        const DWORD border=p[D3DSAMP_BORDERCOLOR];
-        if (p[D3DSAMP_SRGBTEXTURE]) missing("sRGB textures");
-        auto filter=[](DWORD f) { return f>D3DTEXF_ANISOTROPIC ? DWORD(D3DTEXF_LINEAR) : f; };
-        d.textures[i]={t->id,gpu_sampler(p[D3DSAMP_ADDRESSU]&7,p[D3DSAMP_ADDRESSV]&7,p[D3DSAMP_ADDRESSW]&7,filter(p[D3DSAMP_MAGFILTER]),
-            filter(p[D3DSAMP_MINFILTER]),std::min<DWORD>(filter(p[D3DSAMP_MIPFILTER]),2),
-            std::min<DWORD>(std::max(p[D3DSAMP_MAXMIPLEVEL],t->lod),15),std::min<DWORD>(p[D3DSAMP_MAXANISOTROPY],16),
-            border>>24<128 ? 0 : (border&0xff)>=128 ? 2 : 1)};
-        if (border && border!=0xff000000 && border!=0xffffffff && (p[D3DSAMP_ADDRESSU]==D3DTADDRESS_BORDER || p[D3DSAMP_ADDRESSV]==D3DTADDRESS_BORDER))
-            missing("border colors other than black and white");
-        memcpy(&c.bias[i],&p[D3DSAMP_MIPMAPLODBIAS],4);
+        d.fixed.coord[i]|=256;
+        sampler(i);
     }
 
     // Output
     if (states[D3DRS_SHADEMODE]==D3DSHADE_FLAT) d.fixed.flags|=GPU_FLAT;
-    if (states[D3DRS_SPECULARENABLE]) d.fixed.flags|=GPU_ADD_SPECULAR;
+    if (states[D3DRS_SPECULARENABLE] && !drawing.pixel) d.fixed.flags|=GPU_ADD_SPECULAR;
     if (states[D3DRS_ALPHATESTENABLE] && states[D3DRS_ALPHAFUNC]<D3DCMP_ALWAYS) {
         d.fixed.alphaTest=states[D3DRS_ALPHAFUNC];
         c.alphaRef=states[D3DRS_ALPHAREF]&255;
@@ -347,7 +460,7 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
             }
         }
     }
-    if (states[D3DRS_LIGHTING] && !screen) missing("lighting");
+    if (states[D3DRS_LIGHTING] && !screen && !d.vertexShader) missing("lighting");
     if (states[D3DRS_FOGENABLE]) missing("fog");
     if (states[D3DRS_SRGBWRITEENABLE]) missing("sRGB writes");
     return true;
@@ -369,6 +482,12 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     d.vertexBytes=(given.vertexBytes+3)&~3u;
     d.inlineIndexBytes=(given.indexBytes+3)&~3u;
     if (!viewport.Width || !viewport.Height || !fill(d,given)) return D3D_OK; // Nothing would be visible
+    // The Metal side has one set of shader constants, whoever wrote them last.
+    static Device *latest;
+    if (latest!=this) for (auto &c : drawing.constants) c.all();
+    latest=this;
+    if (d.vertexShader) sendConstants(0,drawing.vertex->program.constants);
+    if (d.pixelShader) sendConstants(1,drawing.pixel->program.constants);
     auto to=host.add<GpuDraw>(GPU_DRAW,d.vertexBytes+d.inlineIndexBytes);
     d.head=to->head;
     *to=d;

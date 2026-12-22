@@ -134,6 +134,41 @@ struct Declaration final : Child<Declaration,Direct3DVertexDeclaration9Stubs> {
         return D3D_OK;
     }
 };
+template<class Derived,class Base>
+struct Shader : Child<Derived,Base> {
+    const std::vector<DWORD> code;
+    const uint32_t id;
+    const dxso::Program program;
+    Shader(Device *owner,std::vector<DWORD> tokens,dxso::Program parsed);
+    ~Shader();
+    bool blocksReset() const { return false; }
+    HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
+        if (!out) return E_POINTER;
+        *out=nullptr;
+        if (wanted!=IID_IUnknown && wanted!=Derived::iid()) return E_NOINTERFACE;
+        *out=static_cast<Base *>(this);
+        this->AddRef();
+        return S_OK;
+    }
+    HRESULT WINAPI GetFunction(void *out,UINT *size) override {
+        if (!size) return D3DERR_INVALIDCALL;
+        const UINT bytes=code.size()*4;
+        if (out) {
+            if (*size<bytes) return D3DERR_INVALIDCALL;
+            memcpy(out,code.data(),bytes);
+        }
+        *size=bytes;
+        return D3D_OK;
+    }
+};
+struct VertexShader final : Shader<VertexShader,Direct3DVertexShader9Stubs> {
+    using Shader::Shader;
+    static REFIID iid() { return IID_IDirect3DVertexShader9; }
+};
+struct PixelShader final : Shader<PixelShader,Direct3DPixelShader9Stubs> {
+    using Shader::Shader;
+    static REFIID iid() { return IID_IDirect3DPixelShader9; }
+};
 // The layout that a flexible vertex format stands for.
 static std::vector<D3DVERTEXELEMENT9> elementsOf(DWORD fvf) {
     std::vector<D3DVERTEXELEMENT9> list;

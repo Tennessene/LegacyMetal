@@ -211,3 +211,11 @@ struct Direct3DVertexDeclaration9Stubs : IDirect3DVertexDeclaration9 {
     HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DVertexDeclaration9::GetDevice"); return D3DERR_INVALIDCALL; }
     HRESULT WINAPI GetDeclaration(D3DVERTEXELEMENT9*,UINT*) override { missing("Direct3DVertexDeclaration9::GetDeclaration"); return D3DERR_INVALIDCALL; }
 };
+struct Direct3DVertexShader9Stubs : IDirect3DVertexShader9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DVertexShader9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetFunction(void*,UINT*) override { missing("Direct3DVertexShader9::GetFunction"); return D3DERR_INVALIDCALL; }
+};
+struct Direct3DPixelShader9Stubs : IDirect3DPixelShader9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DPixelShader9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetFunction(void*,UINT*) override { missing("Direct3DPixelShader9::GetFunction"); return D3DERR_INVALIDCALL; }
+};

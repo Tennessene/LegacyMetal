@@ -18,6 +18,7 @@ static void missing(const char *name) {
     std::fprintf(stderr,"LegacyMetal unsupported %s\n",name);
 }
 #include "stubs.h"
+#include "../../shaders/dxso.h"
 #include "formats.h"
 #include "states.h"
 
@@ -274,8 +275,16 @@ struct Direct3D final : Direct3D9Stubs {
         out->StretchRectFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MAGFLINEAR;
         out->NumSimultaneousRTs=1;
         out->NumberOfAdaptersInGroup=1;
-        out->VertexShaderVersion=D3DVS_VERSION(0,0);
-        out->PixelShaderVersion=D3DPS_VERSION(0,0);
+        out->VertexShaderVersion=D3DVS_VERSION(3,0);
+        out->PixelShaderVersion=D3DPS_VERSION(3,0);
+        out->MaxVertexShaderConst=256;
+        out->PixelShader1xMaxValue=65504;
+        out->VS20Caps={D3DVS20CAPS_PREDICATION,D3DVS20_MAX_DYNAMICFLOWCONTROLDEPTH,D3DVS20_MAX_NUMTEMPS,D3DVS20_MAX_STATICFLOWCONTROLDEPTH};
+        out->PS20Caps={D3DPS20CAPS_ARBITRARYSWIZZLE|D3DPS20CAPS_GRADIENTINSTRUCTIONS|D3DPS20CAPS_PREDICATION|D3DPS20CAPS_NODEPENDENTREADLIMIT|
+                       D3DPS20CAPS_NOTEXINSTRUCTIONLIMIT,D3DPS20_MAX_DYNAMICFLOWCONTROLDEPTH,D3DPS20_MAX_NUMTEMPS,
+                       D3DPS20_MAX_STATICFLOWCONTROLDEPTH,D3DPS20_MAX_NUMINSTRUCTIONSLOTS};
+        out->MaxVShaderInstructionsExecuted=out->MaxPShaderInstructionsExecuted=65535;
+        out->MaxVertexShader30InstructionSlots=out->MaxPixelShader30InstructionSlots=32768;
     }
     HRESULT WINAPI GetDeviceCaps(UINT adapter,D3DDEVTYPE type,D3DCAPS9 *out) override {
         if (adapter || !out) return D3DERR_INVALIDCALL;
@@ -648,6 +657,31 @@ struct Device final : Direct3DDevice9Stubs {
     HRESULT WINAPI DrawIndexedPrimitive(D3DPRIMITIVETYPE,INT,UINT,UINT,UINT,UINT) override;
     HRESULT WINAPI DrawPrimitiveUP(D3DPRIMITIVETYPE,UINT,const void *,UINT) override;
     HRESULT WINAPI DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE,UINT,UINT,UINT,const void *,D3DFORMAT,const void *,UINT) override;
+    HRESULT WINAPI CreateVertexShader(const DWORD *,IDirect3DVertexShader9 **) override;
+    HRESULT WINAPI SetVertexShader(IDirect3DVertexShader9 *) override;
+    HRESULT WINAPI GetVertexShader(IDirect3DVertexShader9 **) override;
+    HRESULT WINAPI SetVertexShaderConstantF(UINT first,const float *data,UINT count) override { return setFloats(0,first,data,count); }
+    HRESULT WINAPI GetVertexShaderConstantF(UINT first,float *out,UINT count) override { return getFloats(0,first,out,count); }
+    HRESULT WINAPI SetVertexShaderConstantI(UINT first,const int *data,UINT count) override { return setIntegers(0,first,data,count); }
+    HRESULT WINAPI GetVertexShaderConstantI(UINT first,int *out,UINT count) override { return getIntegers(0,first,out,count); }
+    HRESULT WINAPI SetVertexShaderConstantB(UINT first,const WINBOOL *data,UINT count) override { return setFlags(0,first,data,count); }
+    HRESULT WINAPI GetVertexShaderConstantB(UINT first,WINBOOL *out,UINT count) override { return getFlags(0,first,out,count); }
+    HRESULT WINAPI CreatePixelShader(const DWORD *,IDirect3DPixelShader9 **) override;
+    HRESULT WINAPI SetPixelShader(IDirect3DPixelShader9 *) override;
+    HRESULT WINAPI GetPixelShader(IDirect3DPixelShader9 **) override;
+    HRESULT WINAPI SetPixelShaderConstantF(UINT first,const float *data,UINT count) override { return setFloats(1,first,data,count); }
+    HRESULT WINAPI GetPixelShaderConstantF(UINT first,float *out,UINT count) override { return getFloats(1,first,out,count); }
+    HRESULT WINAPI SetPixelShaderConstantI(UINT first,const int *data,UINT count) override { return setIntegers(1,first,data,count); }
+    HRESULT WINAPI GetPixelShaderConstantI(UINT first,int *out,UINT count) override { return getIntegers(1,first,out,count); }
+    HRESULT WINAPI SetPixelShaderConstantB(UINT first,const WINBOOL *data,UINT count) override { return setFlags(1,first,data,count); }
+    HRESULT WINAPI GetPixelShaderConstantB(UINT first,WINBOOL *out,UINT count) override { return getFlags(1,first,out,count); }
+    HRESULT setFloats(int stage,UINT first,const float *data,UINT count);
+    HRESULT getFloats(int stage,UINT first,float *out,UINT count);
+    HRESULT setIntegers(int stage,UINT first,const int *data,UINT count);
+    HRESULT getIntegers(int stage,UINT first,int *out,UINT count);
+    HRESULT setFlags(int stage,UINT first,const WINBOOL *data,UINT count);
+    HRESULT getFlags(int stage,UINT first,WINBOOL *out,UINT count);
+    void sendConstants(int stage,uint32_t rows);
     // Vertices or indices that come with the call. Empty ones are taken from the buffers.
     struct Inline { const void *vertices; UINT vertexBytes, stride; const void *indices; UINT indexBytes; };
     HRESULT draw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &);

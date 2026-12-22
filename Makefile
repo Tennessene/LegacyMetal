@@ -4,7 +4,7 @@ CFLAGS = -O2 -Wall -Wextra -Werror
 SSE = -msse2 -mfpmath=sse -mstackrealign
 METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics -framework AppKit
 HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
-HOST = metal/host.mm metal/frame.inc metal/gpu.inc metal/draw.inc bridge/gpu.h bridge/macdrv.h $(HEADERS)
+HOST = metal/host.mm metal/frame.inc metal/gpu.inc metal/draw.inc shaders/dxso.h bridge/gpu.h bridge/macdrv.h $(HEADERS)
 .PHONY: all test windows hosts
 all: test windows build/wine/x86_64-unix/legacymetal.so
 .PHONY: progress dashboard check-progress verify-hosts verify-native verify-export
@@ -20,12 +20,16 @@ hosts:
 verify-hosts: build/wine/x86_64-unix/legacymetal.so build/wine/aarch64-unix/legacymetal.so
 test:
 	+python3 tools/progress.py record native $(MAKE) verify-native
-verify-native: build/pixels build/native
+verify-native: build/pixels build/native build/shaders
 	build/pixels
 	build/native
+	build/shaders
 build/pixels: tests/pixels.c $(HEADERS)
 	mkdir -p $(@D)
 	$(CC) $(CFLAGS) $< -o $@
+build/shaders: tests/shaders.cpp shaders/dxso.h
+	mkdir -p $(@D)
+	clang++ $(CFLAGS) -g -std=c++17 -fsanitize=address,undefined -fno-sanitize-recover=all $< -o $@
 build/native: $(HOST)
 	mkdir -p $(@D)
 	$(METAL) -DLM_NATIVE $< -o $@
@@ -42,7 +46,7 @@ build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adap
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/i386/probe9.exe: MINGW = i686-w64-mingw32-gcc
 build/x86_64/probe9.exe: MINGW = x86_64-w64-mingw32-gcc
-build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h
+build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $< -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c bridge/unix.h $(HEADERS)
@@ -108,7 +112,7 @@ build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ $(SSE) -Wl,--enable-stdcall-f
 build/x86_64/ddraw.dll: CXXPE = x86_64-w64-mingw32-g++
 build/i386/d3d9.dll: CXXPE = i686-w64-mingw32-g++ $(SSE) -Wl,--enable-stdcall-fixup
 build/x86_64/d3d9.dll: CXXPE = x86_64-w64-mingw32-g++
-build/%/d3d9.dll: $(wildcard pe/d3d9/*) pe/ddraw/fullscreen.h pe/classic.h bridge/gpu.h bridge/frame.h bridge/unix.h
+build/%/d3d9.dll: $(wildcard pe/d3d9/*) shaders/dxso.h pe/ddraw/fullscreen.h pe/classic.h bridge/gpu.h bridge/frame.h bridge/unix.h
 	mkdir -p $(@D)
 	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at pe/d3d9/d3d9.cpp pe/d3d9/d3d9.def -o $@ -ldxguid -luuid -lgdi32
 build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h pe/ddraw/versions.h pe/classic.h bridge/frame.h bridge/unix.h
