@@ -53,17 +53,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=108
+        local targets=112
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=103
+            targets=107
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=82; fi
+        if [[ $label == ddraw-* ]]; then frames=83; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -109,6 +109,8 @@ run() {
     fi
     if [[ $label == ddraw-* || $label == async ]]; then
         grep -q 'PASS DirectDraw 4 and 7 devices' "$base/$label.log"
+        grep -q 'PASS mirrored blits, raster operations' "$base/$label.log"
+        grep -q 'PASS desktop drawing and locks without a clipper' "$base/$label.log"
         test "$(grep -c 'PASS palette RGB 65 pixels' "$base/$label.log")" = 2
         grep -q 'PASS indexed duplicate independent palettes, alternating DC writes and XRGB32 conversion' "$base/$label.log"
         grep -q 'PASS palette snapshot after full stretch' "$base/$label.log"
@@ -182,7 +184,7 @@ run() {
         if [[ $offscreen == 1 ]]; then
             update=offscreen
         else
-            test "$(grep -c '^updated ' "$base/$label.log")" = 26
+            test "$(grep -c '^updated ' "$base/$label.log")" = 29
         fi
         grep -q "^$update .*upload=72$" "$base/$label.log"
         test "$(grep -c "^$update .*upload=132$" "$base/$label.log")" = 2

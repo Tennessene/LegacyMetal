@@ -274,6 +274,8 @@ int test_duplicate(IDirectDraw *dd,int project);
 int test_device2(IDirectDraw *dd,int project);
 int test_caps(IDirectDraw *dd,int project);
 int test_stack(IDirectDraw *dd);
+int test_effects(IDirectDraw *dd);
+int test_unclipped(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectDrawClipper *clipper);
 int test_version7(HMODULE dll,HWND win,IDirectDraw *dd);
 int test_virtual(HWND win,IDirectDraw *dd);
 int test_delayed_show(HWND win,IDirectDraw *dd);
@@ -297,7 +299,7 @@ static int control(HWND win) {
     CHECK(test_caps(dd,project));
     CHECK(test_device2(dd,project));
     CHECK(test_duplicate(dd,project));
-    if (project) CHECK(test_enumeration(dd) && test_stack(dd) && test_version7(dll,win,dd));
+    if (project) CHECK(test_enumeration(dd) && test_stack(dd) && test_effects(dd) && test_version7(dll,win,dd));
     CHECK(test_clipper(dll,win,project));
     if (!stress) CHECK(offscreen() && test_stretch(dd,project));
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};
@@ -442,6 +444,7 @@ int main(int argc, char **argv) {
     if (ok && !metal) ok=test_packed(win,dd,primary,project);
     if (ok && !metal) ok=test_gdi(win,primary,source,project);
     if (ok && !metal) ok=test_chains(win,dd,primary,project);
+    if (ok && project) ok=test_unclipped(win,dd,primary,clipper);
     if (ok && project) ok=test_reuse(win,dd,primary,source);
     if (call && !send_request(LM_CLOSE)) ok = 0;
     if (source) IDirectDrawSurface_Release(source);

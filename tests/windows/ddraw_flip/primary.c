@@ -171,7 +171,7 @@ static int updates(HWND win, IDirectDrawSurface *primary, IDirectDrawSurface *sr
             CHECK((((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]&0xffffff)==INK);
         CHECK(IDirectDrawSurface_Blt(primary,&fill,NULL,NULL,DDBLT_COLORFILL,&fx)==DDERR_SURFACEBUSY);
         OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
-        read.left=client.left-1;
+        read.left=-1;
         CHECK(IDirectDrawSurface_Lock(primary,&read,&l,DDLOCK_READONLY,NULL)==DDERR_INVALIDRECT);
         puts("PASS primary sublock and busy state");
         RECT box;
