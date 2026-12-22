@@ -33,6 +33,13 @@ struct Object : Interface {
     if (!InterlockedExchange(&seen,1)) std::fprintf(stderr,"LegacyMetal unsupported %s\n",#method); \
     return DDERR_UNSUPPORTED; }
 
+// Name the first rejected use at each call site. Later repeats stay quiet.
+#define REJECT(what, value) do { \
+    static LONG seen; \
+    if (!InterlockedExchange(&seen,1)) \
+        std::fprintf(stderr,"LegacyMetal unsupported %s %08lx\n",what,(unsigned long)(value)); \
+    return DDERR_UNSUPPORTED; } while (0)
+
 struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper> {
     HWND hwnd = nullptr;
     bool changed = false;
@@ -280,10 +287,13 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         if (exclusive) InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
     }
     HRESULT WINAPI SetCooperativeLevel(HWND window, DWORD flags) override {
+        // Display modes are logical and rendering leaves the FPU alone, so these need no work.
+        constexpr DWORD hints=DDSCL_ALLOWREBOOT|DDSCL_ALLOWMODEX|DDSCL_NOWINDOWCHANGES|
+                              DDSCL_FPUSETUP|DDSCL_FPUPRESERVE;
+        const DWORD level=flags & ~hints;
         bool requested=(flags & (DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE))==(DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE);
-        if (requested) {
-            if (flags & ~(DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE|DDSCL_ALLOWREBOOT)) return DDERR_UNSUPPORTED;
-        } else if (flags!=DDSCL_NORMAL) return DDERR_UNSUPPORTED;
+        if (level!=(requested ? DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE : DDSCL_NORMAL))
+            REJECT("SetCooperativeLevel flags",flags);
         DWORD pid=0;
         if (!GetWindowThreadProcessId(window,&pid) || pid!=GetCurrentProcessId()) return DDERR_INVALIDPARAMS;
         if (primary && (window!=hwnd || requested!=exclusive)) return DDERR_SURFACEBUSY;
@@ -326,7 +336,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         return enumerateModes(flags,filter,ctx,cb);
     }
     HRESULT WINAPI EnumSurfaces(DWORD,DDSURFACEDESC *,void *,LPDDENUMSURFACESCALLBACK) override;
-    STUB(FlipToGDISurface)
+    HRESULT WINAPI FlipToGDISurface() override;
     HRESULT WINAPI GetCaps(DDCAPS *driver,DDCAPS *software) override {
         auto valid=[](const DDCAPS *out) {
             return !out || out->dwSize==sizeof(DDCAPS_DX3) || out->dwSize==sizeof(DDCAPS_DX5) ||
@@ -370,7 +380,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         *count=0;
         return DD_OK;
     }
-    STUB(GetGDISurface,IDirectDrawSurface **)
+    HRESULT WINAPI GetGDISurface(IDirectDrawSurface **) override;
     HRESULT WINAPI GetMonitorFrequency(DWORD *out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         Mode current{};
@@ -378,8 +388,38 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         *out=current.hz;
         return DD_OK;
     }
-    STUB(GetScanLine,DWORD *)
-    STUB(GetVerticalBlankStatus,BOOL *)
+    // macOS exposes no scan position here. Derive a steady one from the clock and
+    // refresh rate. It paces games correctly but has no fixed phase to the display.
+    struct Beam {
+        LONGLONG period, blank, at, frequency; // Performance counter ticks
+        DWORD height;
+        bool blanking() const { return at>=blank; }
+    };
+    Beam beam() {
+        LARGE_INTEGER hz, now;
+        QueryPerformanceFrequency(&hz);
+        QueryPerformanceCounter(&now);
+        DWORD refresh=mode.hz;
+        if (refresh<2 && FAILED(GetMonitorFrequency(&refresh))) refresh=60;
+        Beam b{};
+        b.frequency=hz.QuadPart;
+        b.period=hz.QuadPart/refresh;
+        b.blank=b.period*20/21; // Blanking adds about five percent to the visible lines.
+        b.at=now.QuadPart%b.period;
+        b.height=mode.height ? mode.height : GetSystemMetrics(SM_CYSCREEN);
+        return b;
+    }
+    HRESULT WINAPI GetScanLine(DWORD *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        Beam b=beam();
+        *out=DWORD(b.at*b.height/b.blank);
+        return b.blanking() ? DDERR_VERTICALBLANKINPROGRESS : DD_OK;
+    }
+    HRESULT WINAPI GetVerticalBlankStatus(BOOL *out) override {
+        if (!out) return DDERR_INVALIDPARAMS;
+        *out=beam().blanking();
+        return DD_OK;
+    }
     HRESULT WINAPI Initialize(GUID *) override { return DDERR_ALREADYINITIALIZED; }
     HRESULT WINAPI RestoreDisplayMode() override {
         if (fullscreen.changing || (primary && mode.width)) return DDERR_SURFACEBUSY;
@@ -416,7 +456,22 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         mode={width,height,format,hz};
         return DD_OK;
     }
-    STUB(WaitForVerticalBlank,DWORD,HANDLE)
+    HRESULT WINAPI WaitForVerticalBlank(DWORD flags,HANDLE) override {
+        if (flags==DDWAITVB_BLOCKBEGINEVENT) REJECT("WaitForVerticalBlank flags",flags);
+        if (flags!=DDWAITVB_BLOCKBEGIN && flags!=DDWAITVB_BLOCKEND) return DDERR_INVALIDPARAMS;
+        Beam b=beam();
+        LONGLONG wait=(flags==DDWAITVB_BLOCKEND ? b.period : b.blank)-b.at;
+        if (wait<=0) wait+=b.period;
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        const LONGLONG end=now.QuadPart+wait;
+        // Sleep through most of the interval, then yield for the last millisecond or two.
+        while (QueryPerformanceCounter(&now) && now.QuadPart<end) {
+            LONGLONG ms=(end-now.QuadPart)*1000/b.frequency;
+            Sleep(ms>2 ? DWORD(ms-2) : 0);
+        }
+        return DD_OK;
+    }
     HRESULT WINAPI GetAvailableVidMem(DDSCAPS *caps,DWORD *total,DWORD *available) override {
         if (!caps || (!total && !available)) return DDERR_INVALIDPARAMS;
         if (caps->dwCaps & DDSCAPS_SYSTEMMEMORY) return DDERR_UNSUPPORTED;
@@ -552,8 +607,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override {
         if (surfaceLost()) return DDERR_SURFACELOST;
-        if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY)))
-            return DDERR_UNSUPPORTED;
+        // There is no system lock to skip.
+        if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY|DDLOCK_NOSYSLOCK)))
+            REJECT("Lock flags",flags);
         if (busy()) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
@@ -870,7 +926,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     HRESULT WINAPI BltFast(DWORD x,DWORD y,IDirectDrawSurface *src,RECT *rect,DWORD flags) override {
         if (surfaceLost()) return DDERR_SURFACELOST;
-        if (!pixels->frame || flags & ~(DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY)) return DDERR_UNSUPPORTED;
+        if (!pixels->frame || flags & ~(DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY))
+            REJECT(pixels->frame ? "BltFast flags" : "BltFast to a windowed primary",flags);
         if (clipper) return DDERR_BLTFASTCANTCLIP;
         Surface *source;
         HRESULT hr = validateSource(src,&source);
@@ -886,7 +943,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
         if (surfaceLost()) return DDERR_SURFACELOST;
         constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
-        if (flags & ~(DDBLT_WAIT|DDBLT_COLORFILL|keys)) return DDERR_UNSUPPORTED;
+        if (flags & ~(DDBLT_WAIT|DDBLT_ASYNC|DDBLT_COLORFILL|keys)) REJECT("Blt flags",flags);
         if ((flags & keys) && (flags & DDBLT_COLORFILL)) return DDERR_UNSUPPORTED;
         if (flags & DDBLT_COLORFILL) {
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
@@ -1057,6 +1114,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     // Only the logical primary and its implicit buffers follow activation.
     // Sample the owning thread. A loading thread can have no active window.
+    SurfacePixels *gdi=nullptr; // Storage that began as the front of a logical primary
     bool lost=false, observedActive=false, suspended=false;
     DWORD windowThread=0;
     bool inactive() {
@@ -1424,6 +1482,29 @@ HRESULT WINAPI Draw::DuplicateSurface(IDirectDrawSurface *src, IDirectDrawSurfac
     return DD_OK;
 }
 
+HRESULT WINAPI Draw::GetGDISurface(IDirectDrawSurface **out) {
+    if (!out) return DDERR_INVALIDPARAMS;
+    *out=nullptr;
+    if (!primary) return DDERR_NOTFOUND;
+    Surface *member=primary;
+    // Flip rotates storage, so the surface showing GDI output can be any member.
+    while (primary->gdi && member->pixels!=primary->gdi) member=member->next;
+    member->AddRef();
+    *out=member;
+    return DD_OK;
+}
+
+HRESULT WINAPI Draw::FlipToGDISurface() {
+    if (!primary) return DDERR_NOTFOUND;
+    if (primary->surfaceLost()) return DDERR_SURFACELOST;
+    if (!primary->next || primary->pixels==primary->gdi) return DD_OK;
+    if (primary->chainBusy()) return DDERR_SURFACEBUSY;
+    Surface *member=primary->next;
+    while (member->pixels!=primary->gdi) member=member->next;
+    primary->swapStorage(member);
+    return primary->publish();
+}
+
 HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *outer) {
     if (!out) return DDERR_INVALIDPARAMS;
     *out = nullptr;
@@ -1431,10 +1512,15 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     if (!hwnd) return DDERR_NOCOOPERATIVELEVELSET;
     if (!d || d->dwSize!=sizeof *d || !(d->dwFlags & DDSD_CAPS)) return DDERR_INVALIDPARAMS;
     DWORD caps = d->ddsCaps.dwCaps;
+    // No video heap exists. Games that ask for one normally retry in system memory.
+    // A primary has no alternative placement, so the request is only a preference.
+    constexpr DWORD video = DDSCAPS_VIDEOMEMORY|DDSCAPS_LOCALVIDMEM;
+    if (caps & DDSCAPS_PRIMARYSURFACE) caps &= ~video;
+    else if (caps & video) return DDERR_OUTOFVIDEOMEMORY;
     if ((caps & DDSCAPS_PRIMARYSURFACE) && fullscreen.changing) return DDERR_SURFACEBUSY;
     if ((caps & DDSCAPS_PRIMARYSURFACE) && mode.width) {
         if (primary) return DDERR_PRIMARYSURFACEALREADYEXISTS;
-        if (d->dwFlags & ~(DDSD_CAPS|DDSD_BACKBUFFERCOUNT)) return DDERR_UNSUPPORTED;
+        if (d->dwFlags & ~(DDSD_CAPS|DDSD_BACKBUFFERCOUNT)) REJECT("primary description",d->dwFlags);
         DDSURFACEDESC local=*d;
         local.dwFlags |= DDSD_WIDTH|DDSD_HEIGHT;
         local.dwWidth=mode.width;
@@ -1451,13 +1537,14 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         primary->desc.ddsCaps.dwCaps |= DDSCAPS_PRIMARYSURFACE;
         primary->windowThread=GetWindowThreadProcessId(hwnd,nullptr);
         primary->lost=primary->inactive();
+        primary->gdi=primary->pixels;
         return DD_OK;
     }
     if ((caps & DDSCAPS_PRIMARYSURFACE) && (caps & DDSCAPS_FLIP)) return DDERR_NOEXCLUSIVEMODE;
     if (caps & DDSCAPS_FLIP) {
         if (!(caps & DDSCAPS_COMPLEX) || !(caps & DDSCAPS_OFFSCREENPLAIN)) return DDERR_INVALIDCAPS;
         if (!(d->dwFlags & DDSD_BACKBUFFERCOUNT) || !d->dwBackBufferCount) return DDERR_INVALIDPARAMS;
-        if (d->dwBackBufferCount>2) return DDERR_UNSUPPORTED;
+        if (d->dwBackBufferCount>2) REJECT("back buffer count",d->dwBackBufferCount);
         DDSURFACEDESC plain=*d;
         plain.dwFlags &= ~DDSD_BACKBUFFERCOUNT;
         plain.ddsCaps.dwCaps &= ~(DDSCAPS_COMPLEX|DDSCAPS_FLIP);
@@ -1491,12 +1578,13 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     DWORD w,h;
     if (front) {
         if (primary) return DDERR_PRIMARYSURFACEALREADYEXISTS;
-        if (d->dwFlags != DDSD_CAPS) return DDERR_UNSUPPORTED;
+        if (d->dwFlags != DDSD_CAPS) REJECT("windowed primary description",d->dwFlags);
         w = GetSystemMetrics(SM_CXSCREEN);
         h = GetSystemMetrics(SM_CYSCREEN);
     } else {
-        if ((caps & ~DDSCAPS_SYSTEMMEMORY) != DDSCAPS_OFFSCREENPLAIN ||
-            (d->dwFlags & ~DDSD_PIXELFORMAT) != (DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT)) return DDERR_UNSUPPORTED;
+        if ((caps & ~DDSCAPS_SYSTEMMEMORY) != DDSCAPS_OFFSCREENPLAIN) REJECT("surface caps",caps);
+        if ((d->dwFlags & ~DDSD_PIXELFORMAT) != (DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT))
+            REJECT("surface description",d->dwFlags);
         DWORD format = mode.width ? mode.format : DWORD(LM_XRGB32);
         if (d->dwFlags & DDSD_PIXELFORMAT) {
             const auto &p = d->ddpfPixelFormat;
@@ -1542,7 +1630,10 @@ extern "C" HRESULT WINAPI DirectDrawCreate(GUID *guid, IDirectDraw **out, IUnkno
     if (!out) return DDERR_INVALIDPARAMS;
     *out = nullptr;
     if (outer) return CLASS_E_NOAGGREGATION;
-    if (guid) return DDERR_INVALIDDIRECTDRAWGUID;
+    // The two reserved values pick a hardware or emulated device. There is only one here.
+    auto choice=reinterpret_cast<ULONG_PTR>(guid);
+    if (choice && choice!=DDCREATE_HARDWAREONLY && choice!=DDCREATE_EMULATIONONLY)
+        return DDERR_INVALIDDIRECTDRAWGUID;
     *out = new(std::nothrow) Draw;
     return *out ? DD_OK : DDERR_OUTOFMEMORY;
 }

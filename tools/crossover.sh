@@ -30,17 +30,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=96
+        local targets=104
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=91
+            targets=99
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=70; fi
+        if [[ $label == ddraw-* ]]; then frames=78; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -110,10 +110,10 @@ run() {
     if [[ $label == ddraw-* ]]; then
         test "$(grep -c 'upload=0$' "$base/$label.log")" = 33
         test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
-        local full=offscreen edits=3 count=9 restored="" delayed=""
+        local full=offscreen edits=7 count=9 restored="" delayed=""
         if [[ $hidden == 0 ]]; then
             if [[ $offscreen == 0 ]]; then full=presented; fi
-            edits=6
+            edits=10
             count=14
             delayed=" first=ff2478ac first=ff215783"
             grep -q 'PASS minimized startup, deferred fullscreen and immediate RGB fill' "$base/$label.log"
@@ -121,7 +121,7 @@ run() {
             grep -q 'PASS delayed fullscreen and device release restoration' "$base/$label.log"
             restored=" first=ff352c23 first=ff352c23 first=ff352c23"
             grep -q 'PASS exclusive fullscreen flips and window restoration' "$base/$label.log"
-            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=14) exit 1}' "$base/$label.log"
+            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=22) exit 1}' "$base/$label.log"
             grep -q 'PASS cross-process loss, locked back buffer and foreground restoration' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi
@@ -133,6 +133,12 @@ run() {
         test "$edited" = "512 0 0 4 4 312 0 80 4 512 512"
         test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = "$edits"
         test "$(grep -c "^$full .*upload=65024$" "$base/$label.log")" = 4
+        # Black palette, flip, four fades, one moved sprite, flip back to the GDI surface.
+        local fade
+        fade=$(awk -v full="$full" '$1==full && ($6=="upload=308224" || seen) && n<8 {seen=1; n++; sub("first=ff","",$5); sub("upload=","",$6); print $5 ":" $6}' "$base/$label.log" | paste -sd ' ' -)
+        test "$fade" = "000000:308224 000000:308224 2900fe:1024 5100fe:1024 7900fe:1024 a101fe:1024 a101fe:20896 a100ff:308224"
+        grep -q 'PASS game startup, palette fade' "$base/$label.log"
+        grep -q 'LegacyMetal unsupported SetCooperativeLevel flags 00000408' "$base/$label.log"
         grep -q 'PASS virtual indexed primary' "$base/$label.log"
         grep -q 'PASS DirectDraw 2 shared logical mode, refresh and flags' "$base/$label.log"
         grep -q 'PASS virtual RGB modes' "$base/$label.log"

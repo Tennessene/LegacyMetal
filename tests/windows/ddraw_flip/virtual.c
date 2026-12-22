@@ -171,6 +171,93 @@ static int indexed(HWND win,IDirectDraw *dd) {
     return 1;
 }
 
+// The startup and palette fade sequence of a typical 640x480 256-color game.
+static int startup(HWND win,IDirectDraw *dd) {
+    CHECK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL|DDSCL_MULTITHREADED)==DDERR_UNSUPPORTED);
+    OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE|DDSCL_ALLOWREBOOT|DDSCL_ALLOWMODEX));
+    OK(IDirectDraw_SetDisplayMode(dd,640,480,8));
+    if (IsWindowVisible(win)) CHECK(covers_monitor(win));
+    IDirectDrawSurface *front=NULL,*back=NULL,*art=NULL,*gdi=NULL;
+    CHECK(IDirectDraw_GetGDISurface(dd,&gdi)==DDERR_NOTFOUND && !gdi);
+    CHECK(IDirectDraw_FlipToGDISurface(dd)==DDERR_NOTFOUND);
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_BACKBUFFERCOUNT,.dwBackBufferCount=1};
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE|DDSCAPS_COMPLEX|DDSCAPS_FLIP|DDSCAPS_VIDEOMEMORY;
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    DDSCAPS caps={DDSCAPS_BACKBUFFER};
+    OK(IDirectDrawSurface_GetAttachedSurface(front,&caps,&back));
+    d=(DDSURFACEDESC){.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=640,.dwHeight=480};
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_VIDEOMEMORY;
+    CHECK(IDirectDraw_CreateSurface(dd,&d,&art,NULL)==DDERR_OUTOFVIDEOMEMORY && !art);
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    OK(IDirectDraw_CreateSurface(dd,&d,&art,NULL));
+    OK(IDirectDrawSurface_Lock(art,NULL,&d,DDLOCK_WAIT|DDLOCK_NOSYSLOCK,NULL));
+    for (int y=0;y<480;y++) for (int x=0;x<640;x++) ((BYTE *)d.lpSurface)[y*d.lPitch+x]=(BYTE)(x/4+y/4+1);
+    OK(IDirectDrawSurface_Unlock(art,NULL));
+    PALETTEENTRY table[256]={{0}};
+    IDirectDrawPalette *palette=NULL;
+    OK(IDirectDraw_CreatePalette(dd,DDPCAPS_8BIT|DDPCAPS_ALLOW256,table,&palette,NULL));
+    OK(IDirectDrawSurface_SetPalette(front,palette));
+    OK(IDirectDrawSurface_BltFast(back,0,0,art,NULL,DDBLTFAST_WAIT));
+    OK(IDirectDrawSurface_Flip(front,NULL,DDFLIP_WAIT));
+    // The original front storage now sits behind the visible one.
+    OK(IDirectDraw_GetGDISurface(dd,&gdi));
+    CHECK(gdi==back);
+    IDirectDrawSurface_Release(gdi);
+    for (int step=1;step<=4;step++) {
+        for (int i=0;i<256;i++) table[i]=(PALETTEENTRY){(BYTE)(step*40+1),(BYTE)(i*step/4),(BYTE)(255-i),0};
+        OK(IDirectDraw_WaitForVerticalBlank(dd,DDWAITVB_BLOCKBEGIN,NULL));
+        OK(IDirectDrawPalette_SetEntries(palette,0,0,256,table));
+    }
+    // Move one sprite on the visible surface.
+    RECT box={100,60,132,92},sprite={0,0,32,32};
+    OK(IDirectDrawSurface_Blt(front,&box,art,&sprite,DDBLT_ASYNC,NULL));
+    OK(IDirectDrawSurface_Lock(front,&box,&d,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    CHECK(((BYTE *)d.lpSurface)[5*d.lPitch+9]==9/4+5/4+1);
+    OK(IDirectDrawSurface_Unlock(front,NULL));
+    OK(IDirectDraw_FlipToGDISurface(dd));
+    OK(IDirectDraw_GetGDISurface(dd,&gdi));
+    CHECK(gdi==front);
+    IDirectDrawSurface_Release(gdi);
+    OK(IDirectDrawSurface_Lock(back,&box,&d,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    CHECK(*(BYTE *)d.lpSurface==1);
+    OK(IDirectDrawSurface_Unlock(back,NULL));
+
+    DWORD hz=0,line=0,blanks=0,lines=0;
+    BOOL blank;
+    LARGE_INTEGER frequency,start,end;
+    IDirectDraw2 *two=NULL;
+    OK(IDirectDraw_QueryInterface(dd,&IID_IDirectDraw2,(void **)&two));
+    OK(IDirectDraw2_GetMonitorFrequency(two,&hz));
+    IDirectDraw2_Release(two);
+    OK(IDirectDraw_WaitForVerticalBlank(dd,DDWAITVB_BLOCKBEGIN,NULL));
+    QueryPerformanceFrequency(&frequency);
+    QueryPerformanceCounter(&start);
+    for (int i=0;i<20;i++) OK(IDirectDraw_WaitForVerticalBlank(dd,i%2?DDWAITVB_BLOCKBEGIN:DDWAITVB_BLOCKEND,NULL));
+    QueryPerformanceCounter(&end);
+    double periods=(end.QuadPart-start.QuadPart)*(double)hz/frequency.QuadPart;
+    printf("vertical blank pairs=10 periods=%.2f hz=%lu\n",periods,hz);
+    CHECK(periods>9.5 && periods<20);
+    OK(IDirectDraw_WaitForVerticalBlank(dd,DDWAITVB_BLOCKEND,NULL));
+    for (int i=0;i<60;i++) {
+        OK(IDirectDraw_GetVerticalBlankStatus(dd,&blank));
+        blanks+=!!blank;
+        HRESULT hr=IDirectDraw_GetScanLine(dd,&line);
+        CHECK(hr==DD_OK ? line<480 : hr==DDERR_VERTICALBLANKINPROGRESS && line>=480 && line<530);
+        lines+=hr==DD_OK;
+        Sleep(1);
+    }
+    printf("scan samples visible=%lu blank=%lu\n",lines,blanks);
+    CHECK(lines>30 && blanks<30);
+    CHECK(IDirectDraw_WaitForVerticalBlank(dd,DDWAITVB_BLOCKBEGINEVENT,NULL)==DDERR_UNSUPPORTED);
+    CHECK(IDirectDraw_WaitForVerticalBlank(dd,0,NULL)==DDERR_INVALIDPARAMS);
+    IDirectDrawSurface_Release(art);
+    IDirectDrawSurface_Release(back);
+    IDirectDrawSurface_Release(front);
+    CHECK(IDirectDrawPalette_Release(palette)==0);
+    puts("PASS game startup, palette fade, vertical blank and GDI surface");
+    return 1;
+}
+
 int test_virtual(HWND win,IDirectDraw *dd) {
     RECT before,after;
     CHECK(GetWindowRect(win,&before));
@@ -181,6 +268,7 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE));
     CHECK(IDirectDraw_SetDisplayMode(dd,0,480,16)==DDERR_INVALIDMODE);
     CHECK(IDirectDraw_SetDisplayMode(dd,640,480,12)==DDERR_INVALIDMODE);
+    CHECK(startup(win,dd));
     CHECK(indexed(win,dd));
     IDirectDraw2 *two=NULL;
     OK(IDirectDraw_QueryInterface(dd,&IID_IDirectDraw2,(void **)&two));
