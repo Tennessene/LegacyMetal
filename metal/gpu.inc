@@ -1,0 +1,353 @@
+#include <unordered_map>
+#include "../bridge/gpu.h"
+
+// Direct3D commands. Textures live here and the PE names them by number. The work of one
+// batch shares a command buffer. Reads wait for it, everything else is asynchronous.
+static std::unordered_map<uint32_t,id<MTLTexture>> &textures = *new std::unordered_map<uint32_t,id<MTLTexture>>;
+static id<MTLLibrary> gpuLibrary;
+static NSMutableDictionary<NSNumber *,id<MTLRenderPipelineState>> *gpuPipelines;
+static id<MTLCommandBuffer> work;
+enum { DRAW_SOLID=0, DRAW_EXACT=1, DRAW_LINEAR=2 };
+
+static MTLPixelFormat gpuFormat(uint32_t format) {
+    switch (format) {
+        case GPU_B5G6R5: return MTLPixelFormatB5G6R5Unorm;
+        case GPU_BGR5A1: case GPU_BGR5X1: return MTLPixelFormatBGR5A1Unorm;
+        case GPU_BGR10A2: return MTLPixelFormatBGR10A2Unorm;
+        default: return MTLPixelFormatBGRA8Unorm;
+    }
+}
+static bool openGpu() {
+    if (!device) device = MTLCreateSystemDefaultDevice();
+    if (!queue) queue = [device newCommandQueue];
+    if (!queue) return false;
+    if (gpuLibrary) return true;
+    NSError *error = nil;
+    gpuLibrary = [device newLibraryWithSource:@R"msl(
+        #include <metal_stdlib>
+        using namespace metal;
+        struct Point { float4 position [[position]]; float2 uv; };
+        // Both rectangles are left, top, right, bottom. The first is in clip space and the
+        // second in source pixels.
+        vertex Point corner(uint i [[vertex_id]], constant float4 *r [[buffer(0)]]) {
+            float2 at = float2(i&1, i>>1);
+            return {float4(mix(r[0].xy,r[0].zw,at),0,1), mix(r[1].xy,r[1].zw,at)};
+        }
+        fragment float4 solid(constant float4 &color [[buffer(0)]]) { return color; }
+        constant bool opaque [[function_constant(0)]];
+        fragment float4 exact(Point p [[stage_in]], texture2d<float> t [[texture(0)]]) {
+            float4 c = t.read(uint2(p.uv));
+            return opaque ? float4(c.rgb,1) : c;
+        }
+        fragment float4 smooth(Point p [[stage_in]], texture2d<float> t [[texture(0)]]) {
+            constexpr sampler s(filter::linear, coord::pixel);
+            float4 c = t.sample(s,p.uv);
+            return opaque ? float4(c.rgb,1) : c;
+        }
+    )msl" options:nil error:&error];
+    if (!gpuLibrary) NSLog(@"LegacyMetal %@",error);
+    gpuPipelines = [NSMutableDictionary dictionary];
+    return gpuLibrary;
+}
+static id<MTLRenderPipelineState> gpuPipeline(int kind, MTLPixelFormat format, bool opaque) {
+    NSNumber *key = @(uint64_t(format)<<8 | kind<<1 | opaque);
+    auto made = gpuPipelines[key];
+    if (made) return made;
+    NSError *error = nil;
+    auto constants = [MTLFunctionConstantValues new];
+    [constants setConstantValue:&opaque type:MTLDataTypeBool atIndex:0];
+    auto desc = [MTLRenderPipelineDescriptor new];
+    desc.vertexFunction = [gpuLibrary newFunctionWithName:@"corner"];
+    desc.fragmentFunction = kind==DRAW_SOLID ? [gpuLibrary newFunctionWithName:@"solid"]
+        : [gpuLibrary newFunctionWithName:kind==DRAW_EXACT ? @"exact" : @"smooth" constantValues:constants error:&error];
+    desc.colorAttachments[0].pixelFormat = format;
+    made = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+    if (!made) NSLog(@"LegacyMetal %@",error);
+    else gpuPipelines[key] = made;
+    return made;
+}
+static id<MTLTexture> gpuTexture(uint32_t id) {
+    auto found = textures.find(id);
+    return found==textures.end() ? nil : found->second;
+}
+static bool holds(id<MTLTexture> t, Box b) { return t && inside_box(b,uint32_t(t.width),uint32_t(t.height)); }
+
+// Draw one rectangle, either a color or part of a texture.
+static bool drawBox(id<MTLTexture> target, Box to, MTLLoadAction load, const float *color,
+                    id<MTLTexture> source, Box from, uint32_t flags) {
+    const bool scaled = source && (from.width!=to.width || from.height!=to.height);
+    auto pipeline = gpuPipeline(!source ? DRAW_SOLID : scaled && (flags&GPU_LINEAR) ? DRAW_LINEAR : DRAW_EXACT,
+                                target.pixelFormat,flags&GPU_OPAQUE);
+    auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = target;
+    pass.colorAttachments[0].loadAction = load;
+    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    pass.colorAttachments[0].clearColor = MTLClearColorMake(0,0,0,1);
+    auto encoder = pipeline ? [work renderCommandEncoderWithDescriptor:pass] : nil;
+    if (!encoder) return false;
+    const float w = target.width, h = target.height;
+    const float corners[2][4] = {{to.x/w*2-1,1-to.y/h*2,(to.x+to.width)/w*2-1,1-(to.y+to.height)/h*2},
+        {float(from.x),float(from.y),float(from.x+from.width),float(from.y+from.height)}};
+    [encoder setRenderPipelineState:pipeline];
+    [encoder setScissorRect:MTLScissorRect{to.x,to.y,to.width,to.height}];
+    [encoder setVertexBytes:corners length:sizeof corners atIndex:0];
+    if (source) [encoder setFragmentTexture:source atIndex:0];
+    else [encoder setFragmentBytes:color length:16 atIndex:0];
+    [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+    [encoder endEncoding];
+    return true;
+}
+static bool finishWork() {
+    auto done = work;
+    work = nil;
+    return completed(done);
+}
+static bool startWork() {
+    if (!work) work = [queue commandBuffer];
+    return work;
+}
+
+static bool gpuClear(const GpuClear &c) {
+    auto target = gpuTexture(c.id);
+    if (!holds(target,c.box)) return false;
+    if (c.box.width!=target.width || c.box.height!=target.height)
+        return drawBox(target,c.box,MTLLoadActionLoad,c.color,nil,{},0);
+    auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = target;
+    pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    pass.colorAttachments[0].clearColor = MTLClearColorMake(c.color[0],c.color[1],c.color[2],c.color[3]);
+    auto encoder = [work renderCommandEncoderWithDescriptor:pass];
+    [encoder endEncoding];
+    return encoder;
+}
+static id<MTLBuffer> pixelsOf(id<MTLTexture> texture, Box box, NSUInteger pitch) {
+    auto buffer = [device newBufferWithLength:pitch*box.height options:MTLResourceStorageModeShared];
+    auto blit = buffer ? [work blitCommandEncoder] : nil;
+    [blit copyFromTexture:texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(box.x,box.y,0)
+               sourceSize:MTLSizeMake(box.width,box.height,1) toBuffer:buffer destinationOffset:0
+      destinationBytesPerRow:pitch destinationBytesPerImage:pitch*box.height];
+    [blit endEncoding];
+    return blit ? buffer : nil;
+}
+static bool gpuRead(GpuPixels &p) {
+    auto source = gpuTexture(p.id);
+    if (!holds(source,p.box)) return false;
+    const NSUInteger pitch = (p.pitch+255)&~255u;
+    auto buffer = pixelsOf(source,p.box,pitch);
+    if (!buffer || !finishWork()) return false;
+    for (uint32_t y=0;y<p.box.height;y++)
+        memcpy((uint8_t *)(&p+1)+y*p.pitch,(const uint8_t *)buffer.contents+y*pitch,p.pitch);
+    return startWork();
+}
+static bool gpuUpload(const GpuPixels &p) {
+    auto target = gpuTexture(p.id);
+    if (!holds(target,p.box)) return false;
+    auto buffer = [device newBufferWithBytes:&p+1 length:p.pitch*p.box.height options:MTLResourceStorageModeShared];
+    auto blit = buffer ? [work blitCommandEncoder] : nil;
+    [blit copyFromBuffer:buffer sourceOffset:0 sourceBytesPerRow:p.pitch sourceBytesPerImage:p.pitch*p.box.height
+              sourceSize:MTLSizeMake(p.box.width,p.box.height,1) toTexture:target destinationSlice:0
+        destinationLevel:0 destinationOrigin:MTLOriginMake(p.box.x,p.box.y,0)];
+    [blit endEncoding];
+    return blit;
+}
+static bool gpuCopy(const GpuCopy &c) {
+    auto source = gpuTexture(c.source), target = gpuTexture(c.target);
+    return source!=target && holds(source,c.from) && holds(target,c.to) &&
+           drawBox(target,c.to,MTLLoadActionLoad,nullptr,source,c.from,c.flags);
+}
+static id<MTLTexture> gpuTarget(uint32_t width, uint32_t height) {
+    auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                      width:width height:height mipmapped:NO];
+    desc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    desc.storageMode = MTLStorageModePrivate;
+    return [device newTextureWithDescriptor:desc];
+}
+static bool showPicture(const GpuPresent &p, id<MTLTexture> source, id<MTLTexture> target) {
+    return drawBox(target,p.to,MTLLoadActionClear,nullptr,source,p.from,GPU_LINEAR|GPU_OPAQUE);
+}
+
+// Verification compares the shown pixels with the back buffer when nothing was scaled or
+// converted, and checks that everything outside the picture is black.
+static bool checkPicture(const GpuPresent &p, id<MTLBuffer> shown, id<MTLBuffer> source, NSUInteger pitch, NSUInteger from,
+                         const char *kind, double time) {
+    const bool direct = source && p.from.width==p.to.width && p.from.height==p.to.height;
+    unsigned exact = 0;
+    for (uint32_t y=0;y<p.height;y++) {
+        auto row = (const uint32_t *)((const uint8_t *)shown.contents+y*pitch);
+        for (uint32_t x=0;x<p.width;x++) {
+            const bool inside = x-p.to.x<p.to.width && y-p.to.y<p.to.height;
+            uint32_t expected = 0xff000000;
+            if (inside) {
+                if (!direct) continue;
+                expected |= ((const uint32_t *)((const uint8_t *)source.contents+(y-p.to.y)*from))[x-p.to.x];
+            }
+            if (row[x]!=expected) {
+                fprintf(stderr,"Mismatch at %u,%u shown %08x expected %08x\n",x,y,row[x],expected);
+                return false;
+            }
+            exact++;
+        }
+    }
+    auto first = ((const uint32_t *)((const uint8_t *)shown.contents+p.to.y*pitch))[p.to.x];
+    fprintf(stderr,"%s %.6f %ux%u exact=%u picture=%u,%u,%ux%u first=%08x\n",kind,time,p.width,p.height,exact,
+            p.to.x,p.to.y,p.to.width,p.to.height,first);
+    return true;
+}
+static bool gpuPresent(const GpuPresent &p, uint32_t hwnd, bool verify) {
+    auto source = gpuTexture(p.id);
+    if (!holds(source,p.from)) return false;
+    const NSUInteger pitch = (p.width*4+255)&~255u, from = (p.from.width*4+255)&~255u;
+    id<MTLBuffer> original = verify && source.pixelFormat==MTLPixelFormatBGRA8Unorm ? pixelsOf(source,p.from,from) : nil;
+#if defined(LM_NATIVE) || defined(LM_OFFSCREEN_TEST)
+    (void)hwnd;
+    auto target = gpuTarget(p.width,p.height);
+    if (!target || !showPicture(p,source,target)) return false;
+    auto shown = pixelsOf(target,{0,0,p.width,p.height},pitch);
+    return shown && finishWork() && startWork() && (!verify || checkPicture(p,shown,original,pitch,from,"offscreen",0));
+#else
+    if (view && owner!=hwnd) closeView();
+    if (!attachView(hwnd,device)) return false;
+    // The new picture itself stands in while macOS confirms the view again.
+    resumeView(^id<MTLTexture>{
+        auto copy = gpuTarget(p.width,p.height);
+        return copy && showPicture(p,source,copy) && finishWork() && startWork() ? copy : nil;
+    });
+    sizeDrawable(p.width,p.height);
+    if (layer.framebufferOnly==verify) layer.framebufferOnly = !verify;
+    BOOL sync = verify || p.interval;
+    if (layer.displaySyncEnabled!=sync) {
+        layer.displaySyncEnabled = sync;
+        [CATransaction flush];
+    }
+    auto drawable = [layer nextDrawable];
+    if (!drawable || drawable.texture.width!=p.width || drawable.texture.height!=p.height ||
+        !showPicture(p,source,drawable.texture)) return false;
+    if (!verify) {
+        if (p.interval>1) [work presentDrawable:drawable afterMinimumDuration:p.interval*refreshInterval()];
+        else [work presentDrawable:drawable];
+        [work commit];
+        work = nil;
+        return startWork();
+    }
+    auto shown = pixelsOf(drawable.texture,{0,0,p.width,p.height},pitch);
+    auto finished = dispatch_semaphore_create(0);
+    __block double time = 0;
+    [drawable addPresentedHandler:^(id<MTLDrawable> d) {
+        time = d.presentedTime;
+        dispatch_semaphore_signal(finished);
+    }];
+    [work presentDrawable:drawable];
+    if (!shown || !finishWork()) return false;
+    if (dispatch_semaphore_wait(finished,dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC)) || time<=0) {
+        fprintf(stderr,"No drawable presentation timestamp (Direct3D, %ux%u)\n",p.width,p.height);
+        return false;
+    }
+    return startWork() && checkPicture(p,shown,original,pitch,from,"presented",time);
+#endif
+}
+
+static bool runBatch(GpuBatch *batch) {
+    if (!openGpu() || !startWork()) return false;
+    auto at = reinterpret_cast<uint8_t *>(batch+1), end = reinterpret_cast<uint8_t *>(batch)+batch->size;
+    bool ok = true;
+    uint32_t op = 0;
+    for (;ok && at<end;at+=reinterpret_cast<GpuHead *>(at)->size) switch (op = reinterpret_cast<GpuHead *>(at)->op) {
+        case GPU_CREATE: {
+            auto &c = *reinterpret_cast<GpuCreate *>(at);
+            auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:gpuFormat(c.format)
+                                              width:c.width height:c.height mipmapped:NO];
+            desc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+            desc.storageMode = MTLStorageModePrivate;
+            auto made = gpuTexture(c.id) ? nil : [device newTextureWithDescriptor:desc];
+            if ((ok = made)) textures[c.id] = made;
+            break;
+        }
+        case GPU_DESTROY: ok = textures.erase(reinterpret_cast<GpuDestroy *>(at)->id); break;
+        case GPU_CLEAR: ok = gpuClear(*reinterpret_cast<GpuClear *>(at)); break;
+        case GPU_UPLOAD: ok = gpuUpload(*reinterpret_cast<GpuPixels *>(at)); break;
+        case GPU_READ: ok = gpuRead(*reinterpret_cast<GpuPixels *>(at)); break;
+        case GPU_COPY: ok = gpuCopy(*reinterpret_cast<GpuCopy *>(at)); break;
+        case GPU_PRESENT: ok = gpuPresent(*reinterpret_cast<GpuPresent *>(at),batch->hwnd,batch->verify); break;
+        case GPU_CLOSE:
+            ok = finishWork();
+            fprintf(stderr,"LegacyMetal Direct3D closed, textures left=%zu\n",textures.size());
+            textures.clear();
+            closeView();
+            gpuPipelines = nil;
+            gpuLibrary = nil;
+            queue = nil;
+            device = nil;
+            return ok;
+    }
+    if (!ok) fprintf(stderr,"LegacyMetal Direct3D command %u failed\n",op);
+    // Work before a failed command still counts.
+    if (work) [work commit];
+    work = nil;
+    return ok;
+}
+
+#ifdef LM_NATIVE
+// Every pixel of a small scene, on this Mac's own architecture and without Wine.
+static int gpuTest() {
+    enum { W=13, H=7 };
+    struct { GpuBatch batch; uint8_t bytes[8192]; } b;
+    uint8_t *at = nullptr;
+    auto begin = [&] { memset(&b,0,sizeof b); b.batch = {LM_GPU_VERSION,sizeof(GpuBatch),1,1}; at = b.bytes; };
+    auto add = [&](auto command, uint32_t op, uint32_t extra=0) {
+        command.head = {op,uint32_t(sizeof command)+extra};
+        memcpy(at,&command,sizeof command);
+        auto where = at;
+        at += command.head.size;
+        b.batch.size += command.head.size;
+        return where;
+    };
+    #define NEED(e) do { if (!(e)) { fprintf(stderr,"FAIL gpu line %d %s\n",__LINE__,#e); return 60; } } while (0)
+    begin();
+    add(GpuCreate{{},1,GPU_BGRA8,W,H},GPU_CREATE);
+    add(GpuCreate{{},2,GPU_B5G6R5,W,H},GPU_CREATE);
+    add(GpuCreate{{},3,GPU_BGRX8,2*W,H},GPU_CREATE);
+    add(GpuClear{{},1,{0,0,W,H},{1,0,0,0.2f}},GPU_CLEAR);
+    add(GpuClear{{},1,{2,1,3,4},{0,1,0,1}},GPU_CLEAR);
+    auto up = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},1,{8,3,2,2},8},GPU_UPLOAD,16));
+    const uint32_t sprite[] = {0x11223344,0x55667788,0x99aabbcc,0xddeeff01};
+    memcpy(up+1,sprite,sizeof sprite);
+    add(GpuCopy{{},1,2,0,{0,0,W,H},{0,0,W,H}},GPU_COPY);
+    add(GpuCopy{{},1,3,GPU_OPAQUE,{0,0,W,H},{0,0,2*W,H}},GPU_COPY);
+    auto one = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},1,{0,0,W,H},W*4},GPU_READ,W*4*H));
+    auto two = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},2,{0,0,W,H},(W*2+3)&~3},GPU_READ,((W*2+3)&~3)*H));
+    auto wide = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},3,{0,0,2*W,H},2*W*4},GPU_READ,2*W*4*H));
+    add(GpuPresent{{},1,40,30,0,{0,0,W,H},{5,6,W,H}},GPU_PRESENT);
+    add(GpuPresent{{},2,40,30,1,{0,0,W,H},{0,3,40,24}},GPU_PRESENT);
+    NEED(valid_batch(&b.batch) && runBatch(&b.batch));
+    for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
+        uint32_t expected = x>=2 && x<5 && y>=1 && y<5 ? 0xff00ff00 : 0x33ff0000;
+        if (x>=8 && x<10 && y>=3 && y<5) expected = sprite[(y-3)*2+x-8];
+        NEED(reinterpret_cast<uint32_t *>(one+1)[y*W+x]==expected);
+        NEED(reinterpret_cast<uint32_t *>(wide+1)[y*2*W+2*x+1]==(expected|0xff000000));
+        uint16_t packed = reinterpret_cast<uint16_t *>(two+1)[y*(((W*2+3)&~3)/2)+x];
+        auto near = [](int value,int part,int max) { return abs(value*max-part*255)<=255; };
+        NEED(near(expected>>16&255,packed>>11,31) && near(expected>>8&255,packed>>5&63,63) && near(expected&255,packed&31,31));
+    }
+    begin();
+    add(GpuClear{{},1,{W-1,0,2,1},{}},GPU_CLEAR); // Outside the texture
+    NEED(valid_batch(&b.batch) && !runBatch(&b.batch));
+    begin();
+    add(GpuDestroy{{},9},GPU_DESTROY);
+    NEED(valid_batch(&b.batch) && !runBatch(&b.batch));
+    begin();
+    add(GpuClear{{},1,{0,0,W,H},{}},GPU_CLEAR);
+    b.batch.size -= 4;
+    NEED(!valid_batch(&b.batch));
+    begin();
+    for (uint32_t i=1;i<4;i++) add(GpuDestroy{{},i},GPU_DESTROY);
+    add(GpuDestroy{},GPU_CLOSE);
+    NEED(!valid_batch(&b.batch)); // Close carries nothing
+    reinterpret_cast<GpuHead *>(at-sizeof(GpuDestroy))->size = sizeof(GpuHead);
+    b.batch.size -= 4;
+    NEED(valid_batch(&b.batch) && runBatch(&b.batch) && textures.empty());
+    #undef NEED
+    fprintf(stderr,"PASS Direct3D clears, uploads, copies, reads, presents and refused batches\n");
+    return 0;
+}
+#endif

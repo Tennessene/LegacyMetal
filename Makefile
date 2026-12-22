@@ -4,7 +4,7 @@ CFLAGS = -O2 -Wall -Wextra -Werror
 SSE = -msse2 -mfpmath=sse -mstackrealign
 METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics -framework AppKit
 HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
-HOST = metal/host.mm metal/frame.inc bridge/macdrv.h $(HEADERS)
+HOST = metal/host.mm metal/frame.inc metal/gpu.inc bridge/gpu.h bridge/macdrv.h $(HEADERS)
 .PHONY: all test windows hosts
 all: test windows build/wine/x86_64-unix/legacymetal.so
 .PHONY: progress dashboard check-progress verify-hosts verify-native verify-export
@@ -92,7 +92,12 @@ build/wine/aarch64-unix/legacymetal.so: $(HOST)
 
 build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ $(SSE) -Wl,--enable-stdcall-fixup
 build/x86_64/ddraw.dll: CXXPE = x86_64-w64-mingw32-g++
-build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h pe/ddraw/versions.h bridge/frame.h bridge/unix.h
+build/i386/d3d9.dll: CXXPE = i686-w64-mingw32-g++ $(SSE) -Wl,--enable-stdcall-fixup
+build/x86_64/d3d9.dll: CXXPE = x86_64-w64-mingw32-g++
+build/%/d3d9.dll: $(wildcard pe/d3d9/*) pe/ddraw/fullscreen.h pe/classic.h bridge/gpu.h bridge/frame.h bridge/unix.h
+	mkdir -p $(@D)
+	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at pe/d3d9/d3d9.cpp pe/d3d9/d3d9.def -o $@ -ldxguid -luuid -lgdi32
+build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h pe/ddraw/versions.h pe/classic.h bridge/frame.h bridge/unix.h
 	mkdir -p $(@D)
 	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid -lgdi32
 

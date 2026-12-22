@@ -132,6 +132,7 @@ static bool present(Request *r) {
 }
 
 #include "frame.inc"
+#include "gpu.inc"
 
 static int handle(void *arg) {
     @autoreleasepool {
@@ -140,6 +141,12 @@ static int handle(void *arg) {
             if (!valid_frame(frame)) return -5;
             std::lock_guard<std::mutex> hold(gate);
             return keepForLater(frame) || submitFrame(frame) ? 0 : -5;
+        }
+        if (arg && *(uint32_t *)arg == LM_GPU_VERSION) {
+            auto batch = (GpuBatch *)arg;
+            if (!valid_batch(batch)) return -6;
+            std::lock_guard<std::mutex> hold(gate);
+            return runBatch(batch) ? 0 : -6;
         }
         Request *r = (Request *)arg;
         if (!r || r->version != LM_VERSION || r->size != sizeof(*r)) return -1;
@@ -537,6 +544,7 @@ int main() {
         if (int failed=boundedTests(target)) return failed;
         if (int failed=pictureTests(target)) return failed;
         if (int failed=skipTests()) return failed;
+        if (int failed=gpuTest()) return failed;
     }
     r.op = LM_CLOSE;
     return handle(&r);

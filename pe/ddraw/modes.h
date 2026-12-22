@@ -1,4 +1,5 @@
 #pragma once
+#include "../classic.h"
 
 // Shared descriptors for display queries and system-memory surfaces.
 static DDPIXELFORMAT pixelFormat(DWORD format) {
@@ -72,15 +73,13 @@ static HRESULT enumerateModes(DWORD flags,const DDSURFACEDESC *filter,void *ctx,
     Mode m{};
     // Modes are logical, so the sizes that old programs look for always work. Current
     // displays no longer list them. Each comes once, in the three common depths.
-    static constexpr WORD classic[][2]={{320,200},{320,240},{400,300},{512,384},{640,400},{640,480},
-                                        {800,600},{1024,768},{1152,864},{1280,960},{1280,1024}};
     static constexpr DWORD depths[]={LM_INDEX8,LM_RGB565,LM_XRGB32};
-    constexpr DWORD extra=std::size(classic)*std::size(depths);
+    constexpr DWORD extra=std::size(classicSizes)*std::size(depths);
     Mode desktop{};
     if (flags & DDEDM_REFRESHRATES) desktop.load(ENUM_CURRENT_SETTINGS,true);
     auto next=[&](DWORD i) {
         if (i>=extra) return m.load(i-extra,flags&DDEDM_REFRESHRATES);
-        const auto &size=classic[i/std::size(depths)];
+        const auto &size=classicSizes[i/std::size(depths)];
         m={size[0],size[1],depths[i%std::size(depths)],desktop.hz};
         return true;
     };
