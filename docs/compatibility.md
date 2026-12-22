@@ -235,3 +235,9 @@ CrossOver 26.3 on Apple M5, in disposable win10_64 bottles. A probe edits a 16×
 Unchanged draws and read-only locks still copy nothing. Visible [x86](logs/bounded/ddraw-i386.log) and [x64](logs/bounded/ddraw-x86_64.log) runs each verified 70 full presentations and 26 partial updates. Hidden [x86](logs/bounded/private-i386.log) and [x64](logs/bounded/private-x86_64.log) and activation [x86](logs/bounded/activation-i386.log) and [x64](logs/bounded/activation-x86_64.log) runs matched the same sizes. The [asynchronous x86](logs/bounded/async.log) run checked the resulting pixels through primary readback. Stage 0 passed on [x86](logs/bounded/metal32.log) and [x64](logs/bounded/metal64.log). See the [builtin control](logs/bounded/control.log) and [import audit](logs/bounded/imports.log).
 
 The [native ARM64 test](logs/bounded/native.log) covers all five formats, unaligned rows, palette-only edits, rejected and abandoned versions, alternating sources, a partial client draw, a primary reset and 200 randomized draws per format, most still in flight. These are transfer sizes. Frame time was not compared.
+
+## Game startup calls
+
+CrossOver 26.3 on Apple M5, in disposable win10_64 bottles. The probe follows a typical 640×480 256-color game. It sets the mode, creates a flip chain, fades a palette against the vertical blank, moves a sprite on the visible surface and flips back to the GDI surface. The visible [x86](logs/startup/ddraw-i386.log) and [x64](logs/startup/ddraw-x86_64.log) runs each verified 78 full presentations and 26 partial updates. Hidden [x86](logs/startup/private-i386.log) and [x64](logs/startup/private-x86_64.log) and activation [x86](logs/startup/activation-i386.log) and [x64](logs/startup/activation-x86_64.log) runs matched. See the [import audit](logs/startup/imports.log).
+
+This sequence is written from general DirectDraw usage. It was not captured from StarCraft and does not show that StarCraft runs.

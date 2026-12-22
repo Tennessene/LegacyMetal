@@ -1,12 +1,12 @@
-# Session 36
+# Session 37
 
-[Bounded source uploads](compatibility.md#bounded-source-uploads) passed on CrossOver x86 and x64. A one-pixel source edit before a full-client draw now copies 4 bytes instead of the whole source. Both guests verified 70 full presentations and 26 partial updates.
+[Game startup calls](compatibility.md#game-startup-calls) passed on CrossOver x86 and x64. The [order of work](../PLAN.md#order-of-work) now follows real games.
 
-- Passed `make test hosts test-ddraw`, `make windows`, `make crossover-offscreen`, `make crossover`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`. Windows binaries were built with MinGW GCC 16.2.0.
-- The regression first ran against the previous runtime and copied 512 bytes for every edit. Pixels were already correct.
-- GDI writes, flip chains and edits after a partial client draw still upload the full source. One bounding box covers all edits, so distant edits also upload what lies between them.
-- Frame time is unmeasured. A game that writes outside its locked rectangle could show stale pixels. Check this in the first game test.
-- Next, let each of the three upload slots keep its own version, so a flip chain can update the older buffer instead of uploading it in full. Start with a native two-source test that alternates one-pixel edits.
+- Passed `make test hosts test-ddraw`, `make windows`, `make crossover-offscreen`, `make crossover`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
+- StarCraft was not run. A file name search of the Mac, its CrossOver bottles and Schnitzel Pfannen found no copy, installer or disc image.
+- Next, run original StarCraft once a copy is available. Without one, start DirectDraw 4 and 7 interface discovery, which the second game needs.
+- Vertical blank timing is simulated. It has the right rate and no fixed phase to the display. DDSCL_MULTITHREADED remains unsupported.
+- [Bounded uploads](compatibility.md#bounded-source-uploads) from session 36 still copy the full source after GDI writes and flips. Improve this only if a game profile shows the cost. A game that writes outside its locked rectangle could show stale pixels.
 - DirectDraw 2 reports zero video memory. System-memory queries and VGA flags remain unsupported.
 - Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
@@ -17,6 +17,8 @@
 
 ## Next game test
 
-Original StarCraft is the next DirectDraw candidate. No game run is requested yet. Confirm the edition, patch, imports and any bundled wrapper before choosing a replay. Use the same starting camera, scroll path, menu transitions and focus change on both backends. Record palette changes, cursor behavior, recovery, loaded paths and frame pacing. The probe stress timings cannot establish a WineD3D performance comparison.
+Original StarCraft 1.16.1 or older, installed from the owner's disc or files. Later free versions have a different renderer and may not call DirectDraw at all. Confirm this from the executable's imports first.
 
-For now, `make crossover` builds and runs only the redistributable probes. The project logs must show the game-local DLL, Metal host, exact pixels and a successful drain. Remove the printed temporary test directory after the probes close. No existing game bottle needs changes.
+Work on a copy in a disposable bottle under /private/tmp. Put the x86 `ddraw.dll` beside the game and set `ddraw` to native for that program only. Deleting the bottle undoes everything. The log must show the game-local DLL, the Metal host and any `LegacyMetal unsupported` lines.
+
+Check the title screen, menus, one map with scrolling, palette animation, the cursor, one switch to another app and back, and a clean quit. Compare speed with WineD3D only after that works.

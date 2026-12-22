@@ -164,3 +164,13 @@ A mode selected while minimized leaves the window alone. A primary created then 
 When a suspended view reattaches on the tested Intel host, the main queue finds the NSView backing the Metal layer or one of its ancestors. On macOS 14 or later a temporary CADisplayLink signals the submitting thread on its second callback. This allows a full refresh interval even if a callback was already pending. The link is invalidated on completion or timeout. The two-second attachment deadline remains in place. Normal frame submission and fresh attachments skip this wait.
 
 A caller on the AppKit thread cannot block its own run loop. That path, systems before macOS 14 and views without a suitable delegate retain the transaction flush alone. Immediate post-restore draws on those fallback paths remain unverified.
+
+### Game startup calls
+
+SetCooperativeLevel accepts hints that need no work here, including ALLOWMODEX and the FPU flags. MULTITHREADED is still rejected because the host assumes one submitting thread. Offscreen requests for video memory return DDERR_OUTOFVIDEOMEMORY, so games can retry in system memory. A primary treats the same request as a preference.
+
+Vertical blank calls use a simulated scan position derived from the performance counter and the current refresh rate. Waits sleep until the last two milliseconds, then yield. This paces a game at the right rate but has no fixed phase to the real display.
+
+A logical primary remembers which storage started at the front. GetGDISurface finds the surface holding it after flips, and FlipToGDISurface brings it back.
+
+Rejected flags and descriptions at the main entry points print one line per call site with the value. Calls without an implementation were already logged this way.

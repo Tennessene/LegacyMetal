@@ -1,54 +1,54 @@
 {
   "schema": 1,
-  "session": "Session 36 replaced full source uploads with bounded updates after small locks, fills and copies, verified on CrossOver x86 and x64 through bridge v6. GDI writes and flip chains still upload the full source.",
+  "session": "Session 37 added common game startup calls, vertical blank timing and the GDI surface, verified on CrossOver x86 and x64, and reordered the plan around running real games. No game has run yet because no StarCraft copy was available.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T02:37:10+00:00"
+      "recorded": "2026-12-22T02:50:06+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T02:36:15+00:00"
+      "recorded": "2026-12-22T02:49:21+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T02:36:36+00:00"
+      "recorded": "2026-12-22T02:49:01+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:07+00:00"
+      "recorded": "2026-12-22T02:51:03+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:07+00:00"
+      "recorded": "2026-12-22T02:51:03+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:07+00:00"
+      "recorded": "2026-12-22T02:51:03+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:07+00:00"
+      "recorded": "2026-12-22T02:51:03+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:07+00:00"
+      "recorded": "2026-12-22T02:51:03+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:07+00:00"
+      "recorded": "2026-12-22T02:51:03+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:07+00:00"
+      "recorded": "2026-12-22T02:51:03+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T02:37:02+00:00"
+      "recorded": "2026-12-22T02:49:42+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T02:38:39+00:00"
+      "recorded": "2026-12-22T02:51:35+00:00"
     }
   },
   "milestones": [
@@ -579,6 +579,12 @@
           "state": "done",
           "evidence": "docs/logs/bounded/private-i386.log",
           "check": "crossover-offscreen"
+        },
+        {
+          "name": "Startup hints, vertical blank timing and GDI surface queries",
+          "state": "done",
+          "evidence": "docs/logs/startup/ddraw-i386.log",
+          "check": "ddraw-i386"
         }
       ]
     },
