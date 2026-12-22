@@ -335,6 +335,8 @@ static int depth_checks(HWND win,IDirect3DDevice9 *dev) {
     CHECK(depth_tests(dev,target));
     HR(IDirect3DDevice9_SetDepthStencilSurface(dev,NULL));
     CHECK(IDirect3DDevice9_GetDepthStencilSurface(dev,&got)==D3DERR_NOTFOUND);
+    HR(IDirect3DDevice9_SetSoftwareVertexProcessing(dev,FALSE)); // Halo sets it at the start
+    CHECK(!IDirect3DDevice9_GetSoftwareVertexProcessing(dev));
     CHECK(targets(dev,target) && colors(dev,target) && blocks(dev));
     HR(IDirect3DDevice9_EndScene(dev));
     HR(IDirect3DDevice9_SetRenderTarget(dev,0,back));

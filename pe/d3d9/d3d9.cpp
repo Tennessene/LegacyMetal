@@ -497,6 +497,10 @@ struct Device final : Direct3DDevice9Stubs {
     }
     UINT WINAPI GetAvailableTextureMem() override { return 512u<<20; }
     HRESULT WINAPI EvictManagedResources() override { return D3D_OK; }
+    // Vertices are always processed by the graphics card. The setting is only kept.
+    BOOL software=FALSE;
+    HRESULT WINAPI SetSoftwareVertexProcessing(BOOL on) override { software=on!=0; return D3D_OK; }
+    BOOL WINAPI GetSoftwareVertexProcessing() override { return software; }
     HRESULT WINAPI SetDialogBoxMode(BOOL) override { return D3D_OK; } // Dialogs are windows of their own
     void WINAPI SetCursorPosition(int x,int y,DWORD) override { SetCursorPos(x,y); }
 
