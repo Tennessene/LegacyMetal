@@ -1,3 +1,9 @@
+# Session 46
+
+- [ZSNES 1.51](compatibility.md#zsnes-151) is the first real program on DirectDraw 7. It exposed two bugs, both fixed: fullscreen windows that resize themselves, and programs that insist on video memory.
+- All suites pass. The visible and activation suites first failed at the minimize step. Nine repeats each of the new and the previous version then passed, as did both suites. Lost focus is the likely cause but was not shown. The probe now prints the window state when this step fails.
+- Next, handle display mode changes while a primary exists and several locks on one surface. A real game on DirectDraw 4 or 7 is still wanted.
+
 # Session 45
 
 - Closed [common game requests](compatibility.md#common-game-requests): mirrored and raster blits, creation options, and windowed drawing without a clipper.

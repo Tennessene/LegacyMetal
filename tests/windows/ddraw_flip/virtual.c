@@ -76,6 +76,9 @@ static int wait_state(HWND win,int minimized) {
             (minimized || GetActiveWindow()==win)) return 1;
         Sleep(5);
     } while (GetTickCount()-start<5000);
+    // Tell a lost focus or an outside restore apart from a runtime failure.
+    printf("window state wanted minimized=%d iconic=%d active=%d foreground=%d\n",minimized,
+           !!IsIconic(win),GetActiveWindow()==win,GetForegroundWindow()==win);
     return 0;
 }
 

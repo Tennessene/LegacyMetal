@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 45 closed gaps old 2D games are likely to hit. Mirrored sprites, common raster operations, looser surface and palette creation, and windowed drawing without a clipper now pass on CrossOver and the Schnitzel engine.",
+  "session": "Session 46 tested DirectDraw 7 with a real program. ZSNES showed two bugs, now fixed: fullscreen windows that resize themselves and programs that insist on video memory. Its menu matched exactly in four video modes.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T05:58:23+00:00"
+      "recorded": "2026-12-22T06:11:18+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -16,47 +16,47 @@
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T05:57:51+00:00"
+      "recorded": "2026-12-22T06:12:15+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T05:57:51+00:00"
+      "recorded": "2026-12-22T06:12:15+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T05:57:51+00:00"
+      "recorded": "2026-12-22T06:12:15+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T05:57:51+00:00"
+      "recorded": "2026-12-22T06:12:15+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T05:57:51+00:00"
+      "recorded": "2026-12-22T06:12:15+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T05:57:51+00:00"
+      "recorded": "2026-12-22T06:12:15+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T05:57:51+00:00"
+      "recorded": "2026-12-22T06:12:15+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T05:56:54+00:00"
+      "recorded": "2026-12-22T06:03:10+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T05:58:22+00:00"
+      "recorded": "2026-12-22T06:12:47+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T05:59:14+00:00"
+      "recorded": "2026-12-22T06:06:05+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T05:56:51+00:00"
+      "recorded": "2026-12-22T06:06:17+00:00"
     }
   },
   "milestones": [
@@ -463,7 +463,8 @@
         },
         {
           "name": "Run a game that uses DirectDraw 4 or 7",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/zsnes/zsnes.log"
         },
         {
           "name": "Stock Wine exit tests",
@@ -666,6 +667,12 @@
           "name": "Windowed primary drawing and locks without a clipper",
           "state": "done",
           "evidence": "docs/logs/loose/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Fullscreen coverage after a program resizes its window",
+          "state": "done",
+          "evidence": "docs/logs/zsnes/ddraw-i386.log",
           "check": "ddraw-i386"
         },
         {

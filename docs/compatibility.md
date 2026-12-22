@@ -324,3 +324,18 @@ These gaps were chosen from general knowledge of old 2D games, not from a failin
 - Blt mirrors left to right, top to bottom or both, with scaling, keys, palettes and overlapping surfaces. SRCCOPY, BLACKNESS and WHITENESS work. Other raster operations return DDERR_NORASTEROPHW and are logged.
 - Surfaces without a stated purpose become plain offscreen surfaces. Color keys can be set at creation. Chains hold up to eight back buffers. Palette usage flags are accepted.
 - A windowed primary works without a clipper, with BltFast, and with locks or fills that reach outside the window. Only pixels inside the game's own window are shown. The rest of the desktop reads as black.
+
+## ZSNES 1.51
+
+The first program found that uses DirectDraw 7, from the project's SourceForge page, zsnesw151.zip, SHA-256 855375a2bff44993322e495732498d0278a82590affd912bc54738b61a662d86. Only its own menu was used. No game image was loaded or downloaded.
+
+| Mode | First result | After the fixes |
+| --- | --- | --- |
+| 512×448 window | Worked, 1,190 pictures exact | Unchanged |
+| 512×448 D window | Refused to start without video memory | 1,104 pictures exact |
+| 640×480 DR and S fullscreen | Shrank to a 640×480 window after the first picture | Covers the monitor, 686 and 694 pictures exact |
+
+- The program sizes its own window to the mode it sets. The runtime now covers the monitor again before each picture.
+- Surfaces requested in video memory are now created in ordinary memory and report the requested placement. GetCaps still reports no video memory.
+- A thin black line at the bottom of its window also appears with CrossOver's builtin DirectDraw.
+- The menu was only displayed. Input, sound and emulation are untested.

@@ -1,0 +1,5 @@
+# Checked pictures per video mode, private Metal targets, LEGACYMETAL_VERIFY=1, no mismatches or unsupported calls
+mode 2 window 1190
+mode 3 D window 1104
+mode 6 DR fullscreen 686
+mode 8 S fullscreen 694

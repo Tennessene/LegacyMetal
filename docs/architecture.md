@@ -167,7 +167,7 @@ A caller on the AppKit thread cannot block its own run loop. That path, systems 
 
 ### Game startup calls
 
-SetCooperativeLevel accepts hints that need no work here, including ALLOWMODEX and the FPU flags. MULTITHREADED is still rejected because the host assumes one submitting thread. Offscreen requests for video memory return DDERR_OUTOFVIDEOMEMORY, so games can retry in system memory. A primary treats the same request as a preference.
+SetCooperativeLevel accepts hints that need no work here, including ALLOWMODEX and the FPU flags. MULTITHREADED is still rejected because the host assumes one submitting thread. Requests for video memory succeed. The surface lives in ordinary memory and reports the placement it was asked for, because some programs stop without it.
 
 Vertical blank calls use a simulated scan position derived from the performance counter and the current refresh rate. Waits sleep until the last two milliseconds, then yield. This paces a game at the right rate but has no fixed phase to the real display.
 
