@@ -1008,9 +1008,39 @@ static UINT elementSize(BYTE type) {
     static constexpr BYTE sizes[]={4,8,12,16,4,4,4,8,4,4,8,4,8,4,4,4,8};
     return type<sizeof sizes ? sizes[type] : 0;
 }
-// Vertices go through the vertex side and into a buffer of the program.
+// Whether a vertex shader makes a value for the next stage.
+static bool shaderWrites(const dxso::Program &p,uint32_t usage,uint32_t index) {
+    if (p.major==3) {
+        for (auto &e : p.declarations) if (e.reg.kind==dxso::OUTPUT && uint32_t(e.usage)==usage && uint32_t(e.index)==index) return true;
+        return false;
+    }
+    bool found=false;
+    p.each([&](const dxso::Instruction &i) {
+        const auto &r=i.to.reg;
+        if (!i.stores) return;
+        if (r.kind==dxso::RASTOUT) found|=!index && usage==(r.index==0 ? D3DDECLUSAGE_POSITION : r.index==1 ? D3DDECLUSAGE_FOG : D3DDECLUSAGE_PSIZE);
+        if (r.kind==dxso::ATTROUT) found|=usage==D3DDECLUSAGE_COLOR && index==uint32_t(r.index);
+        if (r.kind==dxso::OUTPUT) found|=usage==D3DDECLUSAGE_TEXCOORD && index==uint32_t(r.index);
+    });
+    return found;
+}
+// Vertices go through the vertex side and into a buffer of the program. Values that the vertex side does not make
+// are copied from the source, or stay as they are with D3DPV_DONOTCOPYDATA.
+static void traceProcess(const char *line) {
+    static std::vector<std::string> seen;
+    if (seen.size()>200 || std::find(seen.begin(),seen.end(),line)!=seen.end()) return;
+    seen.push_back(line);
+    std::fprintf(stderr,"trace process %s\n",line);
+}
 HRESULT WINAPI Device::ProcessVertices(UINT first,UINT at,UINT count,IDirect3DVertexBuffer9 *to,IDirect3DVertexDeclaration9 *layout,DWORD flags) {
     auto b=static_cast<VertexBuffer *>(to);
+    if (host.trace) {
+        char line[300];
+        int n=std::snprintf(line,sizeof line,"flags=%lx vs=%u fvf=%lx target fvf=%lx usage=%lx pool=%d locks=%ld layout",flags,drawing.vertex ? drawing.vertex->id : 0,
+                            drawing.fvf,b ? b->desc.FVF : 0,b ? b->desc.Usage : 0,b ? int(b->desc.Pool) : -1,b ? b->locks : 0);
+        if (layout) for (auto &e : static_cast<Declaration *>(layout)->elements) n+=std::snprintf(line+n,sizeof line-n," %d:%d:%d.%d",e.Offset,e.Type,e.Usage,e.UsageIndex);
+        traceProcess(line);
+    }
     if (!b || b->locks || !drawing.declaration || (flags & ~DWORD(D3DPV_DONOTCOPYDATA)) || (!layout && !b->desc.FVF)) return D3DERR_INVALIDCALL;
     const auto elements=layout ? static_cast<Declaration *>(layout)->elements : elementsOf(b->desc.FVF);
     UINT stride=0;
@@ -1038,31 +1068,45 @@ HRESULT WINAPI Device::ProcessVertices(UINT first,UINT at,UINT count,IDirect3DVe
     const bool fog=states[D3DRS_FOGENABLE] && !states[D3DRS_FOGTABLEMODE] && (d.vertexShader || states[D3DRS_FOGVERTEXMODE]);
     struct Part { UINT offset; BYTE type; uint32_t output; bool place; int fog; };
     std::vector<Part> parts;
+    struct Copy { const D3DVERTEXELEMENT9 *from; UINT offset, size; };
+    std::vector<Copy> copies;
     auto output=[&](uint32_t usage) {
         for (uint32_t i=0;i<p.outputs;i++) if (p.usages[i]==usage) return int(i);
         if (p.outputs==GPU_OUTPUTS) return -1;
         p.usages[p.outputs]=usage;
         return int(p.outputs++);
     };
-    const bool keep=(flags & D3DPV_DONOTCOPYDATA) && !d.vertexShader;
+    const bool keep=flags & D3DPV_DONOTCOPYDATA;
+    auto copied=[&](const D3DVERTEXELEMENT9 &e) {
+        if (!keep) for (auto &s : drawing.declaration->elements)
+            if (s.Usage==e.Usage && s.UsageIndex==e.UsageIndex && s.Type==e.Type && drawing.streams[s.Stream].buffer) copies.push_back({&s,e.Offset,elementSize(e.Type)});
+    };
     for (auto &e : elements) {
         uint32_t usage=e.Usage;
         const uint32_t index=e.UsageIndex;
         if (usage==D3DDECLUSAGE_POSITIONT) usage=D3DDECLUSAGE_POSITION;
         const bool color=usage==D3DDECLUSAGE_COLOR && index<2, coordinate=usage==D3DDECLUSAGE_TEXCOORD && index<8;
-        // The fixed pipeline makes no other values. What it does not change can stay out.
-        if (!d.vertexShader && !(color || coordinate || (!index && (usage==D3DDECLUSAGE_POSITION || usage==D3DDECLUSAGE_PSIZE || usage==D3DDECLUSAGE_FOG)))) continue;
-        if (keep && ((color && !(d.fixed.flags & GPU_LIT) && !(index && fog)) || (coordinate && !(d.fixed.coord[index]>>GPU_COORD_SOURCE)) ||
+        const bool dimmed=color && index && fog;
+        if (d.vertexShader && !dimmed && !shaderWrites(drawing.vertex->program,usage,index)) { copied(e); continue; }
+        // The fixed pipeline makes no other values.
+        if (!d.vertexShader && !(color || coordinate || (!index && (usage==D3DDECLUSAGE_POSITION || usage==D3DDECLUSAGE_PSIZE || usage==D3DDECLUSAGE_FOG)))) { copied(e); continue; }
+        if (keep && !d.vertexShader && ((color && !(d.fixed.flags & GPU_LIT) && !(index && fog)) || (coordinate && !(d.fixed.coord[index]>>GPU_COORD_SOURCE)) ||
                      (usage==D3DDECLUSAGE_PSIZE && !(d.fixed.flags & GPU_POINT_SCALE)))) continue;
-        const int from=output(usage|index<<8), dark=color && index && fog ? output(D3DDECLUSAGE_FOG) : -1;
+        const int from=output(usage|index<<8), dark=dimmed ? output(D3DDECLUSAGE_FOG) : -1;
         if (from<0) { missing("more than 16 processed values"); break; }
-        parts.push_back({e.Offset,e.Type,uint32_t(from),usage==D3DDECLUSAGE_POSITION && !index,dark});
+        parts.push_back({e.Offset,e.Type,uint32_t(from),e.Usage==D3DDECLUSAGE_POSITIONT || (e.Usage==D3DDECLUSAGE_POSITION && !index && !d.vertexShader),dark});
     }
-    if (parts.empty()) return D3D_OK;
-    sendState(d);
+    for (auto &c : copies) {
+        auto &s=drawing.streams[c.from->Stream];
+        for (UINT i=0;i<count;i++) {
+            const uint64_t from=s.offset+uint64_t(first+i)*s.stride+c.from->Offset;
+            if (from+c.size<=s.buffer->bytes.size()) memcpy(b->bytes.data()+size_t(at+i)*stride+c.offset,s.buffer->bytes.data()+from,c.size);
+        }
+    }
+    if (!parts.empty()) sendState(d);
     const float width=viewport.Width/2.f, height=viewport.Height/2.f, deep=viewport.MaxZ-viewport.MinZ;
     std::vector<float> rows;
-    for (UINT done=0;done<count;done+=d.count) {
+    for (UINT done=0;done<count && !parts.empty();done+=d.count) {
         d.first=first+done;
         d.count=std::min(count-done,1u<<16);
         if (!host.process(p,rows)) return D3DERR_DRIVERINTERNALERROR;
@@ -1070,6 +1114,7 @@ HRESULT WINAPI Device::ProcessVertices(UINT first,UINT at,UINT count,IDirect3DVe
             const float *from=rows.data()+(size_t(i)*p.outputs+part.output)*4;
             float v[4];
             memcpy(v,from,16);
+            // A shader can also hand over places in the world, for a layout that is not on the screen.
             if (part.place) {
                 const float w=v[3]!=0 ? 1/v[3] : 1;
                 v[0]=viewport.X+(v[0]*w+1)*width;

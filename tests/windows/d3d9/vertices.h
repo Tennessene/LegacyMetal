@@ -99,8 +99,27 @@ static int processed(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
         HR(IDirect3DDevice9_ProcessVertices(dev,2,0,4,to,NULL,D3DPV_DONOTCOPYDATA));
         CHECK(read_done(to,0,8,out));
         CHECK(fabsf(out[0].z-1)<0.001f && out[0].color==0x55555555 && !memcmp(&out[0].u,&start[0].u,8));
+        // A shader that only moves vertices in the world. Normals come from the source or stay.
+        const Lit one_lit={1,2,3,0.25f,0.5f,0.75f,0,0,0};
+        struct { float place[3], normal[3], u, v; } still, *now;
+        IDirect3DVertexBuffer9 *posed;
+        HR(IDirect3DDevice9_CreateVertexBuffer(dev,sizeof still,D3DUSAGE_DYNAMIC,D3DFVF_XYZ|D3DFVF_NORMAL|D3DFVF_TEX1,D3DPOOL_SYSTEMMEM,&posed,NULL));
+        CHECK(fill_buffer(from,&one_lit,sizeof one_lit));
+        CHECK(use_vertex(dev,"vs_1_1\ndcl_position v0\ndef c0, 10, 20, 30, 0\nadd oPos, v0, c0\nmov oT0, c0.zxyw\n",NULL));
+        for (int i=0;i<2;i++) {
+            memset(&still,0x55,sizeof still);
+            CHECK(fill_buffer(posed,&still,sizeof still));
+            HR(IDirect3DDevice9_ProcessVertices(dev,0,0,1,posed,NULL,i ? D3DPV_DONOTCOPYDATA : 0));
+            HR(IDirect3DVertexBuffer9_Lock(posed,0,0,(void **)&now,D3DLOCK_READONLY));
+            const float moved_to[3]={11,22,33}, spot[2]={30,10};
+            same("place in the world",now->place,moved_to,3,0);
+            same("coordinate from a shader",&now->u,spot,2,0);
+            CHECK(!memcmp(now->normal,i ? still.normal : &one_lit.nx,12));
+            HR(IDirect3DVertexBuffer9_Unlock(posed));
+        }
+        CHECK(!IDirect3DVertexBuffer9_Release(posed) && fill_buffer(from,in,sizeof in));
         // A vertex shader, into a layout with small types and a value of its own
-        static const D3DVERTEXELEMENT9 layout[]={{0,0,D3DDECLTYPE_FLOAT4,0,D3DDECLUSAGE_POSITION,0},{0,16,D3DDECLTYPE_SHORT2N,0,D3DDECLUSAGE_TEXCOORD,3},
+        static const D3DVERTEXELEMENT9 layout[]={{0,0,D3DDECLTYPE_FLOAT4,0,D3DDECLUSAGE_POSITIONT,0},{0,16,D3DDECLTYPE_SHORT2N,0,D3DDECLUSAGE_TEXCOORD,3},
             {0,20,D3DDECLTYPE_FLOAT16_2,0,D3DDECLUSAGE_NORMAL,0},{0,24,D3DDECLTYPE_UBYTE4,0,D3DDECLUSAGE_TANGENT,0},D3DDECL_END()};
         const float rows[2][4]={{0.5f,-0.25f,7,200},{0,0.5f,0.5f,2}};
         struct { float place[4]; SHORT small[2]; WORD halves[2]; BYTE bytes[4]; } *got;
