@@ -536,8 +536,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         *out = desc.ddsCaps;
         return DD_OK;
     }
-    void dirty() {
-        pixels->frame->stampLo=pixels->frame->stampHi=0;
+    // Writes through any duplicate land here because the region lives in shared storage.
+    void dirtyAll() { touch_all(pixels->frame); }
+    void dirty(const RECT &r) {
+        RECT all=bounds(), area;
+        if (IntersectRect(&area,&all,&r)) touch_box(pixels->frame,localBox(area,all));
     }
     static void stamp(Frame *f) {
         if (f->stampLo || f->stampHi) return;
@@ -561,7 +564,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
         writable=!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY);
-        if (writable) dirty();
+        // The caller may only write inside the rectangle it locked.
+        if (writable) dirty(rect ? *rect : bounds());
         pixels->owner=this;
         locked = pixels->frame+1;
         if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(pixels->frame->format),rect->top);
@@ -676,7 +680,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
-        dirty();
+        dirty(dst);
         if (pixels->frame->format!=src->pixels->frame->format) {
             if (pixels->frame->format!=LM_XRGB32) return DDERR_UNSUPPORTED;
             return convertToRGB(dst,src,from,srcKey,dstKey);
@@ -888,7 +892,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
             if (busy()) return DDERR_SURFACEBUSY;
             if (!pixels->frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
-            dirty();
+            dirty(dst ? *dst : bounds());
             return publish(visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
                 for (LONG y=area.top;y<area.bottom;++y) {
                     LONG width=area.right-area.left;
@@ -1281,7 +1285,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         GdiFlush();
         syncBitmap(false);
-        dirty();
+        dirtyAll(); // GDI does not report which pixels it changed.
         DeleteDC(dc);
         pixels->owner=nullptr;
         dc=nullptr;

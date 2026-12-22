@@ -211,6 +211,89 @@ int test_primary(HWND win,IDirectDrawSurface *primary,IDirectDrawSurface *src,in
     return ok;
 }
 
+enum { SW=16, SH=8 };
+static int poke(IDirectDrawSurface *s,DWORD *model,int x,int y,DWORD color) {
+    RECT one={x,y,x+1,y+1};
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    OK(IDirectDrawSurface_Lock(s,&one,&l,DDLOCK_WAIT,NULL));
+    *(DWORD *)l.lpSurface=model[y*SW+x]=color;
+    OK(IDirectDrawSurface_Unlock(s,l.lpSurface));
+    return 1;
+}
+
+static int stretched(IDirectDrawSurface *primary,RECT client,const DWORD *model,const char *label) {
+    int w=client.right-client.left,h=client.bottom-client.top;
+    DWORD *expected=malloc(w*h*sizeof(DWORD));
+    CHECK(expected);
+    for (int y=0;y<h;y++) for (int x=0;x<w;x++) expected[y*w+x]=model[y*SH/h*SW+x*SW/w];
+    int ok=compare(primary,client,expected,label);
+    free(expected);
+    return ok;
+}
+
+// Small source edits followed by full-client draws. tools/crossover.sh checks the upload
+// sizes of every frame whose first pixel is 6b1d00, so no step may change that pixel.
+static int test_bounded(IDirectDraw *dd,IDirectDrawSurface *primary,RECT client) {
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=SW,.dwHeight=SH};
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    IDirectDrawSurface *s=NULL,*twin=NULL,*other=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&s,NULL));
+    OK(IDirectDraw_CreateSurface(dd,&d,&other,NULL));
+    OK(IDirectDraw_DuplicateSurface(dd,s,&twin));
+    DWORD model[SW*SH];
+    DDSURFACEDESC l={.dwSize=sizeof l};
+    DDBLTFX fx={.dwSize=sizeof fx};
+    OK(IDirectDrawSurface_Lock(s,NULL,&l,DDLOCK_WAIT,NULL));
+    for (int y=0;y<SH;y++) for (int x=0;x<SW;x++)
+        ((DWORD *)((BYTE *)l.lpSurface+y*l.lPitch))[x]=model[y*SW+x]=0x6b1d00+16*y+x;
+    OK(IDirectDrawSurface_Unlock(s,NULL));
+#define DRAW(source) OK(IDirectDrawSurface_Blt(primary,&client,source,NULL,DDBLT_WAIT,NULL))
+    DRAW(s);
+    DRAW(s);
+    RECT one={5,3,6,4};
+    OK(IDirectDrawSurface_Lock(s,&one,&l,DDLOCK_READONLY|DDLOCK_WAIT,NULL));
+    OK(IDirectDrawSurface_Unlock(s,NULL));
+    DRAW(s);
+    CHECK(poke(s,model,5,3,0x11aa22));
+    DRAW(s);
+    CHECK(poke(twin,model,9,6,0x33bb44));
+    DRAW(s);
+    CHECK(poke(s,model,1,1,0x55cc66));
+    CHECK(poke(twin,model,14,5,0x77dd88));
+    DRAW(twin);
+    CHECK(stretched(primary,client,model,"disjoint source edits"));
+    DRAW(s);
+    RECT box={2,2,6,4};
+    fx.dwFillColor=0x99ee12;
+    OK(IDirectDrawSurface_Blt(s,&box,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    for (int y=2;y<4;y++) for (int x=2;x<6;x++) model[y*SW+x]=0x99ee12;
+    DRAW(s);
+    // The readback must keep the retained upload eligible for a small edit.
+    CHECK(stretched(primary,client,model,"source fill"));
+    CHECK(poke(s,model,15,7,0xabcd01));
+    DRAW(s);
+    CHECK(stretched(primary,client,model,"edit after readback"));
+    // Another source replaces the retained upload, so the next edit has no base.
+    OK(IDirectDrawSurface_Blt(other,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    DRAW(other);
+    CHECK(poke(s,model,7,0,0x1234ab));
+    DRAW(s);
+    // GDI does not report which pixels it changed.
+    HDC dc;
+    OK(IDirectDrawSurface_GetDC(s,&dc));
+    CHECK(SetPixelV(dc,8,4,RGB(1,2,3)));
+    OK(IDirectDrawSurface_ReleaseDC(s,dc));
+    model[4*SW+8]=0x010203;
+    DRAW(s);
+#undef DRAW
+    CHECK(stretched(primary,client,model,"edit without base"));
+    IDirectDrawSurface_Release(other);
+    IDirectDrawSurface_Release(twin);
+    IDirectDrawSurface_Release(s);
+    puts("PASS bounded source edits, duplicate, disjoint, readback and fallbacks");
+    return 1;
+}
+
 // Each draw is compared with the live source by the verification host.
 // The last lock also exercises deferred reads with asynchronous submission.
 int test_reuse(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectDrawSurface *source) {
@@ -248,5 +331,5 @@ int test_reuse(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectDrawS
     CHECK((*(DWORD *)l.lpSurface&0xffffff)==0x123457);
     OK(IDirectDrawSurface_Unlock(primary,l.lpSurface));
     puts("PASS repeated full draws and invalidation after fill, GDI, BltFast and Lock");
-    return 1;
+    return test_bounded(dd,primary,client);
 }

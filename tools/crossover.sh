@@ -30,17 +30,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=84
+        local targets=96
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=79
+            targets=91
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=58; fi
+        if [[ $label == ddraw-* ]]; then frames=70; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -90,6 +90,11 @@ run() {
         test "$(grep -c 'source key before conversion' "$base/$label.log")" = 3
         grep -q 'PASS indexed to XRGB32 keyed BltFast' "$base/$label.log"
         grep -q 'PASS repeated full draws and invalidation' "$base/$label.log"
+        grep -q 'PASS bounded source edits' "$base/$label.log"
+        grep -q 'PASS primary disjoint source edits' "$base/$label.log"
+        grep -q 'PASS primary source fill' "$base/$label.log"
+        grep -q 'PASS primary edit after readback' "$base/$label.log"
+        grep -q 'PASS primary edit without base' "$base/$label.log"
         grep -q 'PASS primary sublock' "$base/$label.log"
         grep -q 'PASS primary resize' "$base/$label.log"
         grep -q 'PASS primary shrink' "$base/$label.log"
@@ -103,7 +108,7 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
-        test "$(grep -c 'upload=0$' "$base/$label.log")" = 30
+        test "$(grep -c 'upload=0$' "$base/$label.log")" = 33
         test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
         local full=offscreen edits=3 count=9 restored="" delayed=""
         if [[ $hidden == 0 ]]; then
@@ -120,6 +125,12 @@ run() {
             grep -q 'PASS cross-process loss, locked back buffer and foreground restoration' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi
+        # Full, unchanged, read lock, one pixel, duplicate pixel, two distant pixels,
+        # unchanged, fill, pixel after readback, pixel without a base, GDI.
+        local edited
+        edited=$(awk -v full="$full" '$1==full && $5=="first=ff6b1d00" {sub("upload=","",$6); print $6}' "$base/$label.log" | paste -sd ' ' -)
+        echo "source edit uploads $edited"
+        test "$edited" = "512 0 0 4 4 312 0 80 4 512 512"
         test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = "$edits"
         test "$(grep -c "^$full .*upload=65024$" "$base/$label.log")" = 4
         grep -q 'PASS virtual indexed primary' "$base/$label.log"
