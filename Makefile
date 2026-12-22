@@ -46,7 +46,7 @@ build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adap
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/i386/probe9.exe: MINGW = i686-w64-mingw32-gcc
 build/x86_64/probe9.exe: MINGW = x86_64-w64-mingw32-gcc
-build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h tests/windows/d3d9/depth.h tests/windows/d3d9/solid.h tests/windows/d3d9/light.h tests/windows/d3d9/more.h tests/windows/d3d9/shadow.h tests/windows/d3d9/ex.h
+build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h tests/windows/d3d9/depth.h tests/windows/d3d9/solid.h tests/windows/d3d9/light.h tests/windows/d3d9/more.h tests/windows/d3d9/shadow.h tests/windows/d3d9/ex.h tests/windows/d3d9/rest.h
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $< -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c bridge/unix.h $(HEADERS)

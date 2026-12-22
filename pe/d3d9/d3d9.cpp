@@ -46,6 +46,48 @@ struct Hold {
 #include "formats.h"
 #include "states.h"
 
+// Data that a program attaches to an object under a name of its own.
+struct Notes {
+    struct Note { GUID name; std::vector<BYTE> bytes; IUnknown *object; };
+    std::vector<Note> list;
+    ~Notes() { for (auto &n : list) if (n.object) n.object->Release(); }
+    HRESULT drop(REFGUID name) {
+        for (size_t i=0;i<list.size();i++) if (list[i].name==name) {
+            if (list[i].object) list[i].object->Release();
+            list.erase(list.begin()+i);
+            return D3D_OK;
+        }
+        return D3DERR_NOTFOUND;
+    }
+    HRESULT set(REFGUID name,const void *data,DWORD size,DWORD flags) {
+        if (!data || (flags & ~D3DSPD_IUNKNOWN) || (flags && size!=sizeof(IUnknown *))) return D3DERR_INVALIDCALL;
+        auto from=static_cast<const BYTE *>(data);
+        IUnknown *object=flags ? static_cast<IUnknown *>(const_cast<void *>(data)) : nullptr;
+        if (object) object->AddRef();
+        drop(name);
+        list.push_back({name,object ? std::vector<BYTE>(sizeof object) : std::vector<BYTE>(from,from+size),object});
+        if (object) memcpy(list.back().bytes.data(),&object,sizeof object);
+        return D3D_OK;
+    }
+    HRESULT get(REFGUID name,void *out,DWORD *size) {
+        if (!size) return D3DERR_INVALIDCALL;
+        for (auto &n : list) if (n.name==name) {
+            const DWORD room=*size;
+            *size=n.bytes.size();
+            if (!out) return D3D_OK;
+            if (room<n.bytes.size()) return D3DERR_MOREDATA;
+            memcpy(out,n.bytes.data(),n.bytes.size());
+            if (n.object) n.object->AddRef();
+            return D3D_OK;
+        }
+        return D3DERR_NOTFOUND;
+    }
+};
+#define KEEPS_NOTES Notes notes; \
+    HRESULT WINAPI SetPrivateData(REFGUID name,const void *data,DWORD size,DWORD flags) override { return notes.set(name,data,size,flags); } \
+    HRESULT WINAPI GetPrivateData(REFGUID name,void *out,DWORD *size) override { return notes.get(name,out,size); } \
+    HRESULT WINAPI FreePrivateData(REFGUID name) override { return notes.drop(name); }
+
 struct Device;
 enum : DWORD { PRESENT_DONOTFLIP=4, PRESENT_FORCEIMMEDIATE=0x100 }; // Not in every header
 
@@ -113,6 +155,7 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     DWORD WINAPI SetPriority(DWORD) override { return 0; } // Only managed resources have one
     DWORD WINAPI GetPriority() override { return 0; }
     void WINAPI PreLoad() override {}
+    KEEPS_NOTES
     HRESULT WINAPI GetDesc(D3DSURFACE_DESC *out) override {
         if (!out) return D3DERR_INVALIDCALL;
         *out=desc;
@@ -172,6 +215,8 @@ struct SwapChain : Child<SwapChain,Direct3DSwapChain9ExStubs> {
         return D3D_OK;
     }
     HRESULT WINAPI GetDisplayModeEx(D3DDISPLAYMODEEX *out,D3DDISPLAYROTATION *turned) override;
+    HRESULT WINAPI GetRasterStatus(D3DRASTER_STATUS *) override;
+    HRESULT WINAPI GetFrontBufferData(IDirect3DSurface9 *) override;
     HRESULT WINAPI GetPresentParameters(D3DPRESENT_PARAMETERS *out) override {
         if (!out) return D3DERR_INVALIDCALL;
         *out=params;
@@ -334,7 +379,8 @@ struct Direct3D : Direct3D9ExStubs {
     static void capabilities(D3DCAPS9 *out) {
         *out={};
         out->DeviceType=D3DDEVTYPE_HAL;
-        out->Caps2=D3DCAPS2_DYNAMICTEXTURES;
+        out->Caps=D3DCAPS_READ_SCANLINE;
+        out->Caps2=D3DCAPS2_DYNAMICTEXTURES|D3DCAPS2_FULLSCREENGAMMA;
         out->PresentationIntervals=D3DPRESENT_INTERVAL_IMMEDIATE|D3DPRESENT_INTERVAL_ONE|D3DPRESENT_INTERVAL_TWO|
                                    D3DPRESENT_INTERVAL_THREE|D3DPRESENT_INTERVAL_FOUR;
         out->DevCaps=D3DDEVCAPS_HWRASTERIZATION|D3DDEVCAPS_DRAWPRIMTLVERTEX|D3DDEVCAPS_DRAWPRIMITIVES2|D3DDEVCAPS_DRAWPRIMITIVES2EX|
@@ -563,6 +609,7 @@ struct Device : Direct3DDevice9ExStubs {
             if (!made) return E_OUTOFMEMORY;
             bind(depth,made);
         }
+        sendGamma();
         return host.flush() ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
     void setTarget(Surface *next) {
@@ -928,9 +975,46 @@ struct Device : Direct3DDevice9ExStubs {
     void WINAPI SetGammaRamp(UINT chain,DWORD,const D3DGAMMARAMP *ramp) override {
         if (chain || !ramp) return;
         gamma=*ramp;
-        // Kept for the program to read. The picture does not change yet.
-        for (int i=0;i<256;i++) if (abs(ramp->red[i]-i*257)>1024 || abs(ramp->green[i]-i*257)>1024 || abs(ramp->blue[i]-i*257)>1024) return missing("gamma ramps");
+        sendGamma();
     }
+    // A curve only counts in fullscreen, as on Windows.
+    bool bent=false;
+    void sendGamma() {
+        bool plain=true;
+        for (int i=0;i<256;i++) plain&=gamma.red[i]==i*257 && gamma.green[i]==i*257 && gamma.blue[i]==i*257;
+        const bool on=!plain && chain && !chain->params.Windowed;
+        if (!on && !bent) return;
+        bent=on;
+        auto g=host.add<GpuGamma>(GPU_GAMMA);
+        g->on=on;
+        static_assert(sizeof g->ramp==sizeof gamma);
+        memcpy(g->ramp,&gamma,sizeof gamma);
+    }
+    HRESULT WINAPI SetStreamSourceFreq(UINT,UINT) override;
+    HRESULT WINAPI GetStreamSourceFreq(UINT,UINT *) override;
+    D3DCLIPSTATUS9 clipped{0,0xffffffff};
+    HRESULT WINAPI SetClipStatus(const D3DCLIPSTATUS9 *s) override { if (!s) return D3DERR_INVALIDCALL; clipped=*s; return D3D_OK; }
+    HRESULT WINAPI GetClipStatus(D3DCLIPSTATUS9 *out) override { if (!out) return D3DERR_INVALIDCALL; *out=clipped; return D3D_OK; }
+    // Palettes are kept, but no texture format here uses one.
+    std::vector<std::pair<UINT,std::vector<PALETTEENTRY>>> palettes;
+    UINT palette=0;
+    HRESULT WINAPI SetPaletteEntries(UINT number,const PALETTEENTRY *from) override {
+        if (!from || number>65535) return D3DERR_INVALIDCALL;
+        for (auto &p : palettes) if (p.first==number) { p.second.assign(from,from+256); return D3D_OK; }
+        palettes.push_back({number,std::vector<PALETTEENTRY>(from,from+256)});
+        return D3D_OK;
+    }
+    HRESULT WINAPI GetPaletteEntries(UINT number,PALETTEENTRY *out) override {
+        if (out) for (auto &p : palettes) if (p.first==number) { std::copy(p.second.begin(),p.second.end(),out); return D3D_OK; }
+        return D3DERR_INVALIDCALL;
+    }
+    HRESULT WINAPI SetCurrentTexturePalette(UINT number) override { if (number>65535) return D3DERR_INVALIDCALL; palette=number; return D3D_OK; }
+    HRESULT WINAPI GetCurrentTexturePalette(UINT *out) override { if (!out) return D3DERR_INVALIDCALL; *out=palette; return D3D_OK; }
+    float patches=0; // Rounded surfaces are not reported, so programs only switch them off
+    HRESULT WINAPI SetNPatchMode(float n) override { patches=n; return D3D_OK; }
+    float WINAPI GetNPatchMode() override { return patches; }
+    HRESULT WINAPI GetRasterStatus(UINT index,D3DRASTER_STATUS *out) override { return index || !chain ? D3DERR_INVALIDCALL : chain->GetRasterStatus(out); }
+    HRESULT WINAPI GetFrontBufferData(UINT index,IDirect3DSurface9 *to) override { return index || !chain ? D3DERR_INVALIDCALL : chain->GetFrontBufferData(to); }
     void WINAPI GetGammaRamp(UINT chain,D3DGAMMARAMP *out) override { if (!chain && out) *out=gamma; }
     HRESULT WINAPI CreateVertexBuffer(UINT,DWORD,DWORD,D3DPOOL,IDirect3DVertexBuffer9 **,HANDLE *) override;
     HRESULT WINAPI CreateIndexBuffer(UINT,DWORD,D3DFORMAT,D3DPOOL,IDirect3DIndexBuffer9 **,HANDLE *) override;
@@ -1132,6 +1216,43 @@ HRESULT WINAPI SwapChain::GetDisplayModeEx(D3DDISPLAYMODEEX *out,D3DDISPLAYROTAT
     if (out) *out=longer(m);
     if (turned) *turned=D3DDISPLAYROTATION_IDENTITY;
     return D3D_OK;
+}
+// The line that the display draws now, worked out from the time. Programs only use it to wait.
+HRESULT WINAPI SwapChain::GetRasterStatus(D3DRASTER_STATUS *out) {
+    if (!out) return D3DERR_INVALIDCALL;
+    LARGE_INTEGER rate, now;
+    QueryPerformanceFrequency(&rate);
+    QueryPerformanceCounter(&now);
+    const LONGLONG step=rate.QuadPart/std::max<DWORD>(desktopRate(),1), lines=params.Windowed ? GetSystemMetrics(SM_CYSCREEN) : params.BackBufferHeight;
+    const LONGLONG line=now.QuadPart%step*(lines+lines/20)/step;
+    out->InVBlank=line>=lines;
+    out->ScanLine=out->InVBlank ? 0 : UINT(line);
+    return D3D_OK;
+}
+// The picture that was shown last, at the place of the window. The rest of the desktop stays black.
+HRESULT WINAPI SwapChain::GetFrontBufferData(IDirect3DSurface9 *to) {
+    auto s=static_cast<Surface *>(to);
+    if (!s || s->desc.Pool!=D3DPOOL_SYSTEMMEM || s->desc.Format!=D3DFMT_A8R8G8B8 || s->locked) return D3DERR_INVALIDCALL;
+    Surface *last=buffers[params.SwapEffect==D3DSWAPEFFECT_COPY ? 0 : buffers.size()-1];
+    IDirect3DSurface9 *plain, *copy;
+    HRESULT hr=device->CreateRenderTarget(last->desc.Width,last->desc.Height,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&plain,nullptr);
+    if (FAILED(hr)) return hr;
+    hr=device->CreateOffscreenPlainSurface(last->desc.Width,last->desc.Height,D3DFMT_A8R8G8B8,D3DPOOL_SYSTEMMEM,&copy,nullptr);
+    if (SUCCEEDED(hr)) hr=device->StretchRect(last,nullptr,plain,nullptr,D3DTEXF_NONE);
+    if (SUCCEEDED(hr)) hr=device->GetRenderTargetData(plain,copy);
+    if (SUCCEEDED(hr)) {
+        auto from=static_cast<Surface *>(copy);
+        POINT corner={0,0};
+        if (params.Windowed) ClientToScreen(params.hDeviceWindow,&corner);
+        std::fill(s->memory.begin(),s->memory.end(),0);
+        for (LONG y=0;y<LONG(from->desc.Height);y++) for (LONG x=0;x<LONG(from->desc.Width);x++) {
+            const LONG u=x+corner.x, v=y+corner.y;
+            if (u>=0 && v>=0 && u<LONG(s->desc.Width) && v<LONG(s->desc.Height)) memcpy(s->at(u,v),from->at(x,y),4);
+        }
+    }
+    if (copy) copy->Release();
+    plain->Release();
+    return hr;
 }
 HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,const RGNDATA *,DWORD flags) {
     if (device->scene || (flags & ~DWORD(D3DPRESENT_LINEAR_CONTENT|D3DPRESENT_DONOTWAIT|PRESENT_DONOTFLIP|PRESENT_FORCEIMMEDIATE))) return D3DERR_INVALIDCALL;

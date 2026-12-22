@@ -392,6 +392,18 @@ HRESULT WINAPI Device::GetStreamSource(UINT index,IDirect3DVertexBuffer9 **out,U
     if (stride) *stride=s.stride;
     return D3D_OK;
 }
+HRESULT WINAPI Device::SetStreamSourceFreq(UINT index,UINT value) {
+    const bool copies=value & D3DSTREAMSOURCE_INSTANCEDATA, often=value & D3DSTREAMSOURCE_INDEXEDDATA;
+    if (index>=GPU_STREAMS || !value || (copies && (!index || often))) return D3DERR_INVALIDCALL;
+    const DWORD v=value;
+    if (!record(Kept::Frequency,index,0,&v,4)) drawing.streams[index].frequency=value;
+    return D3D_OK;
+}
+HRESULT WINAPI Device::GetStreamSourceFreq(UINT index,UINT *out) {
+    if (index>=GPU_STREAMS || !out) return D3DERR_INVALIDCALL;
+    *out=drawing.streams[index].frequency;
+    return D3D_OK;
+}
 HRESULT WINAPI Device::SetIndices(IDirect3DIndexBuffer9 *buffer) {
     if (record(Kept::Indices,0,0,nullptr,0,static_cast<IndexBuffer *>(buffer))) return D3D_OK;
     Drawing::swap(drawing.indices,static_cast<IndexBuffer *>(buffer));
@@ -534,6 +546,7 @@ HRESULT WINAPI StateBlock::Capture() {
             case Kept::Light: take(&g.made(i.a|DWORD(i.b)<<16).light,sizeof(D3DLIGHT9)); break;
             case Kept::LightOn: i.words[0]=g.made(i.a|DWORD(i.b)<<16).on; break;
             case Kept::Plane: take(g.planes[i.a],16); break;
+            case Kept::Frequency: i.words[0]=g.streams[i.a].frequency; break;
         }
     }
     return D3D_OK;
@@ -563,6 +576,7 @@ HRESULT WINAPI StateBlock::Apply() {
             case Kept::Light: memcpy(&g.made(i.a|DWORD(i.b)<<16).light,w,sizeof(D3DLIGHT9)); break;
             case Kept::LightOn: g.made(i.a|DWORD(i.b)<<16).on=w[0]; break;
             case Kept::Plane: memcpy(g.planes[i.a],w,16); break;
+            case Kept::Frequency: g.streams[i.a].frequency=w[0]; break;
         }
     }
     return D3D_OK;
@@ -698,7 +712,7 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         auto &s=drawing.streams[e.Stream];
         if (given.vertices ? e.Stream!=0 : !s.buffer) continue;
         if (d.elementCount==GPU_ELEMENTS) { missing("more than 16 vertex elements"); break; }
-        d.streams[e.Stream]=given.vertices ? GpuStream{0,0,given.stride} : GpuStream{s.buffer->id,s.offset,s.stride};
+        d.streams[e.Stream]=given.vertices ? GpuStream{0,0,given.stride,0} : GpuStream{s.buffer->id,s.offset,s.stride,d.indexBytes && (s.frequency & D3DSTREAMSOURCE_INSTANCEDATA) ? std::max<UINT>(s.frequency & 0x3fffffff,1) : 0};
         d.elements[d.elementCount++]={e.Stream,e.Offset,e.Type,uint32_t(e.Usage)|uint32_t(e.UsageIndex)<<8};
     }
     if (!d.elementCount) return false;
@@ -756,7 +770,7 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
             if (!screen && (source || count)) d.fixed.flags|=GPU_LIGHTING_USED;
         }
         if ((change & D3DTTFF_PROJECTED) && drawing.pixel && drawing.pixel->program.major==1 && drawing.pixel->program.minor<4 &&
-            drawing.pixel->program.samplers.count(i)) missing("projected textures in pixel shaders before 1.4");
+            drawing.pixel->program.samplers.count(i)) d.fixed.coord[i]=(d.fixed.coord[i] & ~(7u<<GPU_COORD_COUNT))|GPU_COORD_DIVIDE|count<<GPU_COORD_COUNT;
         const DWORD bump[]={D3DTSS_BUMPENVMAT00,D3DTSS_BUMPENVMAT01,D3DTSS_BUMPENVMAT10,D3DTSS_BUMPENVMAT11};
         for (int n=0;n<4;n++) memcpy(&c.bump[i][n],&s[bump[n]],4);
         memcpy(&c.light[i][0],&s[D3DTSS_BUMPENVLSCALE],4);
@@ -959,6 +973,9 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     d.first=first;
     d.count=count;
     d.base=base;
+    // Only indexed draws can repeat. The first stream says how often.
+    const DWORD often=drawing.streams[0].frequency;
+    d.copies=indexSize && !given.vertices && (often & D3DSTREAMSOURCE_INDEXEDDATA) ? std::min(std::max(often & 0x3fffffff,1ul),1ul<<20) : 1;
     d.indexBytes=indexSize;
     if (indexSize && !given.indices) d.indices=drawing.indices->id;
     d.vertexBytes=(given.vertexBytes+3)&~3u;

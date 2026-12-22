@@ -606,6 +606,7 @@ static int starts_full(IDirect3D9 *d3d) {
 #include "light.h"
 static IDirect3D9 *device_parent;
 #include "shadow.h"
+#include "rest.h"
 #include "more.h"
 #include "ex.h"
 

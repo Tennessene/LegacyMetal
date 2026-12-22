@@ -36,6 +36,7 @@ struct TextureOf : Child<Derived,Stubs>, Sampled {
     DWORD WINAPI SetPriority(DWORD) override { return 0; }
     DWORD WINAPI GetPriority() override { return 0; }
     void WINAPI PreLoad() override {}
+    KEEPS_NOTES
     DWORD WINAPI SetLOD(DWORD level) override {
         const DWORD old=lod;
         if (pool==D3DPOOL_MANAGED) lod=std::min<DWORD>(level,levels-1);
@@ -88,6 +89,7 @@ struct CubeTexture : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDirect3DCu
 struct VolumeTexture;
 struct Volume : Direct3DVolume9Stubs {
     virtual ~Volume() {}
+    KEEPS_NOTES
     VolumeTexture *const texture;
     const Format *const format;
     const D3DVOLUME_DESC desc;
@@ -163,6 +165,7 @@ struct Memory : Child<Derived,Base> {
     DWORD WINAPI SetPriority(DWORD) override { return 0; }
     DWORD WINAPI GetPriority() override { return 0; }
     void WINAPI PreLoad() override {}
+    KEEPS_NOTES
     D3DRESOURCETYPE WINAPI GetType() override { return desc.Type; }
     HRESULT WINAPI GetDesc(Desc *out) override {
         if (!out) return D3DERR_INVALIDCALL;

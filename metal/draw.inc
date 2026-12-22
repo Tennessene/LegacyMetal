@@ -449,6 +449,7 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     if (pixel) {
         typed = *pixel;
         for (auto &x : typed.samplers) x.second = int(kindAt(kinds,x.first));
+        for (int i=0;i<GPU_STAGES;i++) if (f.coord[i]&GPU_COORD_DIVIDE) typed.divides[i] = "wxyzw"[std::min(f.coord[i]>>GPU_COORD_COUNT&7,4u)];
         pixel = &typed;
     }
     dxso::Program typedVertex;
@@ -620,7 +621,7 @@ static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFo
     std::string key(reinterpret_cast<const char *>(&d.fixed),sizeof d.fixed);
     auto add = [&](const void *p, size_t n) { key.append(static_cast<const char *>(p),n); };
     add(d.elements,d.elementCount*sizeof *d.elements);
-    for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,4);
+    for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,8);
     if (d.blend[0]) add(d.blend,sizeof d.blend);
     const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader,kinds,samples,vertexKinds};
     add(rest,sizeof rest);
@@ -648,6 +649,10 @@ static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFo
         // Without a stride every vertex reads the same one.
         slot.stepFunction = stride ? MTLVertexStepFunctionPerVertex : MTLVertexStepFunctionConstant;
         slot.stepRate = stride ? 1 : 0;
+        if (const uint32_t step = d.streams[e.stream].step; step && stride) {
+            slot.stepFunction = MTLVertexStepFunctionPerInstance;
+            slot.stepRate = step;
+        }
     }
     desc.vertexDescriptor = layout;
     for (int i=0;i<4;i++) {
@@ -905,7 +910,7 @@ static bool gpuDraw(const GpuDraw &d) {
                                              MTLPrimitiveTypeTriangle,MTLPrimitiveTypeTriangleStrip,MTLPrimitiveTypeTriangle};
     const auto kind = primitives[d.primitive-1];
     if (indexBytes) [pass drawIndexedPrimitives:kind indexCount:count indexType:indexBytes==2 ? MTLIndexTypeUInt16 : MTLIndexTypeUInt32
-                                    indexBuffer:indices indexBufferOffset:offset instanceCount:1 baseVertex:base baseInstance:0];
-    else [pass drawPrimitives:kind vertexStart:d.first vertexCount:count];
+                                    indexBuffer:indices indexBufferOffset:offset instanceCount:d.copies baseVertex:base baseInstance:0];
+    else [pass drawPrimitives:kind vertexStart:d.first vertexCount:count instanceCount:d.copies];
     return true;
 }

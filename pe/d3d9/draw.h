@@ -73,6 +73,7 @@ struct Drawing {
         material={};
         lights.clear();
         memset(planes,0,sizeof planes);
+        for (auto &s : streams) s.frequency=1;
         memset(constants,0,sizeof constants);
         for (auto &c : constants) c.all();
     }

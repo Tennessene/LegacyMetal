@@ -73,6 +73,7 @@ struct Program {
     size_t length=0; // In tokens, with the end
     std::vector<Declaration> declarations;
     std::map<int,int> samplers; // Register to 2 for flat, 3 for cube and 4 for volume textures
+    std::map<int,char> divides; // Coordinates of model 1 that a texture stage state divides, with the lane that does it
     std::map<int,std::array<float,4>> floats;
     std::map<int,std::array<int,4>> integers;
     std::map<int,bool> flags;
@@ -486,7 +487,10 @@ struct Writer {
 
             case TEXCOORD: v=p.minor==4 ? s[0] : "float4(saturate("+own+").xyz,1.0)"; break;
             case TEX:
-                if (first()) v=sample(to.index,p.minor==4 ? s[0] : own);
+                if (first()) {
+                    auto by=p.divides.find(to.index);
+                    v=sample(to.index,p.minor==4 ? s[0] : by==p.divides.end() ? own : "("+own+"/"+own+"."+by->second+")");
+                }
                 else v=swizzle(sample(i.from[1].reg.index,i.projected ? text("(($1)/($1).w)",{s[0]}) : s[0],"",i.biased ? "("+s[0]+").w" : ""),i.from[1].lanes);
                 break;
             case TEXLDL: {

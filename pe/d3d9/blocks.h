@@ -4,7 +4,7 @@
 // state from the device again, and Apply sets it. While a program records, every Set call
 // goes into the block and the device stays as it is.
 enum class Kept : BYTE { Render, Stage, Sampler, Transform, Texture, Stream, Indices, Layout, Vertex, Pixel, Floats, Integers, Flags,
-                         Viewport, Scissor, Material, Light, LightOn, Plane };
+                         Viewport, Scissor, Material, Light, LightOn, Plane, Frequency };
 struct StateBlock : Child<StateBlock,Direct3DStateBlock9Stubs> {
     struct Item {
         Kept kind;
@@ -79,6 +79,7 @@ struct StateBlock : Child<StateBlock,Direct3DStateBlock9Stubs> {
                 add(Kept::Light,l.index&0xffff,l.index>>16);
                 add(Kept::LightOn,l.index&0xffff,l.index>>16);
             }
+            for (DWORD i=0;i<GPU_STREAMS;i++) add(Kept::Frequency,i);
             add(Kept::Vertex);
             add(Kept::Layout);
             for (DWORD i=0;i<256;i++) add(Kept::Floats,0,i);
