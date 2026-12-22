@@ -83,6 +83,17 @@ struct Host {
         bytes.resize(sizeof(GpuBatch));
         return ok;
     }
+    // Sends everything before it. False when the count is not there yet.
+    bool counted(uint32_t id,uint32_t &pixels) {
+        flush();
+        auto c=add<GpuCounted>(GPU_COUNTED);
+        c->id=id; c->ready=0;
+        const bool ok=send();
+        pixels=c->pixels;
+        const bool ready=ok && c->ready;
+        bytes.resize(sizeof(GpuBatch));
+        return ready;
+    }
     void close() {
         if (!call) return;
         if (!InterlockedDecrement(&sharing)) add<GpuHead>(GPU_CLOSE);

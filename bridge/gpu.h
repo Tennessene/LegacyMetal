@@ -4,8 +4,9 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x39440005, LM_GPU_MAX_BATCH=256<<20 };
-enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS };
+enum { LM_GPU_VERSION=0x39440006, LM_GPU_MAX_BATCH=256<<20 };
+enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED };
+enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2 };
 enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4 }; // Kinds of textures, numbered as in shaders
 // Every "level" below holds the mip level in its low byte, and above it the cube face or the
 // slice of a volume.
@@ -21,6 +22,8 @@ typedef struct { uint32_t op, size; } GpuHead;
 typedef struct { GpuHead head; uint32_t id, format, width, height, levels, kind, depth; } GpuCreate;
 typedef struct { GpuHead head; uint32_t id; } GpuMips; // Fill all levels from the first
 typedef struct { GpuHead head; uint32_t id; } GpuDestroy;
+typedef struct { GpuHead head; uint32_t id, what; } GpuCount; // Count the pixels that pass from begin to end
+typedef struct { GpuHead head; uint32_t id, ready, pixels; } GpuCounted; // The last two are the reply
 typedef struct { GpuHead head; uint32_t id, level; Box box; float color[4]; } GpuClear;
 typedef struct { GpuHead head; uint32_t id, level; Box box; uint32_t pitch; } GpuPixels; // Upload and read
 typedef struct { GpuHead head; uint32_t source, sourceLevel, target, targetLevel, flags; Box from, to; } GpuCopy;
@@ -206,6 +209,12 @@ static inline int valid_batch(const GpuBatch *batch) {
                     head->size!=sizeof *c+c->count*(c->kind==GPU_FLAGS ? 4 : 16)) return 0;
                 break;
             }
+            case GPU_COUNT: {
+                const GpuCount *c=(const GpuCount *)at;
+                if (head->size!=sizeof *c || !c->id || c->what<GPU_COUNT_BEGIN || c->what>GPU_COUNT_END) return 0;
+                break;
+            }
+            case GPU_COUNTED: if (head->size!=sizeof(GpuCounted)) return 0; break;
             case GPU_CLOSE: if (head->size!=sizeof *head) return 0; break;
             default: return 0;
         }

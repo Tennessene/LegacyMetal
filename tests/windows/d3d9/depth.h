@@ -126,6 +126,77 @@ static int depth_tests(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     return 1;
 }
 
+// The number of pixels that passed the depth test, as Halo asks for its glows.
+static int counted(IDirect3DQuery9 *q,DWORD *pixels) {
+    const DWORD start=GetTickCount();
+    HRESULT hr;
+    while ((hr=IDirect3DQuery9_GetData(q,pixels,sizeof *pixels,D3DGETDATA_FLUSH))==S_FALSE && GetTickCount()-start<5000) Sleep(0);
+    HR(hr);
+    CHECK(hr==S_OK);
+    return 1;
+}
+#define COUNTED(q,wanted) do { DWORD n_=~0u; CHECK(counted(q,&n_)); if (n_!=(DWORD)(wanted)) \
+    { printf("%s line %d counted %lu pixels, not %d\n",project ? "FAIL" : "differs",__LINE__,n_,(int)(wanted)); if (project) return 0; } } while (0)
+static int counts(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
+    IDirect3DQuery9 *a, *b;
+    HR(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_OCCLUSION,NULL));
+    HR(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_OCCLUSION,&a));
+    HR(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_OCCLUSION,&b));
+    CHECK(IDirect3DQuery9_GetType(a)==D3DQUERYTYPE_OCCLUSION && IDirect3DQuery9_GetDataSize(a)==4);
+    CHECK(wipe(dev,0xff000000));
+    CLEARDEEP(1,0);
+    STATE(D3DRS_ZENABLE,D3DZB_TRUE);
+    CHECK(deep(dev,AREA(0,0,8,16),0xff00ff00,0.2f)); // Hides the left half of what follows
+    paint(&want,AREA(0,0,8,16),0xff00ff00);
+    HR(IDirect3DQuery9_Issue(a,D3DISSUE_BEGIN));
+    HR(IDirect3DQuery9_Issue(a,D3DISSUE_END));
+    COUNTED(a,0);
+    // Nothing has to be written, only to pass.
+    STATE(D3DRS_COLORWRITEENABLE,0);
+    STATE(D3DRS_ZWRITEENABLE,FALSE);
+    HR(IDirect3DQuery9_Issue(a,D3DISSUE_BEGIN));
+    CHECK(deep(dev,AREA(0,0,8,8),0,0.5f));
+    HR(IDirect3DQuery9_Issue(a,D3DISSUE_END));
+    HR(IDirect3DQuery9_Issue(b,D3DISSUE_BEGIN));
+    CHECK(deep(dev,AREA(3,0,13,10),0,0.5f));
+    HR(IDirect3DQuery9_Issue(b,D3DISSUE_END));
+    CHECK(deep(dev,AREA(0,0,16,16),0,0.1f)); // Outside of both
+    COUNTED(b,50);
+    COUNTED(a,0);
+    // Overlapping ones, which Wine cannot count, with a clear and a read between the draws.
+    HR(IDirect3DQuery9_Issue(a,D3DISSUE_BEGIN));
+    CHECK(deep(dev,AREA(10,0,14,4),0,0.5f));
+    HR(IDirect3DQuery9_Issue(b,D3DISSUE_BEGIN));
+    CLEARDEEP(1,0);
+    CHECK(deep(dev,AREA(0,0,10,2),0,0.5f));
+    HR(IDirect3DQuery9_Issue(a,D3DISSUE_END));
+    MATCH(dev,target);
+    CHECK(deep(dev,AREA(0,0,3,3),0,0.5f));
+    HR(IDirect3DQuery9_Issue(b,D3DISSUE_END));
+    COUNTED(a,36);
+    COUNTED(b,29);
+    COUNTED(a,36); // The answer stays
+    // More queries in one picture than fit one pass of the Metal side.
+    IDirect3DQuery9 *many[150];
+    for (int i=0;i<150;i++) {
+        HR(IDirect3DDevice9_CreateQuery(dev,D3DQUERYTYPE_OCCLUSION,many+i));
+        HR(IDirect3DQuery9_Issue(many[i],D3DISSUE_BEGIN));
+        CHECK(deep(dev,AREA(0,0,1+i%20,1+i/20),0,0.5f));
+        HR(IDirect3DQuery9_Issue(many[i],D3DISSUE_END));
+    }
+    for (int i=0;i<150;i++) {
+        COUNTED(many[i],(1+i%20)*(1+i/20));
+        CHECK(!IDirect3DQuery9_Release(many[i]));
+    }
+    // One that is released while it counts.
+    HR(IDirect3DQuery9_Issue(a,D3DISSUE_BEGIN));
+    CHECK(!IDirect3DQuery9_Release(a) && deep(dev,AREA(0,0,3,3),0,0.5f) && !IDirect3DQuery9_Release(b));
+    STATE(D3DRS_COLORWRITEENABLE,15);
+    STATE(D3DRS_ZWRITEENABLE,TRUE);
+    STATE(D3DRS_ZENABLE,D3DZB_FALSE);
+    puts("PASS occlusion queries");
+    return 1;
+}
 static int targets(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     IDirect3DSurface9 *second, *got;
     HR(IDirect3DDevice9_CreateRenderTarget(dev,SIDE,SIDE,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&second,NULL));
@@ -332,7 +403,7 @@ static int depth_checks(HWND win,IDirect3DDevice9 *dev) {
     STAGE(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG2);
     STAGE(0,D3DTSS_ALPHAARG2,D3DTA_DIFFUSE);
     HR(IDirect3DDevice9_BeginScene(dev));
-    CHECK(depth_tests(dev,target));
+    CHECK(depth_tests(dev,target) && counts(dev,target));
     HR(IDirect3DDevice9_SetDepthStencilSurface(dev,NULL));
     CHECK(IDirect3DDevice9_GetDepthStencilSurface(dev,&got)==D3DERR_NOTFOUND);
     HR(IDirect3DDevice9_SetSoftwareVertexProcessing(dev,FALSE)); // Halo sets it at the start

@@ -548,18 +548,45 @@ HRESULT WINAPI Device::EndStateBlock(IDirect3DStateBlock9 **out) {
     *out=made;
     return D3D_OK;
 }
+Query::~Query() { if (id) device->host.destroy(id); }
+HRESULT WINAPI Query::Issue(DWORD flags) {
+    if (type==D3DQUERYTYPE_EVENT) return flags==D3DISSUE_END ? D3D_OK : D3DERR_INVALIDCALL;
+    if (flags!=D3DISSUE_BEGIN && flags!=D3DISSUE_END) return D3DERR_INVALIDCALL;
+    const bool begin=flags==D3DISSUE_BEGIN;
+    if (!begin && !open) { pixels=0; waiting=false; return D3D_OK; }
+    if (!id) id=Host::newId();
+    auto c=device->host.add<GpuCount>(GPU_COUNT);
+    c->id=id;
+    c->what=begin ? GPU_COUNT_BEGIN : GPU_COUNT_END;
+    open=begin;
+    waiting=!begin;
+    return D3D_OK;
+}
 HRESULT WINAPI Query::GetData(void *out,DWORD size,DWORD flags) {
     if ((size && !out) || (flags & ~D3DGETDATA_FLUSH)) return D3DERR_INVALIDCALL;
-    if (flags & D3DGETDATA_FLUSH) device->host.flush();
-    const BOOL done=TRUE;
+    DWORD done=TRUE;
+    if (type==D3DQUERYTYPE_OCCLUSION) {
+        if (open) return S_FALSE;
+        // Without a flush flag the work is sent too. Otherwise a program that only asks again waits forever.
+        if (waiting) {
+            uint32_t n;
+            if (!device->host.counted(id,n)) return device->host.failed ? D3DERR_DEVICELOST : S_FALSE;
+            pixels=n;
+            waiting=false;
+        }
+        done=pixels;
+    } else if (flags & D3DGETDATA_FLUSH) device->host.flush();
     if (out) memcpy(out,&done,std::min<DWORD>(size,sizeof done));
     return S_OK;
 }
 HRESULT WINAPI Device::CreateQuery(D3DQUERYTYPE type,IDirect3DQuery9 **out) {
     if (out) *out=nullptr;
-    if (type!=D3DQUERYTYPE_EVENT) return D3DERR_NOTAVAILABLE;
+    if (type!=D3DQUERYTYPE_EVENT && type!=D3DQUERYTYPE_OCCLUSION) {
+        if (host.trace) std::fprintf(stderr,"trace query of type %d refused\n",int(type));
+        return D3DERR_NOTAVAILABLE;
+    }
     if (!out) return D3D_OK; // Only asking
-    auto made=new(std::nothrow) Query(this);
+    auto made=new(std::nothrow) Query(this,type);
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
     *out=made;

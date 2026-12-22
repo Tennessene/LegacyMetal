@@ -90,9 +90,15 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
 };
 
 // Programs wait for an event query to keep the graphics card from falling behind. Batches
-// are already limited to three pictures, so the answer is immediate.
+// are already limited to three pictures, so the answer is immediate. An occlusion query counts
+// the pixels that pass between its begin and its end.
 struct Query final : Child<Query,Direct3DQuery9Stubs> {
-    explicit Query(Device *owner) : Child(owner) {}
+    const D3DQUERYTYPE type;
+    uint32_t id=0; // Known to the Metal side from the first begin
+    DWORD pixels=0;
+    bool open=false, waiting=false;
+    Query(Device *owner,D3DQUERYTYPE t) : Child(owner), type(t) {}
+    ~Query();
     bool blocksReset() const { return false; }
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
@@ -102,8 +108,8 @@ struct Query final : Child<Query,Direct3DQuery9Stubs> {
         AddRef();
         return S_OK;
     }
-    D3DQUERYTYPE WINAPI GetType() override { return D3DQUERYTYPE_EVENT; }
-    DWORD WINAPI GetDataSize() override { return sizeof(BOOL); }
-    HRESULT WINAPI Issue(DWORD flags) override { return flags==D3DISSUE_END ? D3D_OK : D3DERR_INVALIDCALL; }
+    D3DQUERYTYPE WINAPI GetType() override { return type; }
+    DWORD WINAPI GetDataSize() override { return 4; } // A BOOL or a DWORD
+    HRESULT WINAPI Issue(DWORD flags) override;
     HRESULT WINAPI GetData(void *out,DWORD size,DWORD flags) override;
 };

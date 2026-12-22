@@ -25,9 +25,24 @@ static std::atomic<uint64_t> finishedWork;
 // Draws into one target share a pass. Everything else ends it first.
 static id<MTLRenderCommandEncoder> pass;
 static struct { GpuPlace targets[4], depth; uint32_t srgb; } passPlaces;
+
+// Occlusion queries. Metal counts into one slot at a time, and a slot belongs to one pass. So
+// each stretch of draws with the same open queries has its own, and a query adds up its slots.
+struct Counter {
+    std::vector<std::pair<id<MTLBuffer>,uint32_t>> parts;
+    uint64_t work; // The newest work that counts for it
+};
+static std::unordered_map<uint32_t,Counter> &counters = *new std::unordered_map<uint32_t,Counter>;
+static std::vector<uint32_t> &counting = *new std::vector<uint32_t>; // The open ones
+static id<MTLBuffer> passCounts; // Slots of the current pass, or nil
+static uint32_t passSlots;
+static bool sameCounters; // The current slot fits the open queries
+enum { COUNT_SLOTS=64 };
 static void endPass() {
     [pass endEncoding];
     pass = nil;
+    passCounts = nil;
+    sameCounters = false;
 }
 static bool startWork() {
     if (work) return true;
@@ -192,6 +207,32 @@ static std::string operation(uint32_t packed, unsigned stage, bool textured) {
         case 26: return "mix("+b+","+a+","+c+")";
         default: return "current";
     }
+}
+
+static void stopCounting(uint32_t id) {
+    auto open = std::find(counting.begin(),counting.end(),id);
+    if (open==counting.end()) return;
+    counting.erase(open);
+    sameCounters = false;
+}
+static bool gpuCount(const GpuCount &c) {
+    stopCounting(c.id);
+    if (c.what==GPU_COUNT_BEGIN) {
+        counters[c.id] = {};
+        counting.push_back(c.id);
+        sameCounters = false;
+    }
+    return true;
+}
+static bool gpuCounted(GpuCounted &c) {
+    auto found = counters.find(c.id);
+    c.pixels = 0;
+    c.ready = found==counters.end() || found->second.work<=finishedWork;
+    if (!c.ready || found==counters.end()) return true;
+    uint64_t sum = 0;
+    for (auto &p : found->second.parts) sum += static_cast<const uint64_t *>(p.first.contents)[p.second];
+    c.pixels = uint32_t(std::min<uint64_t>(sum,~0u));
+    return true;
 }
 
 // Shader programs and the constants that draws read. Constants stay until changed.
@@ -603,7 +644,9 @@ static bool gpuDraw(const GpuDraw &d) {
     memcpy(places.targets,d.targets,sizeof places.targets);
     places.depth = d.depth;
     places.srgb = d.srgb;
-    if (!pass || memcmp(&places,&passPlaces,sizeof places)) {
+    // A pass needs room for a count from its start.
+    const bool newSlot = !counting.empty() && !sameCounters;
+    if (!pass || memcmp(&places,&passPlaces,sizeof places) || (newSlot && (!passCounts || passSlots==COUNT_SLOTS))) {
         endPass();
         auto desc = [MTLRenderPassDescriptor renderPassDescriptor];
         for (int i=0;i<4;i++) if (attached[i]) {
@@ -623,10 +666,28 @@ static bool gpuDraw(const GpuDraw &d) {
                 desc.stencilAttachment.storeAction = MTLStoreActionStore;
             }
         }
+        id<MTLBuffer> counts = nil;
+        if (!counters.empty()) {
+            counts = [device newBufferWithLength:COUNT_SLOTS*8 options:MTLResourceStorageModeShared];
+            if (!counts) return false;
+            desc.visibilityResultBuffer = counts;
+        }
         pass = [work renderCommandEncoderWithDescriptor:desc];
         if (!pass) return false;
+        passCounts = counts;
+        passSlots = 0;
         passPlaces = places;
     }
+    if (!sameCounters && passCounts) {
+        if (counting.empty()) [pass setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
+        else {
+            [pass setVisibilityResultMode:MTLVisibilityResultModeCounting offset:passSlots*8];
+            for (auto id : counting) counters[id].parts.push_back({passCounts,passSlots});
+            passSlots++;
+        }
+        sameCounters = true;
+    }
+    for (auto id : counting) counters[id].work = workNumber;
     [pass setDepthStencilState:depthStateFor(d.depthState,formats[4])];
     [pass setStencilReferenceValue:d.depthState.reference];
     [pass setDepthBias:0 slopeScale:d.depthState.slope clamp:0];

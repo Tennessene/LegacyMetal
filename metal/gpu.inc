@@ -444,9 +444,12 @@ static bool runBatch(GpuBatch *batch) {
         case GPU_DRAW: ok = gpuDraw(*reinterpret_cast<GpuDraw *>(at)); break;
         case GPU_DESTROY: {
             const uint32_t gone = reinterpret_cast<GpuDestroy *>(at)->id;
-            ok = textures.erase(gone) || buffers.erase(gone) || programs.erase(gone);
+            stopCounting(gone);
+            ok = textures.erase(gone) || buffers.erase(gone) || programs.erase(gone) || counters.erase(gone);
             break;
         }
+        case GPU_COUNT: ok = gpuCount(*reinterpret_cast<GpuCount *>(at)); break;
+        case GPU_COUNTED: ok = gpuCounted(*reinterpret_cast<GpuCounted *>(at)); break;
         case GPU_CLEAR: ok = gpuClear(*reinterpret_cast<GpuClear *>(at)); break;
         case GPU_MIPS: ok = gpuMips(*reinterpret_cast<GpuMips *>(at)); break;
         case GPU_CLEAR_DEPTH: ok = gpuClearDepth(*reinterpret_cast<GpuClearDepth *>(at)); break;
@@ -461,6 +464,8 @@ static bool runBatch(GpuBatch *batch) {
             textures.clear();
             buffers.clear();
             programs.clear();
+            counters.clear();
+            counting.clear();
             shaders.clear();
             drawPipelines.clear();
             samplers.clear();
