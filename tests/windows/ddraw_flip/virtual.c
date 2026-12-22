@@ -208,6 +208,28 @@ static int startup(HWND win,IDirectDraw *dd) {
         OK(IDirectDraw_WaitForVerticalBlank(dd,DDWAITVB_BLOCKBEGIN,NULL));
         OK(IDirectDrawPalette_SetEntries(palette,0,0,256,table));
     }
+    RECT clip;
+    CHECK(GetClipCursor(&clip));
+    if (IsWindowVisible(win)) {
+        // Pointer positions must stay inside the 640x480 mode on a larger desktop.
+        POINT origin={0},before,at;
+        CHECK(GetForegroundWindow()==win && ClientToScreen(win,&origin) && GetCursorPos(&before));
+        RECT mode={origin.x,origin.y,origin.x+640,origin.y+480};
+        CHECK(EqualRect(&clip,&mode));
+        SetCursorPos(origin.x+900,origin.y+700);
+        CHECK(GetCursorPos(&at) && at.x==origin.x+639 && at.y==origin.y+479);
+        // A smaller region set by the game survives the next frame.
+        RECT small={origin.x+10,origin.y+20,origin.x+110,origin.y+90};
+        CHECK(ClipCursor(&small));
+        OK(IDirectDrawPalette_SetEntries(palette,0,0,256,table));
+        CHECK(GetClipCursor(&clip) && EqualRect(&clip,&small));
+        CHECK(ClipCursor(NULL));
+        SetCursorPos(before.x,before.y);
+        puts("PASS pointer confined to the logical mode");
+    } else {
+        OK(IDirectDrawPalette_SetEntries(palette,0,0,256,table));
+        CHECK(clip.right-clip.left==GetSystemMetrics(SM_CXVIRTUALSCREEN));
+    }
     // Move one sprite on the visible surface.
     RECT box={100,60,132,92},sprite={0,0,32,32};
     OK(IDirectDrawSurface_Blt(front,&box,art,&sprite,DDBLT_ASYNC,NULL));
@@ -317,6 +339,8 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
     CHECK(GetWindowRect(win,&after) && EqualRect(&before,&after));
     CHECK(GetWindowLongW(win,GWL_STYLE)==style && GetWindowLongW(win,GWL_EXSTYLE)==ex);
+    RECT clip;
+    CHECK(GetClipCursor(&clip) && clip.right-clip.left==GetSystemMetrics(SM_CXVIRTUALSCREEN));
     if (style & WS_VISIBLE) puts("PASS exclusive fullscreen flips and window restoration");
     else puts("PASS hidden mode leaves window unchanged");
     DDSURFACEDESC restored={.dwSize=sizeof restored};

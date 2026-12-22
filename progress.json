@@ -1,54 +1,54 @@
 {
   "schema": 1,
-  "session": "Session 37 added common game startup calls, vertical blank timing and the GDI surface, verified on CrossOver x86 and x64, and reordered the plan around running real games. No game has run yet because no StarCraft copy was available.",
+  "session": "Session 37 ran its first real game. The StarCraft shareware demo plays from the title screen into a map on CrossOver, and 6,055 checked frames matched exactly. The session also added common startup calls and vertical blank timing and fixed pointer positions in logical modes.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T02:50:06+00:00"
+      "recorded": "2026-12-22T03:10:38+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T02:49:21+00:00"
+      "recorded": "2026-12-22T03:10:38+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T02:49:01+00:00"
+      "recorded": "2026-12-22T03:05:23+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:03+00:00"
+      "recorded": "2026-12-22T03:09:42+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:03+00:00"
+      "recorded": "2026-12-22T03:09:42+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:03+00:00"
+      "recorded": "2026-12-22T03:09:42+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:03+00:00"
+      "recorded": "2026-12-22T03:09:42+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:03+00:00"
+      "recorded": "2026-12-22T03:09:42+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:03+00:00"
+      "recorded": "2026-12-22T03:09:42+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:03+00:00"
+      "recorded": "2026-12-22T03:09:42+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T02:49:42+00:00"
+      "recorded": "2026-12-22T03:05:43+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T02:51:35+00:00"
+      "recorded": "2026-12-22T03:10:38+00:00"
     }
   },
   "milestones": [
@@ -428,7 +428,8 @@
         },
         {
           "name": "Run a 2D game",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/starcraft/verified.log"
         },
         {
           "name": "Stock Wine exit tests",
@@ -585,6 +586,16 @@
           "state": "done",
           "evidence": "docs/logs/startup/ddraw-i386.log",
           "check": "ddraw-i386"
+        },
+        {
+          "name": "Pointer confined to the logical display mode",
+          "state": "done",
+          "evidence": "docs/logs/starcraft/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Preserve the picture shape of logical display modes",
+          "state": "pending"
         }
       ]
     },

@@ -3,8 +3,10 @@
 [Game startup calls](compatibility.md#game-startup-calls) passed on CrossOver x86 and x64. The [order of work](../PLAN.md#order-of-work) now follows real games.
 
 - Passed `make test hosts test-ddraw`, `make windows`, `make crossover-offscreen`, `make crossover`, `make crossover-activation`, `tools/audit.sh` and `make progress check-progress`.
-- StarCraft was not run. A file name search of the Mac, its CrossOver bottles and Schnitzel Pfannen found no copy, installer or disc image.
-- Next, run original StarCraft once a copy is available. Without one, start DirectDraw 4 and 7 interface discovery, which the second game needs.
+- [StarCraft shareware 1.01](compatibility.md#starcraft-shareware-101) runs from the title screen into a map and exits cleanly. 6,055 frames matched exactly.
+- The game exposed wrong pointer positions in logical modes. The pointer is now confined to the mode's area.
+- Next, keep the 4:3 picture shape instead of stretching it, then measure game speed. Each unlock of the primary presents a frame, about 100 per second here, and may wait for the display.
+- The visible system cursor does not line up with a scaled logical mode. StarCraft draws its own.
 - Vertical blank timing is simulated. It has the right rate and no fixed phase to the display. DDSCL_MULTITHREADED remains unsupported.
 - [Bounded uploads](compatibility.md#bounded-source-uploads) from session 36 still copy the full source after GDI writes and flips. Improve this only if a game profile shows the cost. A game that writes outside its locked rectangle could show stale pixels.
 - DirectDraw 2 reports zero video memory. System-memory queries and VGA flags remain unsupported.
@@ -17,8 +19,6 @@
 
 ## Next game test
 
-Original StarCraft 1.16.1 or older, installed from the owner's disc or files. Later free versions have a different renderer and may not call DirectDraw at all. Confirm this from the executable's imports first.
+StarCraft shareware again, after the picture shape fix. Play a full mission by hand and watch pointer feel, scrolling speed, sound, movies and switching apps. Then launch it through Schnitzel in a disposable Pfanne. The full 1.16.1 game needs the owner's copy.
 
-Work on a copy in a disposable bottle under /private/tmp. Put the x86 `ddraw.dll` beside the game and set `ddraw` to native for that program only. Deleting the bottle undoes everything. The log must show the game-local DLL, the Metal host and any `LegacyMetal unsupported` lines.
-
-Check the title screen, menus, one map with scrolling, palette animation, the cursor, one switch to another app and back, and a clean quit. Compare speed with WineD3D only after that works.
+Game files stay in the disposable bottle and are never committed. Verification needs a visible window. Use the private-target host when another app may cover the game.

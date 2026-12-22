@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**14.98% weighted** · 53 of 272 required subtasks complete
+**15.21% weighted** · 55 of 274 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 12/28 | 42.9% |
-| 1. DirectDraw | 20% | 41/71 | 57.7% |
+| 1. DirectDraw | 20% | 43/73 | 58.9% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
 
-Session 37 added common game startup calls, vertical blank timing and the GDI surface, verified on CrossOver x86 and x64, and reordered the plan around running real games. No game has run yet because no StarCraft copy was available.
+Session 37 ran its first real game. The StarCraft shareware demo plays from the title screen into a map on CrossOver, and 6,055 checked frames matched exactly. The session also added common startup calls and vertical blank timing and fixed pointer positions in logical modes.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -241,3 +241,21 @@ The [native ARM64 test](logs/bounded/native.log) covers all five formats, unalig
 CrossOver 26.3 on Apple M5, in disposable win10_64 bottles. The probe follows a typical 640×480 256-color game. It sets the mode, creates a flip chain, fades a palette against the vertical blank, moves a sprite on the visible surface and flips back to the GDI surface. The visible [x86](logs/startup/ddraw-i386.log) and [x64](logs/startup/ddraw-x86_64.log) runs each verified 78 full presentations and 26 partial updates. Hidden [x86](logs/startup/private-i386.log) and [x64](logs/startup/private-x86_64.log) and activation [x86](logs/startup/activation-i386.log) and [x64](logs/startup/activation-x86_64.log) runs matched. See the [import audit](logs/startup/imports.log).
 
 This sequence is written from general DirectDraw usage. It was not captured from StarCraft and does not show that StarCraft runs.
+
+## StarCraft shareware 1.01
+
+The first real game. Blizzard's 1998 Windows demo, SCDemo.exe, SHA-256 c979399d8543917bb091266fbd12c1e1d8631647231163cf5ac931ef4de9cb83. CrossOver 26.3 on Apple M5, x86 DLL beside the game in a disposable bottle. The bottle ran in a macOS sandbox without network access or access to personal files. The game loads ddraw.dll through storm.dll and uses a 640×480 256-color mode.
+
+| Check | Result |
+| --- | --- |
+| Title menu, animation, name entry, text screens and palette fades | Worked |
+| Tutorial map, transparent dialog, minimap, mining and edge scrolling | Worked |
+| Losing focus and returning | Paused and resumed |
+| Exit through the game menu | Clean, host drained |
+| Pointer position | Wrong at first, then fixed |
+
+A [run with private Metal targets](logs/starcraft/verified.log) compared 6,055 frames with the game's own pixels. There were no mismatches and no unsupported calls. The [first visible run](logs/starcraft/visible.log) had verification off. A visible run with verification matched 442 frames, then [stopped getting presentation timestamps](logs/starcraft/occluded.log) while another app covered the window. That affects verification only.
+
+The game reads pointer positions as 640×480 pixels while the desktop is 1470×956. The pointer moved too fast and reached dead zones. The runtime now confines it to the mode's area. The clip region was confirmed in the game, and the [visible x86](logs/starcraft/ddraw-i386.log) and [x64](logs/starcraft/ddraw-x86_64.log) probes check the limits.
+
+StarCraft rewrites the whole screen for each update, so 308,224 bytes upload each time. Bounded uploads do not help it. It submitted about 100 updates per second during verification. Game speed and frame rate were not measured, and there is no WineD3D comparison. The picture fills the display without preserving its 4:3 shape. Sound, movies, multiplayer, longer play and the full 1.16.1 game are untested.

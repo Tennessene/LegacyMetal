@@ -1061,7 +1061,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         pixels->frame->op=LM_BLIT;
         stamp(pixels->frame);
         hr=submit(pixels->frame,client);
-        if (SUCCEEDED(hr)) published=true;
+        if (SUCCEEDED(hr)) {
+            published=true;
+            draw->fullscreen.confine(draw->mode.width,draw->mode.height);
+        }
         return hr;
     }
     HRESULT snapshotPalette() {

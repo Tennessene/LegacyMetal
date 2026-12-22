@@ -174,3 +174,7 @@ Vertical blank calls use a simulated scan position derived from the performance 
 A logical primary remembers which storage started at the front. GetGDISurface finds the surface holding it after flips, and FlipToGDISurface brings it back.
 
 Rejected flags and descriptions at the main entry points print one line per call site with the value. Calls without an implementation were already logged this way.
+
+### Pointer area in logical modes
+
+The desktop keeps its resolution in a logical mode, so a game sees pointer positions outside the mode it requested. After each published frame, the foreground window's pointer is confined to the mode's rectangle at the client origin. A smaller region set by the game is left alone. Windows drops the limit on activation changes and the next frame restores it. Leaving the mode clears it. This suits games that draw their own cursor. A visible system cursor would not line up with the scaled picture, and a mode larger than the desktop cannot be fully reached.

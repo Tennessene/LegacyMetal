@@ -21,8 +21,27 @@ struct FullscreenWindow {
     bool move(const RECT &r) {
         return SetWindowPos(window,nullptr,r.left,r.top,r.right-r.left,r.bottom-r.top,flags);
     }
+    // A game in a 640x480 mode reads pointer positions as 640x480 pixels, but the
+    // desktop keeps its own size. Keep the pointer inside the mode's area so every
+    // position is valid. Windows drops the limit when another window activates, so
+    // this runs again with each presented frame.
+    bool confined=false;
+    void confine(LONG width,LONG height) {
+        POINT origin{};
+        RECT clip, area, inner;
+        if (!window || GetForegroundWindow()!=window || !ClientToScreen(window,&origin) ||
+            !GetClipCursor(&clip)) return;
+        SetRect(&area,origin.x,origin.y,origin.x+width,origin.y+height);
+        // Leave a smaller region chosen by the game alone.
+        if (!IntersectRect(&inner,&clip,&area)) inner=area;
+        if (!EqualRect(&inner,&clip) && ClipCursor(&inner)) confined=true;
+    }
     bool restore() {
         if (changing) return false;
+        if (confined) {
+            if (GetForegroundWindow()==window) ClipCursor(nullptr);
+            confined=false;
+        }
         if (!window) return true;
         DWORD pid=0;
         if (!GetWindowThreadProcessId(window,&pid) || pid!=GetCurrentProcessId()) {
