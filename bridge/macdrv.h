@@ -3,7 +3,8 @@
 #include <pthread.h>
 #import <QuartzCore/CATransaction.h>
 #import <QuartzCore/CADisplayLink.h>
-#import <AppKit/NSView.h>
+#import <AppKit/AppKit.h>
+#import <QuartzCore/CAMetalLayer.h>
 
 API_AVAILABLE(macos(14.0))
 @interface LMViewReady : NSObject { BOOL sawRefresh; }
@@ -26,6 +27,19 @@ API_AVAILABLE(macos(14.0))
 }
 @end
 
+// Stock Wine has no table of driver functions. Its Cocoa windows still name their HWND,
+// so the host can add its own Metal view to one.
+@protocol LMWineWindow
+@property(readonly) void *hwnd;
+@end
+@interface LMView : NSView
+@property BOOL primed;
+@end
+@implementation LMView
+- (CALayer *)makeBackingLayer { return [CAMetalLayer layer]; }
+- (NSView *)hitTest:(NSPoint)point { return nil; } // Wine's own view handles input.
+@end
+
 // CrossOver 26.3 private macdrv ABI, x86_64. macdrv owns AppKit dispatch.
 struct WindowData { void *hwnd, *window, *view, *client; };
 struct Driver {
@@ -42,13 +56,6 @@ static Driver *driver;
 static void *view;
 static CAMetalLayer *layer;
 static uint32_t owner;
-
-static void closeView() {
-    layer = nil;
-    if (view) driver->detach(view);
-    view = nullptr;
-    owner = 0;
-}
 
 #ifdef __x86_64__
 // Both setup and cancellation run on the main queue. The submitted blocks
@@ -85,6 +92,107 @@ static bool commitView(CAMetalLayer *attached, bool restoring) {
 }
 #endif
 
+static LMView *ownView;
+// AppKit work belongs on the main thread. Never wait forever, since that thread can be busy.
+static bool onMain(void (^work)(void)) {
+    if (pthread_main_np()) {
+        work();
+        return true;
+    }
+    auto finished = dispatch_semaphore_create(0);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        work();
+        dispatch_semaphore_signal(finished);
+    });
+    return !dispatch_semaphore_wait(finished, dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC));
+}
+#ifdef __x86_64__
+static LMView *addView(uint32_t hwnd) {
+    __block LMView *made = nil;
+    __block bool abandoned = false;
+    bool ok = onMain(^{
+        for (NSWindow *window in abandoned ? @[] : NSApp.windows) {
+            if (![window respondsToSelector:@selector(hwnd)]) continue;
+            if ((uint32_t)(uintptr_t)((id<LMWineWindow>)window).hwnd != hwnd) continue;
+            NSView *content = window.contentView;
+            LMView *added = [[LMView alloc] initWithFrame:content.bounds];
+            added.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            added.wantsLayer = YES;
+            added.layerContentsRedrawPolicy = NSViewLayerContentsRedrawNever;
+            [content addSubview:added];
+            made = added;
+            return;
+        }
+    });
+    if (!ok) abandoned = true;
+    return ok ? made : nil;
+}
+#endif
+// The content area also holds a menu bar above the client. Wine counts one unit per
+// point, or two in its high-resolution mode.
+#ifdef __x86_64__
+// macOS drops the first pictures of a new layer without showing them. A program may draw
+// only once, so show black until one picture is confirmed on the display.
+static void primeView(CAMetalLayer *fresh) {
+    auto queue = [fresh.device newCommandQueue];
+    for (int i = 0; queue && i < 10; i++) {
+        auto drawable = [fresh nextDrawable];
+        if (!drawable) return;
+        auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = drawable.texture;
+        pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0,0,0,1);
+        auto finished = dispatch_semaphore_create(0);
+        __block bool visible = false;
+        [drawable addPresentedHandler:^(id<MTLDrawable> d) {
+            visible = d.presentedTime > 0;
+            dispatch_semaphore_signal(finished);
+        }];
+        auto commands = [queue commandBuffer];
+        [[commands renderCommandEncoderWithDescriptor:pass] endEncoding];
+        [commands presentDrawable:drawable];
+        [commands commit];
+        if (!dispatch_semaphore_wait(finished, dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC/4)) && visible) return;
+    }
+}
+#endif
+static void placeView(CGSize client, CAMetalLayer *placed) {
+    LMView *target = ownView;
+    if (!target) return;
+    onMain(^{
+        NSView *content = target.superview;
+        if (!content) return;
+        NSRect area = content.bounds;
+        CGFloat scale = client.width > area.size.width*1.5 ? 0.5 : 1;
+        CGFloat height = MIN(client.height*scale, area.size.height), top = area.size.height-height;
+        target.frame = NSMakeRect(0, content.flipped ? top : 0, MIN(client.width*scale,area.size.width), height);
+        [CATransaction flush];
+    });
+#ifdef __x86_64__
+    // A drawable shown before the new geometry reaches the screen is dropped.
+    commitView(placed,true);
+    if (!target.primed) {
+        target.primed = YES;
+        primeView(placed);
+    }
+#else
+    (void)placed;
+#endif
+}
+
+static void closeView() {
+    layer = nil;
+    if (ownView) {
+        LMView *old = ownView;
+        ownView = nil;
+        onMain(^{ [old removeFromSuperview]; });
+    } else if (view) driver->detach(view);
+    view = nullptr;
+    owner = 0;
+}
+
+
 static bool attachView(uint32_t hwnd, id<MTLDevice> device) {
 #ifndef __x86_64__
     // The ARM64 runner ABI must be verified before dereferencing a private table.
@@ -96,13 +204,22 @@ static bool attachView(uint32_t hwnd, id<MTLDevice> device) {
         // A suspended view retains its owner until full device teardown.
         bool restoring = owner == hwnd;
         driver = (Driver *)dlsym(RTLD_DEFAULT, "macdrv_functions");
-        if (!driver || !driver->acquire || !driver->release || !driver->attach || !driver->layer || !driver->detach) return false;
-        auto data = driver->acquire((void *)(uintptr_t)hwnd);
-        if (!data) return false;
-        if (data->client) view = driver->attach(data->client, (__bridge void *)device);
-        driver->release(data);
-        if (!view) return false;
-        layer = (__bridge CAMetalLayer *)driver->layer(view);
+        if (!driver) {
+            ownView = addView(hwnd);
+            if (!ownView) return false;
+            view = (__bridge void *)ownView;
+            layer = (CAMetalLayer *)ownView.layer;
+            layer.device = device;
+            fprintf(stderr,"LegacyMetal attached its own view\n");
+        } else {
+            if (!driver->acquire || !driver->release || !driver->attach || !driver->layer || !driver->detach) return false;
+            auto data = driver->acquire((void *)(uintptr_t)hwnd);
+            if (!data) return false;
+            if (data->client) view = driver->attach(data->client, (__bridge void *)device);
+            driver->release(data);
+            if (!view) return false;
+            layer = (__bridge CAMetalLayer *)driver->layer(view);
+        }
         layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
         layer.framebufferOnly = NO;
         if (!layer || !commitView(layer,restoring)) {

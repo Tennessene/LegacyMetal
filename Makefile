@@ -2,7 +2,7 @@ CFLAGS = -O2 -Wall -Wextra -Werror
 # Rosetta runs x87 math in software. Use SSE2 in 32-bit DLLs, and realign the stack on
 # entry because 32-bit callers only guarantee four bytes.
 SSE = -msse2 -mfpmath=sse -mstackrealign
-METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics
+METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics -framework AppKit
 HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
 HOST = metal/host.mm metal/frame.inc bridge/macdrv.h $(HEADERS)
 .PHONY: all test windows hosts
@@ -75,6 +75,16 @@ schnitzel-offscreen: windows build/offscreen/legacymetal.so
 	LM_ENGINE="$(ENGINE)" python3 tools/progress.py record schnitzel-offscreen tools/crossover.sh --offscreen
 schnitzel: all
 	LM_ENGINE="$(ENGINE)" python3 tools/progress.py record schnitzel tools/crossover.sh
+
+# The same probes on stock Wine. Pass ENGINE=/path/to/wine, the folder with bin and lib.
+# Its own DirectDraw does not finish the control run here, so that step is skipped.
+.PHONY: stock-offscreen stock stock-activation
+stock-offscreen: windows build/offscreen/legacymetal.so
+	LM_ENGINE="$(ENGINE)" python3 tools/progress.py record stock-offscreen tools/crossover.sh --offscreen
+stock-activation: windows build/offscreen/legacymetal.so
+	LM_ENGINE="$(ENGINE)" python3 tools/progress.py record stock-activation tools/crossover.sh --activation
+stock: all
+	LM_SKIP_CONTROL=1 LM_ENGINE="$(ENGINE)" python3 tools/progress.py record stock tools/crossover.sh
 
 build/wine/aarch64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)

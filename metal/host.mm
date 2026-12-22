@@ -57,6 +57,7 @@ static void sizeDrawable(unsigned width, unsigned height) {
     // The Wine submitting thread need not run a Core Animation event loop.
     // Commit pending geometry before requesting the first drawable at this size.
     [CATransaction flush];
+    placeView(size,layer);
 }
 
 static bool present(Request *r) {

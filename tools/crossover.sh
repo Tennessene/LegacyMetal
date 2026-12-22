@@ -15,7 +15,7 @@ export CX_BOTTLE_PATH="$base/bottles"
 name=LegacyMetal-stage0
 echo "Test directory $base"
 if [[ -n ${LM_ENGINE:-} ]]; then
-    # A Schnitzel engine folder, used read only with a new prefix. The variables follow
+    # A Schnitzel engine or stock Wine folder, used read only with a new prefix. The variables follow
     # Schnitzel's WineRuntime.environment. It sets WINEDLLPATH to the engine alone, so
     # the second entry is what an integration has to add.
     bottle="$base/prefix"
@@ -31,7 +31,7 @@ if [[ -n ${LM_ENGINE:-} ]]; then
     }
     mkdir "$bottle"
     wine --dll 'mscoree=;mshtml=' wineboot --init > "$base/wineboot.log" 2>&1
-    echo "Schnitzel engine $(basename "$LM_ENGINE")"
+    echo "Engine $("$LM_ENGINE/bin/wine" --version)"
 else
     bottle="$CX_BOTTLE_PATH/$name"
     host="$cx/../lib/wine/x86_64-unix/wine"
@@ -227,7 +227,8 @@ run() {
     fi
     if [[ -n ${LM_RESULTS:-} ]]; then echo "$label pass" >>"$LM_RESULTS"; fi
 }
-if [[ $offscreen == 0 ]]; then run control --dll ddraw=b "$base/probe32.exe"; fi
+# Set LM_SKIP_CONTROL when the runner cannot finish its own DirectDraw.
+if [[ $offscreen == 0 && -z ${LM_SKIP_CONTROL:-} ]]; then run control --dll ddraw=b "$base/probe32.exe"; fi
 # Ship only the verified host slice for this runner.
 test "$(lipo -archs "$host")" = x86_64
 mkdir "$bottle/lm"
