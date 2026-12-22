@@ -5,3 +5,7 @@ CrossOver-own frames=172 warm=4 cyan=242
 LegacyMetal-after frames=171 warm=69 cyan=231
 LegacyMetal-after,-particles-without-depth-test frames=93 warm=11 cyan=231
 Before: trace query of type 9 refused
+
+With specular, shadows and decals on and particles high:
+LegacyMetal frames=101 warm=8062
+CrossOver-own frames=129 warm=8783

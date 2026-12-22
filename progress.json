@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 62 added occlusion queries to Direct3D 9, which brings back the glows in Halo: Combat Evolved. The missing muzzle flash of its rifle is also missing with CrossOver's own Direct3D.",
+  "session": "Session 62 added occlusion queries to Direct3D 9, which brings back the glows in Halo: Combat Evolved. The missing muzzle flash of its rifle came from Halo's low video settings and appears with particles on high.",
   "tests": {
     "native": {
       "status": "pass",

@@ -513,9 +513,10 @@ The first real Direct3D 9 game. On December 22, 2026 it started on CrossOver wit
 
 - The menu, the level and the display in the game were drawn by LegacyMetal. The process had only the project's d3d9.dll loaded. Wine's wined3d was loaded as well. Halo also names DirectDraw, which would explain it.
 - One [call was unsupported](logs/halo/first-start.log), SetSoftwareVertexProcessing. It is supported now, and later runs logged nothing as unsupported.
-- The owner missed a muzzle flash on the assault rifle. A held trigger was [recorded at about 30 frames per second](logs/halo/muzzle-flash.log) on LegacyMetal and on CrossOver's own Direct3D. Both show sparks, smoke and light on the floor, and neither shows a flash at the barrel. Drawing the particles without a depth test uncovered none behind the rifle. Halo most likely draws none here. Why is not known, and real Windows was not available to compare.
+- The owner missed the muzzle flash of the assault rifle. Halo's own video settings hid it. The profile had specular, shadows and decals off and particles low. With them on and particles high, the [flash and bullet holes appear](logs/halo/muzzle-flash.log) on LegacyMetal and look like those on CrossOver's own Direct3D. The first comparison ran with the low settings and showed no flash on either.
+- Who chose the low settings is not known. The profile was made while LegacyMetal ran. Halo has a table of graphics cards, and LegacyMetal reports one that is not in it, which may be the reason. This was not tested.
 - The same pictures showed that glows were missing. Halo asks for occlusion queries before it draws them, and LegacyMetal refused. With them the glow of a plasma weapon on the floor covers 231 pixels, before 39, and 242 with CrossOver's own Direct3D.
-- Alien blood may be missing as well. This was reported and has not been checked.
+- Alien blood was reported missing too. Halo's blood splats are decals, which were off. Bullet holes, which are decals as well, work. Blood itself has not been seen yet.
 - Not checked yet are the exact pictures, other scenes against another Direct3D 9, speed, fullscreen, other missions, long play, and stock Wine and Schnitzel's engine.
 - The retail disc uses SafeDisc, which is not worked around here. The official patch 1.0.10 is needed. Bungie's download is gone. The copy on archive.org has a valid signature of Bungie Inc. from May 2014 and SHA-256 88979f960a2c4e37218c2b1f3ed9a25773d7da487459fc1956a7142689d1d5a7.
 - The installer needs mfc42.dll from Microsoft's Visual C++ 6 runtime in the bottle.
