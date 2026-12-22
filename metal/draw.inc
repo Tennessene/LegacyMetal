@@ -413,12 +413,22 @@ static std::string fixedCoordinate(const GpuFixed &f, int stage, const std::stri
     return changed ? "l.textures["+std::to_string(stage)+"]*"+v : v;
 }
 
+static id<MTLLibrary> compiled(std::string s) {
+    // The member name constant is reserved.
+    for (size_t at=0;(at=s.find("c.constant[",at))!=std::string::npos;) s.replace(at,11,"c.constants[");
+    NSError *problem = nil;
+    auto made = [device newLibraryWithSource:@(s.c_str()) options:nil error:&problem];
+    if (!made) fprintf(stderr,"LegacyMetal shader failed: %s\n%s\n",problem.localizedDescription.UTF8String,s.c_str());
+    return made;
+}
+
 // Both stages of a draw in one library.
 static std::string fogFactor(uint32_t mode, const std::string &distance) {
     return mode==1 ? "exp(-c.fog.z*"+distance+")" : mode==2 ? "exp(-pow(c.fog.z*"+distance+",2))" :
            "(c.fog.y==c.fog.x ? step("+distance+",c.fog.y) : (c.fog.y-"+distance+")/(c.fog.y-c.fog.x))";
 }
-static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds, uint32_t vertexKinds) {
+// With a capture the vertex function writes its outputs into a buffer and nothing is drawn.
+static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds, uint32_t vertexKinds, const GpuProcess *capture=nullptr) {
     const auto &f = d.fixed;
     std::string key(reinterpret_cast<const char *>(&f),sizeof f);
     std::map<int,const char *> types;
@@ -434,13 +444,14 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         if (at>=0 && at<8) given[at] = d.elements[i].type<4 ? int(d.elements[i].type)+1 : 4;
     }
     for (int i=0;i<GPU_STAGES;i++) if (f.coord[i]>>GPU_COORD_COUNT&7) key += char('0'+given[f.coord[i]&7]);
-    const bool points = d.primitive==1;
-        // Colors that both the shader writes and the pass takes.
+    const bool points = d.primitive==1 && !capture;
+    // Colors that both the shader writes and the pass takes.
     uint32_t colors = 0;
     for (int i=0;i<4;i++) if (d.targets[i].id && (pixel ? pixel->colors : 1)>>i&1) colors |= 1u<<i;
     const bool depthOut = pixel && pixel->writesDepth && d.depth.id;
     const uint32_t ids[] = {d.vertexShader,d.pixelShader,points,colors,depthOut,kinds,vertexKinds};
     key.append(reinterpret_cast<const char *>(ids),sizeof ids);
+    if (capture) key.append(reinterpret_cast<const char *>(capture->usages),capture->outputs*4);
     auto found = shaders.find(key);
     if (found!=shaders.end()) return found->second;
     auto &made = shaders[key]; // A failure is remembered and not tried again
@@ -463,6 +474,23 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     const uint32_t table = f.flags>>GPU_FOG_TABLE&3, vertexFog = f.flags>>GPU_FOG_VERTEX&3;
     const bool fog = f.flags&GPU_FOG;
     if (fog && !table) wanted.insert({dxso::USAGE_FOG,0});
+    if (capture) {
+        wanted.clear();
+        for (uint32_t i=0;i<capture->outputs;i++) {
+            const dxso::Semantic w = {int(capture->usages[i]&255),int(capture->usages[i]>>8)};
+            if ((w.usage!=dxso::USAGE_POSITION && w.usage!=dxso::USAGE_PSIZE) || w.index) wanted.insert(w);
+        }
+    }
+    std::string stored; // The end of a capture
+    const std::string result = capture ? "vertex void vs(uint number [[vertex_id]], constant uint &first [[buffer(5)]], device float4 *stored [[buffer(6)]], " : "vertex Made vs(";
+    auto store = [&](const std::string &pointSize) {
+        const auto n = std::to_string(capture->outputs);
+        for (uint32_t i=0;i<capture->outputs;i++) {
+            const dxso::Semantic w = {int(capture->usages[i]&255),int(capture->usages[i]>>8)};
+            stored += "stored[(number-first)*"+n+"+"+std::to_string(i)+"] = "+(w.index ? "out."+w.name() : w.usage==dxso::USAGE_POSITION ? "out.position" :
+                      w.usage==dxso::USAGE_PSIZE ? "float4("+pointSize+")" : "out."+w.name())+";\n";
+        }
+    };
     std::string s = R"msl(
         #include <metal_stdlib>
         using namespace metal;
@@ -498,12 +526,13 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         }
         std::map<int,std::string> inputs;
         for (auto &t : types) inputs[t.first] = value(t.first,"");
-        s += dxso::constantAt(*vertex)+"vertex Made vs("+(types.empty() ? "" : "In in [[stage_in]], ")+"constant Constants &c [[buffer(0)]]"+registersOf+lightingOf+sampled+") {\nMade out;\n";
+        s += dxso::constantAt(*vertex)+result+(types.empty() ? "" : "In in [[stage_in]], ")+"constant Constants &c [[buffer(0)]]"+registersOf+lightingOf+sampled+") {\nMade out;\n";
         s += dxso::vertexBody(*vertex,inputs,error)+"out.position = oPos;\n";
         for (auto &w : wanted) s += "out."+w.name()+" = "+dxso::valueOf(*vertex,w)+";\n";
+        if (capture) store("oPts.x");
         if (points) s += extra ? "out.size = clamp(oPts.x,l.points.x,l.points.y);\n" : "out.size = max(oPts.x,1.0f);\n";
     } else {
-        s += "vertex Made vs(In in [[stage_in]], constant Constants &c [[buffer(0)]]"+lightingOf+") {\nMade out;\n";
+        s += result+"In in [[stage_in]], constant Constants &c [[buffer(0)]]"+lightingOf+") {\nMade out;\n";
         s += "float4 p = "+value(AT_POSITION,"float4(0,0,0,1)")+";\n";
         if (f.flags&GPU_PRETRANSFORMED)
             s += "float w = p.w ? 1/p.w : 1;\nfloat2 at = (p.xy-c.origin)/c.size*2-1;\nout.position = float4(float2(at.x,-at.y)*w,p.z*w,w);\n";
@@ -527,12 +556,21 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
                     : "float4("+fogFactor(vertexFog,f.flags&GPU_RANGE_FOG ? "length(eye.xyz)" : "abs(dot(float4(p.xyz,1),c.eyeDepth))")+")";
             s += "out."+w.name()+" = "+v+";\n";
         }
-        if (points) {
+        if (points || capture) {
             std::string size = types.count(AT_POINT_SIZE) ? "float(in.a3.x)" : "c.pointSize";
             if (f.flags&GPU_POINT_SCALE) s += "float far = length(eye.xyz);\n";
             if (f.flags&GPU_POINT_SCALE) size = "("+size+"*l.points.z*rsqrt(max(l.pointScale.x+l.pointScale.y*far+l.pointScale.z*far*far,1e-12f)))";
-            s += "out.size = "+(extra ? "clamp("+size+",l.points.x,l.points.y)" : "max("+size+",1.0f)")+";\n";
+            if (capture) store(size);
+            else s += "out.size = "+(extra ? "clamp("+size+",l.points.x,l.points.y)" : "max("+size+",1.0f)")+";\n";
         }
+    }
+    if (capture) {
+        s += stored+"}\n";
+        if (!error.empty()) {
+            fprintf(stderr,"LegacyMetal shader not translated: %s\n",error.c_str());
+            return nil;
+        }
+        return made = compiled(s);
     }
     for (uint32_t i=0;i<planes;i++) s += "out.clip["+std::to_string(i)+"] = dot(l.planes["+std::to_string(i)+"],out.position);\n";
     // Pixel centers are at whole numbers in Direct3D 9 and halfway in Metal. The shift is a
@@ -582,16 +620,11 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         s += "return made;\n";
     }
     s += "}\n";
-    // The member name constant is reserved.
-    for (size_t at=0;(at=s.find("c.constant[",at))!=std::string::npos;) s.replace(at,11,"c.constants[");
     if (!error.empty()) {
         fprintf(stderr,"LegacyMetal shader not translated: %s\n",error.c_str());
         return nil;
     }
-    NSError *problem = nil;
-    made = [device newLibraryWithSource:@(s.c_str()) options:nil error:&problem];
-    if (!made) fprintf(stderr,"LegacyMetal shader failed: %s\n%s\n",problem.localizedDescription.UTF8String,s.c_str());
-    return made;
+    return made = compiled(s);
 }
 
 static MTLBlendFactor blendFactor(uint32_t factor, bool alpha) {
@@ -616,25 +649,7 @@ static MTLBlendOperation blendOperation(uint32_t op) {
            op==4 ? MTLBlendOperationMin : op==5 ? MTLBlendOperationMax : MTLBlendOperationAdd;
 }
 enum { STREAM_SLOT=8 }; // Constants use the first buffer index
-static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFormat (&formats)[5], uint32_t samples, const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds, uint32_t vertexKinds) {
-    // Everything that Metal bakes into a pipeline.
-    std::string key(reinterpret_cast<const char *>(&d.fixed),sizeof d.fixed);
-    auto add = [&](const void *p, size_t n) { key.append(static_cast<const char *>(p),n); };
-    add(d.elements,d.elementCount*sizeof *d.elements);
-    for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,8);
-    if (d.blend[0]) add(d.blend,sizeof d.blend);
-    const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader,kinds,samples,vertexKinds};
-    add(rest,sizeof rest);
-    add(formats,sizeof formats);
-    add(d.masks,sizeof d.masks);
-    auto found = drawPipelines.find(key);
-    if (found!=drawPipelines.end()) return found->second;
-
-    auto library = shadersFor(d,vertex,pixel,kinds,vertexKinds);
-    if (!library) return drawPipelines[key] = nil;
-    auto desc = [MTLRenderPipelineDescriptor new];
-    desc.vertexFunction = [library newFunctionWithName:@"vs"];
-    desc.fragmentFunction = [library newFunctionWithName:@"fs"];
+static MTLVertexDescriptor *layoutFor(const GpuDraw &d, const dxso::Program *vertex) {
     auto layout = [MTLVertexDescriptor vertexDescriptor];
     for (uint32_t i=0;i<d.elementCount;i++) {
         const auto &e = d.elements[i];
@@ -654,7 +669,28 @@ static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFo
             slot.stepRate = step;
         }
     }
-    desc.vertexDescriptor = layout;
+    return layout;
+}
+static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFormat (&formats)[5], uint32_t samples, const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds, uint32_t vertexKinds) {
+    // Everything that Metal bakes into a pipeline.
+    std::string key(reinterpret_cast<const char *>(&d.fixed),sizeof d.fixed);
+    auto add = [&](const void *p, size_t n) { key.append(static_cast<const char *>(p),n); };
+    add(d.elements,d.elementCount*sizeof *d.elements);
+    for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,8);
+    if (d.blend[0]) add(d.blend,sizeof d.blend);
+    const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader,kinds,samples,vertexKinds};
+    add(rest,sizeof rest);
+    add(formats,sizeof formats);
+    add(d.masks,sizeof d.masks);
+    auto found = drawPipelines.find(key);
+    if (found!=drawPipelines.end()) return found->second;
+
+    auto library = shadersFor(d,vertex,pixel,kinds,vertexKinds);
+    if (!library) return drawPipelines[key] = nil;
+    auto desc = [MTLRenderPipelineDescriptor new];
+    desc.vertexFunction = [library newFunctionWithName:@"vs"];
+    desc.fragmentFunction = [library newFunctionWithName:@"fs"];
+    desc.vertexDescriptor = layoutFor(d,vertex);
     for (int i=0;i<4;i++) {
         if (formats[i]==MTLPixelFormatInvalid) continue;
         auto color = desc.colorAttachments[i];
@@ -715,6 +751,90 @@ static id<MTLDepthStencilState> depthStateFor(const GpuDepth &d, MTLPixelFormat 
 static id<MTLBuffer> inlineData(const uint8_t *from, uint32_t size) {
     return [device newBufferWithBytes:from length:size options:MTLResourceStorageModeShared];
 }
+// The memory of every stream that the draw reads.
+static bool streamsOf(const GpuDraw &d, id<MTLBuffer> __strong (&bound)[GPU_STREAMS]) {
+    auto vertices = reinterpret_cast<const uint8_t *>(&d+1);
+    for (uint32_t i=0;i<d.elementCount;i++) {
+        const uint32_t n = d.elements[i].stream;
+        const auto &s = d.streams[n];
+        if (bound[n]) continue;
+        if (!s.buffer) bound[n] = d.vertexBytes ? inlineData(vertices,d.vertexBytes) : nil;
+        else {
+            auto found = buffers.find(s.buffer);
+            if (found==buffers.end()) return false;
+            found->second.used = workNumber;
+            bound[n] = found->second.data;
+        }
+        if (!bound[n] || s.offset>=bound[n].length) return false;
+    }
+    return true;
+}
+// Everything that the vertex side reads, apart from the pipeline.
+static void setVertexSide(id<MTLRenderCommandEncoder> pass, const GpuDraw &d, const dxso::Program *vertex, uint32_t vertexKinds, id<MTLBuffer> __strong (&bound)[GPU_STREAMS]) {
+    [pass setVertexBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
+    for (unsigned i=0;i<GPU_STREAMS;i++) if (bound[i]) [pass setVertexBuffer:bound[i] offset:d.streams[i].offset atIndex:STREAM_SLOT+i];
+    if (d.fixed.flags&GPU_LIGHTING_USED) [pass setVertexBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
+    if (vertex) {
+        if (vertex->constants) [pass setVertexBytes:registers.floats[0] length:vertex->constants*16 atIndex:1];
+        if (vertex->usesIntegers) [pass setVertexBytes:registers.integers[0] length:sizeof registers.integers[0] atIndex:2];
+        if (vertex->usesFlags) [pass setVertexBytes:&registers.flags[0] length:4 atIndex:3];
+    }
+    if (vertex) for (auto &x : vertex->samplers) {
+        const auto &from = d.textures[GPU_SAMPLERS+x.first];
+        auto found = textures.find(from.id);
+        [pass setVertexTexture:found!=textures.end() ? found->second.sampled : blackTexture(int(kindAt(vertexKinds,x.first))) atIndex:x.first];
+        [pass setVertexSamplerState:samplerFor(from.sampler,false) atIndex:x.first];
+    }
+}
+static bool gpuProcess(GpuProcess &p) {
+    const GpuDraw &d = p.draw;
+    auto vertex = programFor(d.vertexShader);
+    if (d.vertexShader && (!vertex || !vertex->vertex)) return false;
+    const uint32_t vertexKinds = vertexKindsOf(d,vertex);
+    std::string key = "process";
+    auto add = [&](const void *p, size_t n) { key.append(static_cast<const char *>(p),n); };
+    add(&d.fixed,sizeof d.fixed);
+    add(d.elements,d.elementCount*sizeof *d.elements);
+    for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,8);
+    add(&d.vertexShader,4);
+    add(&vertexKinds,4);
+    add(p.usages,p.outputs*4);
+    auto found = drawPipelines.find(key);
+    if (found==drawPipelines.end()) {
+        id<MTLRenderPipelineState> made = nil;
+        if (auto library = shadersFor(d,vertex,nullptr,0,vertexKinds,&p)) {
+            auto desc = [MTLRenderPipelineDescriptor new];
+            desc.vertexFunction = [library newFunctionWithName:@"vs"];
+            desc.vertexDescriptor = layoutFor(d,vertex);
+            desc.rasterizationEnabled = NO;
+            NSError *error = nil;
+            made = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+            if (!made) NSLog(@"LegacyMetal %@",error);
+        }
+        found = drawPipelines.emplace(key,made).first;
+    }
+    id<MTLBuffer> bound[GPU_STREAMS] = {};
+    if (!found->second || !streamsOf(d,bound)) return false;
+    const NSUInteger size = NSUInteger(d.count)*p.outputs*16;
+    auto stored = [device newBufferWithLength:size options:MTLResourceStorageModeShared];
+    if (!stored) return false;
+    endPass();
+    // Nothing is drawn, so the pass has a size and no picture.
+    auto desc = [MTLRenderPassDescriptor renderPassDescriptor];
+    desc.renderTargetWidth = desc.renderTargetHeight = 1;
+    desc.defaultRasterSampleCount = 1;
+    auto encoder = [work renderCommandEncoderWithDescriptor:desc];
+    if (!encoder) return false;
+    [encoder setRenderPipelineState:found->second];
+    setVertexSide(encoder,d,vertex,vertexKinds,bound);
+    [encoder setVertexBytes:&d.first length:4 atIndex:5];
+    [encoder setVertexBuffer:stored offset:0 atIndex:6];
+    [encoder drawPrimitives:MTLPrimitiveTypePoint vertexStart:d.first vertexCount:d.count];
+    [encoder endEncoding];
+    if (!finishWork()) return false;
+    memcpy(&p+1,stored.contents,size);
+    return startWork();
+}
 static bool gpuDraw(const GpuDraw &d) {
     id<MTLTexture> attached[5] = {};
     MTLPixelFormat formats[5] = {};
@@ -772,19 +892,7 @@ static bool gpuDraw(const GpuDraw &d) {
     // Collect the memory first, so a refused draw leaves no half-set pass.
     auto vertices = reinterpret_cast<const uint8_t *>(&d+1), inlineIndices = vertices+d.vertexBytes;
     id<MTLBuffer> bound[GPU_STREAMS] = {}, indices = nil;
-    for (uint32_t i=0;i<d.elementCount;i++) {
-        const uint32_t n = d.elements[i].stream;
-        const auto &s = d.streams[n];
-        if (bound[n]) continue;
-        if (!s.buffer) bound[n] = d.vertexBytes ? inlineData(vertices,d.vertexBytes) : nil;
-        else {
-            auto found = buffers.find(s.buffer);
-            if (found==buffers.end()) return false;
-            found->second.used = workNumber;
-            bound[n] = found->second.data;
-        }
-        if (!bound[n] || s.offset>=bound[n].length) return false;
-    }
+    if (!streamsOf(d,bound)) return false;
     uint32_t count = gpu_vertices(d.primitive,d.count), indexBytes = d.indexBytes;
     NSUInteger offset = 0;
     if (indexBytes) {
@@ -879,15 +987,8 @@ static bool gpuDraw(const GpuDraw &d) {
     // Vertices in screen coordinates keep any depth.
     [pass setDepthClipMode:d.fixed.flags&GPU_PRETRANSFORMED ? MTLDepthClipModeClamp : MTLDepthClipModeClip];
     [pass setBlendColorRed:d.blendFactor[0] green:d.blendFactor[1] blue:d.blendFactor[2] alpha:d.blendFactor[3]];
-    [pass setVertexBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
+    setVertexSide(pass,d,vertex,vertexKinds,bound);
     [pass setFragmentBytes:&d.uniforms length:sizeof d.uniforms atIndex:0];
-    for (unsigned i=0;i<GPU_STREAMS;i++) if (bound[i]) [pass setVertexBuffer:bound[i] offset:d.streams[i].offset atIndex:STREAM_SLOT+i];
-    if (d.fixed.flags&GPU_LIGHTING_USED) [pass setVertexBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
-    if (vertex) {
-        if (vertex->constants) [pass setVertexBytes:registers.floats[0] length:vertex->constants*16 atIndex:1];
-        if (vertex->usesIntegers) [pass setVertexBytes:registers.integers[0] length:sizeof registers.integers[0] atIndex:2];
-        if (vertex->usesFlags) [pass setVertexBytes:&registers.flags[0] length:4 atIndex:3];
-    }
     if (pixel) {
         if (pixel->constants) [pass setFragmentBytes:registers.floats[1] length:pixel->constants*16 atIndex:1];
         if (pixel->usesIntegers) [pass setFragmentBytes:registers.integers[1] length:sizeof registers.integers[1] atIndex:2];
@@ -899,12 +1000,6 @@ static bool gpuDraw(const GpuDraw &d) {
         // A shader reads black where no texture is bound.
         [pass setFragmentTexture:ownDepth && d.textures[i].id==d.depth.id ? ownDepth : found!=textures.end() ? (d.textures[i].sampler>>26&1 ? decodedOf(found->second) : found->second.sampled) : blackTexture(int(kindAt(kinds,i))) atIndex:i];
         [pass setFragmentSamplerState:samplerFor(d.textures[i].sampler,kindAt(kinds,i)==GPU_SHADOW) atIndex:i];
-    }
-    if (vertex) for (auto &x : vertex->samplers) {
-        const auto &from = d.textures[GPU_SAMPLERS+x.first];
-        auto found = textures.find(from.id);
-        [pass setVertexTexture:found!=textures.end() ? found->second.sampled : blackTexture(int(kindAt(vertexKinds,x.first))) atIndex:x.first];
-        [pass setVertexSamplerState:samplerFor(from.sampler,false) atIndex:x.first];
     }
     static const MTLPrimitiveType primitives[] = {MTLPrimitiveTypePoint,MTLPrimitiveTypeLine,MTLPrimitiveTypeLineStrip,
                                              MTLPrimitiveTypeTriangle,MTLPrimitiveTypeTriangleStrip,MTLPrimitiveTypeTriangle};

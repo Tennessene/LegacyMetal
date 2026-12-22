@@ -83,6 +83,20 @@ struct Host {
         bytes.resize(sizeof(GpuBatch));
         return ok;
     }
+    // Runs vertices and waits for their outputs, four floats each.
+    bool process(const GpuProcess &how,std::vector<float> &out) {
+        flush();
+        const uint32_t size=how.draw.count*how.outputs*16;
+        auto p=add<GpuProcess>(GPU_PROCESS,size);
+        const GpuHead head=p->draw.head;
+        *p=how;
+        p->draw.head=head;
+        const bool ok=send();
+        out.resize(size/4);
+        if (ok) memcpy(out.data(),p+1,size);
+        bytes.resize(sizeof(GpuBatch));
+        return ok;
+    }
     // Sends everything before it. False when the count is not there yet.
     bool counted(uint32_t id,uint32_t &pixels) {
         flush();

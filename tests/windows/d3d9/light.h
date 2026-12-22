@@ -322,6 +322,7 @@ static int planes_and_points(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     return 1;
 }
 
+static int vertex_checks(IDirect3DDevice9 *dev,IDirect3DSurface9 *target); // In vertices.h
 static int light_checks(IDirect3DDevice9 *dev) {
     IDirect3DSurface9 *back, *target;
     HR(IDirect3DDevice9_GetRenderTarget(dev,0,&back));
@@ -336,7 +337,7 @@ static int light_checks(IDirect3DDevice9 *dev) {
     const D3DTRANSFORMSTATETYPE all[]={D3DTS_WORLD,D3DTS_VIEW,D3DTS_PROJECTION,D3DTS_TEXTURE0};
     D3DMATRIX before[4];
     for (int i=0;i<4;i++) { HR(IDirect3DDevice9_GetTransform(dev,all[i],before+i)); HR(IDirect3DDevice9_SetTransform(dev,all[i],&same)); }
-    CHECK(lights(dev,target) && coordinates(dev,target) && planes_and_points(dev,target));
+    CHECK(lights(dev,target) && coordinates(dev,target) && planes_and_points(dev,target) && vertex_checks(dev,target));
     HR(IDirect3DDevice9_EndScene(dev));
     for (int i=0;i<4;i++) HR(IDirect3DDevice9_SetTransform(dev,all[i],before+i));
     HR(IDirect3DDevice9_SetRenderTarget(dev,0,back));

@@ -1072,9 +1072,11 @@ struct Device : Direct3DDevice9ExStubs {
     // Vertices or indices that come with the call. Empty ones are taken from the buffers.
     struct Inline { const void *vertices; UINT vertexBytes, stride; const void *indices; UINT indexBytes; };
     HRESULT draw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &);
-    bool fill(GpuDraw &,const Inline &);
+    bool fill(GpuDraw &,const Inline &,bool shown=true);
     void traceDraw(const GpuDraw &,bool visible);
     void sendLighting(const GpuDraw &);
+    void sendState(const GpuDraw &);
+    HRESULT WINAPI ProcessVertices(UINT,UINT,UINT,IDirect3DVertexBuffer9 *,IDirect3DVertexDeclaration9 *,DWORD) override;
 };
 
 template<class Derived,class Base> ULONG WINAPI Child<Derived,Base>::AddRef() {

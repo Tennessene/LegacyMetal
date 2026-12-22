@@ -706,7 +706,8 @@ static bool wantsTexture(DWORD op,DWORD a,DWORD b,DWORD c) {
     return op>D3DTOP_DISABLE && ((used&1 && is(a)) || (used&2 && is(b)) || (used&4 && is(c)) ||
                                  op==D3DTOP_BLENDTEXTUREALPHA || op==D3DTOP_BLENDTEXTUREALPHAPM);
 }
-bool Device::fill(GpuDraw &d,const Inline &given) {
+// Without a picture only the vertex side counts, and it does not matter whether the place is visible.
+bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
     for (auto &e : drawing.declaration->elements) {
         if (e.Usage==D3DDECLUSAGE_POSITIONT) d.fixed.flags|=GPU_PRETRANSFORMED;
         auto &s=drawing.streams[e.Stream];
@@ -734,9 +735,9 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
     RECT area={LONG(v.X),LONG(v.Y),LONG(v.X+v.Width),LONG(v.Y+v.Height)}, whole=target->bounds();
     for (auto o : {others[0],others[1],others[2],depth}) {
         RECT size;
-        if (o && !IntersectRect(&whole,&whole,&(size=o->bounds()))) return false;
+        if (shown && o && !IntersectRect(&whole,&whole,&(size=o->bounds()))) return false;
     }
-    if (!IntersectRect(&area,&area,&whole) || (states[D3DRS_SCISSORTESTENABLE] && !IntersectRect(&area,&area,&scissor))) return false;
+    if (shown && (!IntersectRect(&area,&area,&whole) || (states[D3DRS_SCISSORTESTENABLE] && !IntersectRect(&area,&area,&scissor)))) return false;
     d.scissor=boxOf(area);
     memcpy(&c.pointSize,&states[D3DRS_POINTSIZE],4);
 
@@ -958,6 +959,131 @@ void Device::traceDraw(const GpuDraw &d,bool visible) {
     std::fprintf(stderr,"trace %.2f count=%u first=%u base=%d viewport=%.0f,%.0f,%.0fx%.0f,%g-%g %s\n",(GetTickCount()-began)/1000.,d.count,d.first,d.base,
                  d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.viewport[4],d.viewport[5],line);
 }
+void Device::sendState(const GpuDraw &d) {
+    // The Metal side has one set of shader constants, whoever wrote them last.
+    static Device *latest;
+    if (latest!=this) for (auto &c : drawing.constants) c.all();
+    latest=this;
+    if (d.fixed.flags & GPU_LIGHTING_USED) sendLighting(d);
+    if (d.vertexShader) sendConstants(0,drawing.vertex->program.constants);
+    if (d.pixelShader) sendConstants(1,drawing.pixel->program.constants);
+}
+static WORD halfOf(float f) {
+    DWORD d;
+    memcpy(&d,&f,4);
+    const WORD sign=d>>16&0x8000;
+    const float size=fabsf(f);
+    if (size!=size) return sign|0x7e00;
+    if (size>=65520) return sign|0x7c00;
+    if (size<6.103515625e-5f) return sign|WORD(size*16777216+0.5f);
+    d=(d & 0x7fffffff)+0x1000;
+    return sign|WORD((d>>13)-(112<<10));
+}
+// Four floats as an element of a vertex. Returns its size.
+static UINT storeElement(BYTE type,const float *v,BYTE *to) {
+    auto limited=[](float f,float low,float high) { return f>low ? f<high ? f : high : low; };
+    auto nearest=[](float f) { return LONG(floorf(f+0.5f)); };
+    if (type<=D3DDECLTYPE_FLOAT4) { memcpy(to,v,(type+1)*4); return (type+1)*4; }
+    if (type==D3DDECLTYPE_D3DCOLOR || type==D3DDECLTYPE_UBYTE4 || type==D3DDECLTYPE_UBYTE4N) {
+        static constexpr BYTE order[]={2,1,0,3};
+        for (int i=0;i<4;i++) to[type==D3DDECLTYPE_D3DCOLOR ? order[i] : i]=BYTE(nearest(type==D3DDECLTYPE_UBYTE4 ? limited(v[i],0,255) : limited(v[i],0,1)*255));
+        return 4;
+    }
+    if (type==D3DDECLTYPE_UDEC3 || type==D3DDECLTYPE_DEC3N) {
+        DWORD all=0;
+        for (int i=0;i<3;i++) all|=DWORD((type==D3DDECLTYPE_UDEC3 ? nearest(limited(v[i],0,1023)) : nearest(limited(v[i],-1,1)*511)) & 1023)<<(i*10);
+        memcpy(to,&all,4);
+        return 4;
+    }
+    const int count=type==D3DDECLTYPE_SHORT2 || type==D3DDECLTYPE_SHORT2N || type==D3DDECLTYPE_USHORT2N || type==D3DDECLTYPE_FLOAT16_2 ? 2 : 4;
+    for (int i=0;i<count;i++) {
+        const WORD one=type==D3DDECLTYPE_SHORT2 || type==D3DDECLTYPE_SHORT4 ? nearest(limited(v[i],-32768,32767)) :
+                       type==D3DDECLTYPE_SHORT2N || type==D3DDECLTYPE_SHORT4N ? nearest(limited(v[i],-1,1)*32767) :
+                       type==D3DDECLTYPE_USHORT2N || type==D3DDECLTYPE_USHORT4N ? nearest(limited(v[i],0,1)*65535) : halfOf(v[i]);
+        memcpy(to+i*2,&one,2);
+    }
+    return count*2;
+}
+static UINT elementSize(BYTE type) {
+    static constexpr BYTE sizes[]={4,8,12,16,4,4,4,8,4,4,8,4,8,4,4,4,8};
+    return type<sizeof sizes ? sizes[type] : 0;
+}
+// Vertices go through the vertex side and into a buffer of the program.
+HRESULT WINAPI Device::ProcessVertices(UINT first,UINT at,UINT count,IDirect3DVertexBuffer9 *to,IDirect3DVertexDeclaration9 *layout,DWORD flags) {
+    auto b=static_cast<VertexBuffer *>(to);
+    if (!b || b->locks || !drawing.declaration || (flags & ~DWORD(D3DPV_DONOTCOPYDATA)) || (!layout && !b->desc.FVF)) return D3DERR_INVALIDCALL;
+    const auto elements=layout ? static_cast<Declaration *>(layout)->elements : elementsOf(b->desc.FVF);
+    UINT stride=0;
+    for (auto &e : elements) {
+        if (e.Stream) return D3DERR_INVALIDCALL;
+        stride=std::max<UINT>(stride,e.Offset+elementSize(e.Type));
+    }
+    if (!stride || uint64_t(at+uint64_t(count))*stride>b->desc.Size) return D3DERR_INVALIDCALL;
+    if (!count) return D3D_OK;
+    GpuProcess p{};
+    auto &d=p.draw;
+    d.primitive=D3DPT_POINTLIST;
+    d.copies=1;
+    // A pixel shader has no say here.
+    PixelShader *pixel=drawing.pixel;
+    drawing.pixel=nullptr;
+    const bool usable=fill(d,{},false);
+    drawing.pixel=pixel;
+    if (!usable) return D3DERR_INVALIDCALL;
+    d.fixed.flags&=~(GPU_FLAT|7u<<GPU_PLANES);
+    memset(d.fixed.color,0,sizeof d.fixed.color); // One set of code for all pixel states
+    memset(d.fixed.alpha,0,sizeof d.fixed.alpha);
+    d.fixed.alphaTest=0;
+    // The second color carries the fog in its alpha.
+    const bool fog=states[D3DRS_FOGENABLE] && !states[D3DRS_FOGTABLEMODE] && (d.vertexShader || states[D3DRS_FOGVERTEXMODE]);
+    struct Part { UINT offset; BYTE type; uint32_t output; bool place; int fog; };
+    std::vector<Part> parts;
+    auto output=[&](uint32_t usage) {
+        for (uint32_t i=0;i<p.outputs;i++) if (p.usages[i]==usage) return int(i);
+        if (p.outputs==GPU_OUTPUTS) return -1;
+        p.usages[p.outputs]=usage;
+        return int(p.outputs++);
+    };
+    const bool keep=(flags & D3DPV_DONOTCOPYDATA) && !d.vertexShader;
+    for (auto &e : elements) {
+        uint32_t usage=e.Usage;
+        const uint32_t index=e.UsageIndex;
+        if (usage==D3DDECLUSAGE_POSITIONT) usage=D3DDECLUSAGE_POSITION;
+        const bool color=usage==D3DDECLUSAGE_COLOR && index<2, coordinate=usage==D3DDECLUSAGE_TEXCOORD && index<8;
+        // The fixed pipeline makes no other values. What it does not change can stay out.
+        if (!d.vertexShader && !(color || coordinate || (!index && (usage==D3DDECLUSAGE_POSITION || usage==D3DDECLUSAGE_PSIZE || usage==D3DDECLUSAGE_FOG)))) continue;
+        if (keep && ((color && !(d.fixed.flags & GPU_LIT) && !(index && fog)) || (coordinate && !(d.fixed.coord[index]>>GPU_COORD_SOURCE)) ||
+                     (usage==D3DDECLUSAGE_PSIZE && !(d.fixed.flags & GPU_POINT_SCALE)))) continue;
+        const int from=output(usage|index<<8), dark=color && index && fog ? output(D3DDECLUSAGE_FOG) : -1;
+        if (from<0) { missing("more than 16 processed values"); break; }
+        parts.push_back({e.Offset,e.Type,uint32_t(from),usage==D3DDECLUSAGE_POSITION && !index,dark});
+    }
+    if (parts.empty()) return D3D_OK;
+    sendState(d);
+    const float width=viewport.Width/2.f, height=viewport.Height/2.f, deep=viewport.MaxZ-viewport.MinZ;
+    std::vector<float> rows;
+    for (UINT done=0;done<count;done+=d.count) {
+        d.first=first+done;
+        d.count=std::min(count-done,1u<<16);
+        if (!host.process(p,rows)) return D3DERR_DRIVERINTERNALERROR;
+        for (UINT i=0;i<d.count;i++) for (auto &part : parts) {
+            const float *from=rows.data()+(size_t(i)*p.outputs+part.output)*4;
+            float v[4];
+            memcpy(v,from,16);
+            if (part.place) {
+                const float w=v[3]!=0 ? 1/v[3] : 1;
+                v[0]=viewport.X+(v[0]*w+1)*width;
+                v[1]=viewport.Y+(1-v[1]*w)*height;
+                v[2]=(d.fixed.flags & GPU_PRETRANSFORMED) ? v[2]*w : viewport.MinZ+v[2]*w*deep;
+                v[3]=w;
+            }
+            if (part.fog>=0) v[3]=rows[(size_t(i)*p.outputs+part.fog)*4];
+            storeElement(part.type,v,b->bytes.data()+size_t(at+done+i)*stride+part.offset);
+        }
+    }
+    host.write(b->id,at*stride,b->bytes.data()+at*stride,count*stride,0);
+    return D3D_OK;
+}
 HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT indexSize,const Inline &given) {
     if (DWORD(type)<D3DPT_POINTLIST || DWORD(type)>D3DPT_TRIANGLEFAN || !drawing.declaration || drawing.declaration->elements.empty())
         return D3DERR_INVALIDCALL;
@@ -983,13 +1109,7 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     const bool visible=viewport.Width && viewport.Height && fill(d,given);
     if (host.trace) traceDraw(d,visible);
     if (!visible) return D3D_OK;
-    // The Metal side has one set of shader constants, whoever wrote them last.
-    static Device *latest;
-    if (latest!=this) for (auto &c : drawing.constants) c.all();
-    latest=this;
-    if (d.fixed.flags & GPU_LIGHTING_USED) sendLighting(d);
-    if (d.vertexShader) sendConstants(0,drawing.vertex->program.constants);
-    if (d.pixelShader) sendConstants(1,drawing.pixel->program.constants);
+    sendState(d);
     auto to=host.add<GpuDraw>(GPU_DRAW,d.vertexBytes+d.inlineIndexBytes);
     d.head=to->head;
     *to=d;

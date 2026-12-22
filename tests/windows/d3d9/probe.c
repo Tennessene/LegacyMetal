@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <d3d9.h>
 #include <d3dcommon.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -604,6 +605,7 @@ static int starts_full(IDirect3D9 *d3d) {
 #include "depth.h"
 #include "solid.h"
 #include "light.h"
+#include "vertices.h"
 static IDirect3D9 *device_parent;
 #include "shadow.h"
 #include "rest.h"
