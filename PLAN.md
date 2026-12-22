@@ -97,6 +97,17 @@ Track each row independently on stock Wine, CrossOver and Schnitzel's own Wine e
 
 DirectX release numbers do not map one-to-one to DLLs or interface versions. DirectX 1 starts with DirectDraw. Early Direct3D comes through legacy interfaces. Do not invent d3d1 through d3d7 DLLs or claim complete coverage from a handful of working games.
 
+### Direct3D 9 notes from TrackMania Nations Forever
+
+The Schnitzel project observed these on December 21, 2026. They come from its DXVK log and have not been checked with LegacyMetal. TrackMania is a candidate first game for Stage 2. Compare against WineD3D, which Schnitzel now uses for it after DXVK 1.10.3 on MoltenVK hung the GPU.
+
+- It is 32-bit and imports d3d9.dll and d3dx9_30.dll. It queries for IDirect3D9Ex and continues without it. It probes the NVHS FOURCC format, where unsupported is a valid answer.
+- It creates a windowed 640×480 device with a 0×0 back buffer, meaning the window's size. It then resets to fullscreen A8R8G8B8 with an automatic D24S8 depth buffer, and resets again on changes.
+- It can request a fullscreen size the display lacks, such as 2560×1664 on a 1470×956 desktop. Its window passed through sizes as small as 160×31. Reset and resize must survive both.
+- It sets MULTISAMPLEANTIALIAS and CLIPPING render states.
+- Test textured drawing with every pixel shader version early. A translation path there lost one sampler, so text vanished while untextured tests passed. Write independent tests, since the Schnitzel example is GPL-3.0.
+- Rule out sound before judging speed. 32-bit x87 mixers in dsound.dll or wrap_oal.dll can take a whole core under Rosetta. Two `ps -M -p` samples a few seconds apart show the load per thread without pausing the game.
+
 ## Schnitzel compatibility
 
 Treat [Schnitzel](https://github.com/Tennessene/Schnitzel) as a supported launcher from stage 0. Use the same Metal backend. Record the app revision, engine release and resolved graphics selection for each test. A Pfanne is Schnitzel's per-game Wine environment. Use a disposable one and launch through the app so its setup logic runs.
