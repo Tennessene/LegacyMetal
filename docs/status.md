@@ -1,3 +1,11 @@
+# Session 53
+
+- [Controls inside a game window](compatibility.md#windows-over-the-picture) are visible now, several desktop locks work, and programs can start fullscreen from a maximized window.
+- Found and fixed a dropped picture. After a pause with window changes, macOS did not show the next pictures, on CrossOver and stock Wine alike. The host now repeats the last picture until it is confirmed.
+- Message boxes over a fullscreen picture appear in front of it. The primary is lost while one is active, as with Wine's DirectDraw.
+- Passed `make test hosts test-ddraw` and all suites on the three engines. Four games match exactly.
+- Left in Stage 1 are GDI drawing into a fullscreen window, restoring from the AppKit thread and older macOS, and a comparison with real Windows.
+
 # Session 52
 
 - FreakOut and Outpost are the [first real games on DirectDraw 7](compatibility.md#freakout-and-outpost). Both run on CrossOver, stock Wine and Schnitzel's engine without changes for them.
@@ -102,11 +110,11 @@ Direct screen writes skip the display refresh through bridge v8. The notes below
 - [Bounded uploads](compatibility.md#bounded-source-uploads) from session 36 still copy the full source after GDI writes and flips. Improve this only if a game profile shows the cost. A game that writes outside its locked rectangle could show stale pixels.
 - System-memory queries remain unsupported.
 - Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
-- The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
+- The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Only the default adapter is exposed. The host supports one active window.
-- Desktop primary locks require a client-contained rectangle. Conversion to indexed destinations remains open.
+- Conversion to indexed destinations remains open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
-- Rebuild the PE and host together for bridge v8. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
+- Rebuild the PE and host together for bridge v9. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
 
 ## Next game test
 

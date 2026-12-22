@@ -433,3 +433,14 @@ Found while reviewing the method list. The [probes failed first](logs/stage1-aud
 - Raster operations work on the desktop primary.
 
 Visible runs verified 93 full presentations and 30 partial updates each on [x86](logs/stage1-audit/ddraw-i386.log) and [x64](logs/stage1-audit/ddraw-x86_64.log). Hidden, activation, [Schnitzel engine](logs/stage1-audit/schnitzel-i386.log) and [stock Wine](logs/stage1-audit/stock-i386.log) runs passed. On the same build StarCraft matched 8121 pictures and Cave Story 230.
+
+## Windows over the picture
+
+- A button in a clipped game window was hidden under the picture. It is [visible](logs/windows/child-button.png) now on CrossOver, stock Wine and Schnitzel's engine, checked by eye. The probes check the shape sent to the host while a child is clipped, moved and removed.
+- A message box over a fullscreen picture is a window of its own in front of the game. While it was active, LegacyMetal refused 307 of 391 pictures and Wine's DirectDraw 272 of 364, both with DDERR_SURFACELOST.
+- The desktop primary takes several separate locks, including one that reaches outside the window.
+- A window that was maximized covers the monitor in fullscreen and returns maximized to its exact place.
+
+After the maximize step the next picture [never reached the display](logs/windows/pause-before.log), in 5 of 5 repeats on stock Wine and also on CrossOver. No window state explained it. Repeating the last picture until macOS confirms one fixed it on both. This adds one or two refreshes to the first picture after half a second without one.
+
+Visible runs verified 93 full presentations and 39 partial updates each on [x86](logs/windows/ddraw-i386.log) and [x64](logs/windows/ddraw-x86_64.log). Hidden, activation, [Schnitzel engine](logs/windows/schnitzel-i386.log) and [stock Wine](logs/windows/stock-i386.log) runs passed. The [games](logs/windows/games.log) matched 9060 pictures. Cave Story missed its quit key once in eight runs and exited in the other seven.

@@ -20,7 +20,7 @@ What Stage 1 covers after the review in session 52. "Works" means implemented an
 
 | Methods | State |
 | --- | --- |
-| Lock, Unlock | Works, with up to 16 separate rectangles. The desktop primary allows one lock |
+| Lock, Unlock | Works, with up to 16 separate rectangles, also on the desktop primary |
 | Blt | Works for copies, scaling, fills, mirrors, keys, 16 raster operations and all RGB formats. Rotation, alpha, pattern operations and copies to indexed surfaces are refused |
 | BltFast | Works |
 | Flip, GetFlipStatus, GetAttachedSurface, EnumAttachedSurfaces | Works for up to eight back buffers, targets and intervals |
@@ -34,8 +34,6 @@ What Stage 1 covers after the review in session 52. "Works" means implemented an
 
 ## Still open in Stage 1
 
-- Several locks on the desktop primary.
-- Child windows and overlapping windows inside a clipped client.
-- Dialogs and other GDI drawing over a fullscreen picture.
+- GDI drawing straight into the window of a fullscreen picture. Dialogs work.
 - Restoring a window from the AppKit thread, and older macOS releases.
 - A comparison of pixels and results with real Windows.

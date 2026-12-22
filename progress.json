@@ -1,74 +1,74 @@
 {
   "schema": 1,
-  "session": "Session 52 ran the first DirectDraw 7 games, FreakOut and Outpost, on CrossOver, stock Wine and Schnitzel's engine. A review of every DirectDraw method added classic display modes, COM creation and video memory reports.",
+  "session": "Session 53 made controls inside a game window visible, allowed several desktop locks and maximized windows, and fixed pictures that macOS dropped after a pause. All suites pass on three engines.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:09:24+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T14:31:58+00:00"
+      "recorded": "2026-12-22T15:08:23+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T14:31:58+00:00"
+      "recorded": "2026-12-22T15:03:58+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:08:12+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:08:12+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:08:12+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:08:12+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:08:12+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:08:12+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T14:35:26+00:00"
+      "recorded": "2026-12-22T15:08:12+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T14:32:14+00:00"
+      "recorded": "2026-12-22T15:04:15+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T14:34:26+00:00"
+      "recorded": "2026-12-22T15:06:14+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T14:36:20+00:00"
+      "recorded": "2026-12-22T15:09:23+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T14:32:11+00:00"
+      "recorded": "2026-12-22T15:04:12+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T14:32:07+00:00"
+      "recorded": "2026-12-22T15:04:08+00:00"
     },
     "stock-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T14:33:05+00:00"
+      "recorded": "2026-12-22T15:04:46+00:00"
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-22T14:33:54+00:00"
+      "recorded": "2026-12-22T15:10:19+00:00"
     }
   },
   "milestones": [
@@ -347,7 +347,9 @@
         },
         {
           "name": "Rectangular locks and lock modes",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/windows/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Overlapping XRGB32 offscreen copies",
@@ -369,7 +371,9 @@
         },
         {
           "name": "Region and destination clipping",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/windows/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Source and destination color keys",
@@ -446,7 +450,7 @@
         {
           "name": "Loss and restore",
           "state": "partial",
-          "evidence": "docs/logs/refresh/ddraw-i386.log",
+          "evidence": "docs/logs/windows/ddraw-i386.log",
           "check": "ddraw-i386"
         },
         {
@@ -469,7 +473,9 @@
         },
         {
           "name": "GDI interoperability",
-          "state": "partial"
+          "state": "partial",
+          "evidence": "docs/logs/windows/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "CPU and GPU content versions",
@@ -767,6 +773,12 @@
           "name": "Classic display modes, COM creation and video memory reports",
           "state": "done",
           "evidence": "docs/logs/stage1-audit/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Confirm pictures on the display after a pause",
+          "state": "done",
+          "evidence": "docs/logs/windows/ddraw-i386.log",
           "check": "ddraw-i386"
         }
       ]

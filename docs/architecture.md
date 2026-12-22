@@ -207,7 +207,7 @@ Each device and surface object contains one view per newer COM version. A view s
 
 Flips with DDFLIP_NOVSYNC do not follow the refresh. Lock and blit flags that only describe intent or waiting are accepted, because copies finish before the call returns. MULTITHREADED is accepted because it concerns Direct3D calls. The runtime itself still expects one calling thread.
 
-Mode tests and overlays are logged as unsupported. Texture priority and level of detail return DDERR_INVALIDOBJECT until textures exist. A surface with its own storage holds up to 16 locks on separate rectangles. Versions 1 to 3 release one by its pointer, versions 4 and 7 by its rectangle. A sole lock needs no name. A visible surface shows its changes once, after the last lock ends. The desktop primary still has one lock, because it uses one staging buffer.
+Mode tests and overlays are logged as unsupported. Texture priority and level of detail return DDERR_INVALIDOBJECT until textures exist. A surface with its own storage holds up to 16 locks on separate rectangles. Versions 1 to 3 release one by its pointer, versions 4 and 7 by its rectangle. A sole lock needs no name. A visible surface shows its changes once, after the last lock ends. Each lock on the desktop primary has its own staging buffer.
 
 ### Program memory
 
@@ -229,4 +229,8 @@ CrossOver and Schnitzel's engine export macdrv_functions, a table that hands out
 
 The view passes mouse events through to Wine. It is aligned with the bottom of the content area, because Wine draws a menu bar above the client. All AppKit work runs on the main thread with a two second limit.
 
-macOS did not show the first two pictures of a new layer in this setup. The host therefore shows black until one picture is confirmed on the display. Later size changes wait for a display refresh. Runners with the table keep their previous path.
+macOS did not show the first two pictures of a new layer in this setup. The host therefore shows black until one picture is confirmed on the display. The same can happen in any view after a pause in which the window changed. When half a second passes without a picture, the host first repeats the last one until it is confirmed. Later size changes wait for a display refresh. Runners with the table keep their previous path.
+
+### Controls inside the picture
+
+The Metal view covers everything Wine draws in the client. With WS_CLIPCHILDREN, DirectDraw must leave child windows alone. The PE computes the client area without its visible direct children and sends it as LM_SHAPE, new in bridge version 9, whenever it changes. The host sets a mask on the layer, so Wine's own drawing shows through. Pixels in the drawable stay complete. More than 256 parts, or an exclusive display mode, show the whole picture. Dialogs are separate macOS windows and need nothing.
