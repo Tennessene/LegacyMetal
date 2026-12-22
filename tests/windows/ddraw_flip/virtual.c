@@ -375,6 +375,34 @@ static int mode_change(HWND win,IDirectDraw *dd) {
     return 1;
 }
 
+// Writes through several locks on the visible surface reach the display once, together.
+static int locked_parts(IDirectDraw *dd) {
+    OK(IDirectDraw_SetDisplayMode(dd,384,288,32));
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS},a={.dwSize=sizeof a},b=a,c=a;
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE;
+    IDirectDrawSurface *front=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0x315273};
+    OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    RECT one={0,0,8,8},two={100,50,108,58},read={200,0,208,8};
+    OK(IDirectDrawSurface_Lock(front,&one,&a,DDLOCK_WAIT,NULL));
+    OK(IDirectDrawSurface_Lock(front,&two,&b,DDLOCK_WAIT,NULL));
+    OK(IDirectDrawSurface_Lock(front,&read,&c,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    for (int y=0;y<8;y++) for (int x=0;x<8;x++) {
+        ((DWORD *)((BYTE *)a.lpSurface+y*a.lPitch))[x]=0x7391b5;
+        ((DWORD *)((BYTE *)b.lpSurface+y*b.lPitch))[x]=0xb59173;
+    }
+    OK(IDirectDrawSurface_Unlock(front,a.lpSurface));
+    OK(IDirectDrawSurface_Unlock(front,b.lpSurface));
+    CHECK(*(DWORD *)c.lpSurface==0x315273);
+    CHECK(IDirectDraw_SetDisplayMode(dd,400,300,16)==DDERR_SURFACEBUSY);
+    puts("last lock released");
+    OK(IDirectDrawSurface_Unlock(front,c.lpSurface));
+    CHECK(IDirectDrawSurface_Release(front)==0);
+    puts("PASS several primary locks shown together");
+    return 1;
+}
+
 int test_virtual(HWND win,IDirectDraw *dd) {
     RECT before,after;
     CHECK(GetWindowRect(win,&before));
@@ -388,6 +416,7 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     CHECK(test_fullscreen7(dd));
     CHECK(startup(win,dd));
     CHECK(mode_change(win,dd));
+    CHECK(locked_parts(dd));
     CHECK(indexed(win,dd));
     IDirectDraw2 *two=NULL;
     OK(IDirectDraw_QueryInterface(dd,&IID_IDirectDraw2,(void **)&two));

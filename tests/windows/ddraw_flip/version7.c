@@ -86,6 +86,19 @@ static int offscreen7(IDirectDraw7 *dd) {
     }
     OK(IDirectDrawSurface7_Unlock(b,NULL));
 
+    // Version 4 and 7 name each lock by its rectangle.
+    RECT left={0,0,4,4},right={8,0,12,4},same=left,wrong={0,0,4,5};
+    DDSURFACEDESC2 m={.dwSize=sizeof m};
+    OK(IDirectDrawSurface7_Lock(a,&left,&l,DDLOCK_READONLY,NULL));
+    OK(IDirectDrawSurface7_Lock(a,&right,&m,DDLOCK_READONLY,NULL));
+    CHECK((BYTE *)m.lpSurface==(BYTE *)l.lpSurface+32);
+    CHECK(IDirectDrawSurface7_Unlock(a,NULL)==DDERR_INVALIDRECT);
+    CHECK(IDirectDrawSurface7_Unlock(a,&wrong)==DDERR_INVALIDRECT);
+    OK(IDirectDrawSurface7_Unlock(a,&same));
+    CHECK(IDirectDrawSurface7_Lock(a,&right,&m,DDLOCK_READONLY,NULL)==DDERR_SURFACEBUSY);
+    OK(IDirectDrawSurface7_Unlock(a,&right));
+    CHECK(IDirectDrawSurface7_Unlock(a,&right)==DDERR_NOTLOCKED);
+
     // Older interfaces of the same surface see the same pixels.
     IDirectDrawSurface *one=NULL;
     OK(IDirectDrawSurface7_QueryInterface(b,&IID_IDirectDrawSurface,(void **)&one));

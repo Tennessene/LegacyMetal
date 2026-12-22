@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstddef>
+#include <iterator>
 #include <type_traits>
 #include "../../bridge/frame.h"
 #include "../../bridge/unix.h"
@@ -565,7 +566,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     Surface *following=nullptr, **link=nullptr;
     SurfacePixels *pixels;
     bool busy() const { return pixels->owner!=nullptr; }
-    void *locked = nullptr;
+    // Rectangles held by the program. They never overlap, so each has its own pointer.
+    struct Held { void *bits; RECT area; bool writable; };
+    Held held[16];
+    DWORD locks = 0;
     Surface *clientBitmap = nullptr;
     HDC dc = nullptr;
     // The ring owns its members collectively. Attachment links never AddRef each other.
@@ -675,30 +679,53 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         // There is no system lock to skip.
         if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY|DDLOCK_NOSYSLOCK)))
             REJECT("Lock flags",flags);
-        if (busy()) return DDERR_SURFACEBUSY;
+        // More locks can join this surface's own ones. The desktop primary has one buffer.
+        if (busy() && (pixels->owner!=this || !locks || !pixels->frame)) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
+        Held next{nullptr,rect ? *rect : bounds(),!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY)};
         if (!pixels->frame) {
             hr=lockPrimary(rect,out,flags);
-            if (SUCCEEDED(hr)) pixels->owner=this;
-            return hr;
+            if (FAILED(hr)) return hr;
+            next.bits=out->lpSurface;
+        } else {
+            if (!contains(next.area)) return DDERR_INVALIDRECT;
+            RECT overlap;
+            for (DWORD i=0;i<locks;i++)
+                if (IntersectRect(&overlap,&held[i].area,&next.area)) return DDERR_SURFACEBUSY;
+            if (locks==std::size(held)) {
+                static LONG seen;
+                if (!InterlockedExchange(&seen,1)) std::fprintf(stderr,"LegacyMetal too many locks on one surface\n");
+                return DDERR_SURFACEBUSY;
+            }
+            // The caller may only write inside the rectangle it locked.
+            if (next.writable) dirty(next.area);
+            next.bits=pixel<BYTE>(next.area.left*pixel_bytes(pixels->frame->format),next.area.top);
+            out->lpSurface=next.bits;
+            out->dwFlags |= DDSD_LPSURFACE;
         }
-        if (rect && !contains(*rect)) return DDERR_INVALIDRECT;
-        writable=!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY);
-        // The caller may only write inside the rectangle it locked.
-        if (writable) dirty(rect ? *rect : bounds());
+        held[locks++]=next;
         pixels->owner=this;
-        locked = pixels->frame+1;
-        if (rect) locked = pixel<BYTE>(rect->left*pixel_bytes(pixels->frame->format),rect->top);
-        out->lpSurface = locked;
-        out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
     }
+    // Versions 1 to 3 name a lock by its pointer. A single lock needs no name.
     HRESULT WINAPI Unlock(void *ptr) override {
-        if (!locked) return DDERR_NOTLOCKED;
-        if (ptr && ptr != locked) return DDERR_INVALIDPARAMS;
-        locked = nullptr;
-        pixels->owner=nullptr;
+        if (!locks) return DDERR_NOTLOCKED;
+        if (!ptr && locks==1) return unlock(0);
+        for (DWORD i=0;i<locks;i++) if (held[i].bits==ptr) return unlock(i);
+        return DDERR_INVALIDPARAMS;
+    }
+    // Versions 4 and 7 name it by its rectangle.
+    HRESULT unlockArea(const RECT *area) {
+        if (!locks) return DDERR_NOTLOCKED;
+        if (locks==1) return unlock(0);
+        for (DWORD i=0;area && i<locks;i++) if (EqualRect(&held[i].area,area)) return unlock(i);
+        return DDERR_INVALIDRECT;
+    }
+    HRESULT unlock(DWORD index) {
+        const bool writable=held[index].writable;
+        held[index]=held[--locks];
+        if (!locks) pixels->owner=nullptr;
         if (desktop) {
             const bool shown=!IsRectEmpty(&desktopClient);
             if (writable) copyDesktop(false);
@@ -706,7 +733,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (!shown) return DD_OK;
         }
         if (!pixels->frame && writable) return flushPrimary(reinterpret_cast<Frame *>(staging.get()));
-        return writable || pendingPalette ? publish() : DD_OK;
+        return writable || pending ? publish() : DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
         if (value) value->AddRef();
@@ -1102,7 +1129,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     std::unique_ptr<BYTE[]> staging;
     DWORD capacity = 0;
-    bool writable = false;
 
     HRESULT clientBounds(RECT &client) {
         // Without a clipper DirectDraw writes to the desktop at the given position. Only
@@ -1143,7 +1169,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         const DWORD width=area.right-area.left, height=area.bottom-area.top;
         desktop.reset(new(std::nothrow) BYTE[width*height*4]());
         if (!desktop) return DDERR_OUTOFMEMORY;
-        writable=!(flags&DDLOCK_READONLY);
         desktopArea=area;
         desktopClient=visible;
         if (!IsRectEmpty(&visible)) {
@@ -1157,7 +1182,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             copyDesktop(true);
         }
         out->lPitch=width*4;
-        out->lpSurface=locked=desktop.get();
+        out->lpSurface=desktop.get();
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
     }
@@ -1186,9 +1211,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             hr = submit(f,client);
             if (FAILED(hr)) return hr;
         }
-        writable = !(flags&DDLOCK_READONLY);
         out->lPitch = f->pitch;
-        out->lpSurface = locked = f+1;
+        out->lpSurface = f+1;
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
     }
@@ -1209,12 +1233,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     // A logical display owns native pixels. The application window remains the
     // presentation target and the host desktop mode is never changed.
-    bool pendingPalette=false, published=false;
+    bool pending=false, published=false;
     HRESULT publish(HRESULT hr=DD_OK,bool flip=false) {
         if (FAILED(hr) || draw->primary!=this || !pixels->frame) return hr;
         if (surfaceLost()) return DDERR_SURFACELOST;
-        if (locked || dc) {
-            pendingPalette=true;
+        if (locks || dc) {
+            pending=true; // The last Unlock or ReleaseDC shows it.
             return DD_OK;
         }
         if (indexed() && !palette) return DD_OK;
@@ -1229,7 +1253,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             hr=snapshotPalette();
             if (FAILED(hr)) return hr;
         }
-        pendingPalette=false;
+        pending=false;
         pixels->frame->keys={};
         pixels->frame->op=LM_BLIT;
         pixels->frame->paced=flip;
@@ -1344,7 +1368,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     bool chainBusy() const {
         auto member=this;
         do {
-            if (member->locked || member->dc) return true;
+            if (member->locks || member->dc) return true;
             member=member->next;
         } while (member && member!=this);
         return false;

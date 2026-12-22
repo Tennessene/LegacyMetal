@@ -10,8 +10,62 @@
 
 static DWORD *row(const DDSURFACEDESC *l,int y) { return (DWORD *)((BYTE *)l->lpSurface+y*l->lPitch); }
 
+// Separate rectangles of one surface can be locked together and released in any order.
+static int several_locks(IDirectDraw *dd) {
+    enum { W=16, H=12 };
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT,.dwWidth=W,.dwHeight=H};
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    IDirectDrawSurface *s=NULL,*twin=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&s,NULL));
+    OK(IDirectDraw_DuplicateSurface(dd,s,&twin));
+    DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0x99};
+    OK(IDirectDrawSurface_Blt(s,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    // Neighbors may touch. The third sits apart from both.
+    RECT r[3]={{1,1,5,4},{5,1,9,4},{2,6,12,11}},over={4,3,6,7},outside={10,1,W+1,3};
+    DDSURFACEDESC l[3],x={.dwSize=sizeof x};
+    for (int i=0;i<3;i++) {
+        l[i]=(DDSURFACEDESC){.dwSize=sizeof x};
+        OK(IDirectDrawSurface_Lock(s,&r[i],&l[i],DDLOCK_WAIT,NULL));
+    }
+    CHECK(l[1].lpSurface==(BYTE *)l[0].lpSurface+16);
+    CHECK(IDirectDrawSurface_Lock(s,&over,&x,0,NULL)==DDERR_SURFACEBUSY);
+    CHECK(IDirectDrawSurface_Lock(s,NULL,&x,0,NULL)==DDERR_SURFACEBUSY);
+    CHECK(IDirectDrawSurface_Lock(s,&outside,&x,0,NULL)==DDERR_INVALIDRECT);
+    RECT corner={14,0,16,1};
+    CHECK(IDirectDrawSurface_Lock(twin,&corner,&x,0,NULL)==DDERR_SURFACEBUSY);
+    HDC dc=NULL;
+    CHECK(IDirectDrawSurface_GetDC(s,&dc)==DDERR_SURFACEBUSY && !dc);
+    // Several locks need to be told apart.
+    CHECK(IDirectDrawSurface_Unlock(s,NULL)==DDERR_INVALIDPARAMS);
+    CHECK(IDirectDrawSurface_Unlock(s,(BYTE *)l[0].lpSurface+4)==DDERR_INVALIDPARAMS);
+    for (int i=0;i<3;i++)
+        for (int v=0;v<r[i].bottom-r[i].top;v++) for (int u=0;u<r[i].right-r[i].left;u++) row(&l[i],v)[u]=(i+1)<<16|v<<8|u;
+    OK(IDirectDrawSurface_Unlock(s,l[1].lpSurface));
+    CHECK(IDirectDrawSurface_Unlock(s,l[1].lpSurface)==DDERR_INVALIDPARAMS);
+    CHECK(IDirectDrawSurface_Blt(s,NULL,NULL,NULL,DDBLT_COLORFILL,&fx)==DDERR_SURFACEBUSY);
+    // A released rectangle is free again while the others stay held.
+    OK(IDirectDrawSurface_Lock(s,&r[1],&x,DDLOCK_READONLY,NULL));
+    CHECK(*row(&x,2)==(2<<16|2<<8));
+    OK(IDirectDrawSurface_Unlock(s,x.lpSurface));
+    OK(IDirectDrawSurface_Unlock(s,l[0].lpSurface));
+    OK(IDirectDrawSurface_Unlock(s,NULL)); // Only one is left.
+    CHECK(IDirectDrawSurface_Unlock(s,NULL)==DDERR_NOTLOCKED);
+    OK(IDirectDrawSurface_Lock(twin,NULL,&x,DDLOCK_READONLY,NULL));
+    for (int v=0;v<H;v++) for (int u=0;u<W;u++) {
+        DWORD expected=0x99;
+        for (int i=0;i<3;i++) if (PtInRect(&r[i],(POINT){u,v})) expected=(i+1)<<16|(v-r[i].top)<<8|(u-r[i].left);
+        CHECK(row(&x,v)[u]==expected);
+    }
+    OK(IDirectDrawSurface_Unlock(twin,NULL));
+    IDirectDrawSurface_Release(twin);
+    CHECK(IDirectDrawSurface_Release(s)==0);
+    puts("PASS several locks on one surface");
+    return 1;
+}
+
 // Creation options and blit effects that many games use.
 int test_effects(IDirectDraw *dd) {
+    CHECK(several_locks(dd));
     enum { W=7, H=5 };
     DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_CKSRCBLT|DDSD_BACKBUFFERCOUNT,.dwWidth=W,.dwHeight=H};
     d.ddsCaps.dwCaps=DDSCAPS_SYSTEMMEMORY; // No stated purpose

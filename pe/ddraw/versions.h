@@ -122,10 +122,9 @@ struct SurfaceView : I {
     HRESULT WINAPI SetOverlayPosition(LONG x,LONG y) override { return core->SetOverlayPosition(x,y); }
     HRESULT WINAPI SetPalette(IDirectDrawPalette *p) override { return core->SetPalette(p); }
     HRESULT WINAPI Unlock(UnlockArg arg) override {
-        // Versions 1 to 3 pass the locked pointer. Later ones pass the locked rectangle,
-        // which is redundant because a surface has at most one lock.
+        // Versions 1 to 3 pass the locked pointer. Later ones pass the locked rectangle.
         if constexpr (std::is_same_v<UnlockArg,void *>) return core->Unlock(arg);
-        else return core->Unlock(nullptr);
+        else return core->unlockArea(arg);
     }
     STUB(UpdateOverlay,RECT *,I *,RECT *,DWORD,DDOVERLAYFX *)
     HRESULT WINAPI UpdateOverlayDisplay(DWORD f) override { return core->UpdateOverlayDisplay(f); }

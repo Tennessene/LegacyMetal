@@ -53,17 +53,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=115
+        local targets=117
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=110
+            targets=112
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=86; fi
+        if [[ $label == ddraw-* ]]; then frames=88; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -109,6 +109,7 @@ run() {
     fi
     if [[ $label == ddraw-* || $label == async ]]; then
         grep -q 'PASS DirectDraw 4 and 7 devices' "$base/$label.log"
+        grep -q 'PASS several locks on one surface' "$base/$label.log"
         grep -q 'PASS mirrored blits, raster operations' "$base/$label.log"
         grep -q 'PASS desktop drawing and locks without a clipper' "$base/$label.log"
         test "$(grep -c 'PASS palette RGB 65 pixels' "$base/$label.log")" = 2
@@ -151,7 +152,7 @@ run() {
             restored=" first=ff352c23 first=ff352c23 first=ff352c23"
             grep -q 'PASS pointer confined to the logical mode' "$base/$label.log"
             grep -q 'PASS exclusive fullscreen flips and window restoration' "$base/$label.log"
-            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=26) exit 1}' "$base/$label.log"
+            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=28) exit 1}' "$base/$label.log"
             grep -q 'PASS cross-process loss, locked back buffer and foreground restoration' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi
@@ -177,6 +178,9 @@ run() {
         # A picture before the mode change, the same one restored and the next mode's first.
         test "$(awk -v full="$full" '$1==full && $5=="first=ffff00ff" && $6=="upload=240000" {seen=1} $1==full && seen && n<3 {n++; print $5 ":" $6}' "$base/$label.log" | paste -sd ' ' -)" = "first=ffff00ff:upload=240000 first=ffff00ff:upload=0 first=ff345678:upload=786432"
         grep -q 'PASS mode changes with an existing primary' "$base/$label.log"
+        # Two written parts and one read part give a single picture after the last Unlock.
+        test "$(awk -v full="$full" '/^PASS mode changes/ {on=1} /^PASS several primary/ {on=0} /^last lock/ {print "last"} on && $1==full {print $5 ":" $6}' "$base/$label.log" | paste -sd ' ' -)" = "first=ff315273:upload=442368 last first=ff7391b5:upload=87984"
+        grep -q 'PASS several primary locks shown together' "$base/$label.log"
         grep -q 'PASS virtual indexed primary' "$base/$label.log"
         grep -q 'PASS DirectDraw 2 shared logical mode, refresh and flags' "$base/$label.log"
         grep -q 'PASS virtual RGB modes' "$base/$label.log"
