@@ -5,6 +5,7 @@
 #import <QuartzCore/CADisplayLink.h>
 #import <AppKit/AppKit.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <QuartzCore/CAShapeLayer.h>
 
 API_AVAILABLE(macos(14.0))
 @interface LMViewReady : NSObject { BOOL sawRefresh; }
@@ -131,18 +132,17 @@ static LMView *addView(uint32_t hwnd) {
 // The content area also holds a menu bar above the client. Wine counts one unit per
 // point, or two in its high-resolution mode.
 #ifdef __x86_64__
-// macOS drops the first pictures of a new layer without showing them. A program may draw
-// only once, so show black until one picture is confirmed on the display.
-static void primeView(CAMetalLayer *fresh) {
+// macOS drops the first pictures of a new layer without showing them, and sometimes also
+// after a pause. A program may draw only once, so repeat the last picture, or black, until
+// one is confirmed on the display.
+static void primeView(CAMetalLayer *fresh, id<MTLTexture> last) {
+    CGSize size = fresh.drawableSize;
+    bool repeat = last && last.width==size.width && last.height==size.height && last.pixelFormat==fresh.pixelFormat;
+    if (repeat) fresh.framebufferOnly = NO;
     auto queue = [fresh.device newCommandQueue];
     for (int i = 0; queue && i < 10; i++) {
         auto drawable = [fresh nextDrawable];
         if (!drawable) return;
-        auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
-        pass.colorAttachments[0].texture = drawable.texture;
-        pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
-        pass.colorAttachments[0].clearColor = MTLClearColorMake(0,0,0,1);
         auto finished = dispatch_semaphore_create(0);
         __block bool visible = false;
         [drawable addPresentedHandler:^(id<MTLDrawable> d) {
@@ -150,7 +150,18 @@ static void primeView(CAMetalLayer *fresh) {
             dispatch_semaphore_signal(finished);
         }];
         auto commands = [queue commandBuffer];
-        [[commands renderCommandEncoderWithDescriptor:pass] endEncoding];
+        if (repeat) {
+            auto blit = [commands blitCommandEncoder];
+            [blit copyFromTexture:last toTexture:drawable.texture];
+            [blit endEncoding];
+        } else {
+            auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+            pass.colorAttachments[0].texture = drawable.texture;
+            pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+            pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+            pass.colorAttachments[0].clearColor = MTLClearColorMake(0,0,0,1);
+            [[commands renderCommandEncoderWithDescriptor:pass] endEncoding];
+        }
         [commands presentDrawable:drawable];
         [commands commit];
         if (!dispatch_semaphore_wait(finished, dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC/4)) && visible) return;
@@ -174,14 +185,49 @@ static void placeView(CGSize client, CAMetalLayer *placed) {
     commitView(placed,true);
     if (!target.primed) {
         target.primed = YES;
-        primeView(placed);
+        primeView(placed,nil);
     }
 #else
     (void)placed;
 #endif
 }
 
+// The parts of the client that show the picture. Elsewhere Wine's own drawing is visible,
+// such as a button inside a game window.
+static std::vector<Box> &shape = *new std::vector<Box>;
+static CGSize shapeSize;
+static bool shapeChanged;
+static void applyShape() {
+    shapeChanged = false;
+    CAMetalLayer *target = layer;
+    if (!target) return;
+    auto boxes = shape;
+    CGSize client = shapeSize;
+    onMain(^{
+        [CATransaction begin];
+        CATransaction.disableActions = YES;
+        CAShapeLayer *mask = nil;
+        if (!boxes.empty()) {
+            CGRect area = target.bounds;
+            CGFloat sx = area.size.width/client.width, sy = area.size.height/client.height;
+            CGMutablePathRef path = CGPathCreateMutable();
+            for (auto &b : boxes) {
+                CGFloat top = target.contentsAreFlipped ? b.y*sy : area.size.height-(b.y+b.height)*sy;
+                CGPathAddRect(path,nullptr,CGRectMake(b.x*sx,top,b.width*sx,b.height*sy));
+            }
+            mask = [CAShapeLayer layer];
+            mask.frame = area;
+            mask.path = path;
+            CGPathRelease(path);
+        }
+        target.mask = mask;
+        [CATransaction commit];
+        [CATransaction flush];
+    });
+}
+
 static void closeView() {
+    shapeChanged = !shape.empty(); // A new view needs it again.
     layer = nil;
     if (ownView) {
         LMView *old = ownView;

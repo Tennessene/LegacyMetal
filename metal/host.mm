@@ -6,6 +6,7 @@
 #include "../bridge/protocol.h"
 
 #include "../bridge/frame.h"
+#include <vector>
 #include "../bridge/macdrv.h"
 
 static id<MTLDevice> device;
@@ -50,6 +51,18 @@ static bool check() {
     return true;
 }
 
+// Any view can need its picture confirmed again after a pause.
+static void resumeView(id<MTLTexture> (^last)(void)) {
+#ifdef __x86_64__
+    static double previous;
+    double now = CACurrentMediaTime();
+    bool paused = view && previous && now-previous > 0.5;
+    previous = now;
+    if (paused) primeView(layer,last ? last() : nil);
+#else
+    (void)last;
+#endif
+}
 static void sizeDrawable(unsigned width, unsigned height) {
     CGSize size = CGSizeMake(width,height);
     if (CGSizeEqualToSize(size,layer.drawableSize)) return;
@@ -64,6 +77,7 @@ static bool present(Request *r) {
     unsigned w = r->width, h = r->height;
     if (!queue || !r->hwnd || !w || !h || w>4096 || h>4096) return false;
     if (!attachView(r->hwnd,device)) return false;
+    resumeView(nil);
     sizeDrawable(w,h);
     auto drawable = [layer nextDrawable];
     if (!drawable || drawable.texture.width != w || drawable.texture.height != h) return false;
@@ -413,6 +427,17 @@ int main() {
         auto retained=history;
         if (!retained || handle(&suspend) || queue!=activeQueue || history!=retained ||
             !readPrimary(&test.header) || test.pixels[0]!=0xffabcdef) return 35;
+        struct { Frame header; Box boxes[2]; } parts = {reset,{{0,0,8,2},{0,2,3,6}}};
+        parts.header.op=LM_SHAPE;
+        parts.header.size=sizeof parts;
+        parts.header.width=parts.header.height=8;
+        parts.header.src_width=2;
+        if (!valid_frame(&parts.header) || handle(&parts) || shape.size()!=2 || shape[1].height!=6) return 49;
+        parts.boxes[1].x=6;
+        if (valid_frame(&parts.header)) return 50;
+        parts.header.src_width=0;
+        parts.header.size=sizeof parts.header;
+        if (handle(&parts) || !shape.empty()) return 51;
         fprintf(stderr,"PASS view suspension preserves retained pixels and queue\n");
         if (handle(&reset) || history || lastFull || !reference.empty() ||
             !queue || queue!=activeQueue || !readPrimary(&test.header)) return 32;

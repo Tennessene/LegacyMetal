@@ -6,7 +6,8 @@ struct FullscreenWindow {
     HWND window=nullptr;
     RECT bounds{}, screen{};
     LONG style=0, extended=0;
-    bool changing=false;
+    bool changing=false, zoomed=false;
+    WINDOWPLACEMENT place{};
     static constexpr DWORD frame=WS_OVERLAPPEDWINDOW|WS_POPUP;
     static constexpr DWORD edges=WS_EX_WINDOWEDGE|WS_EX_CLIENTEDGE|WS_EX_DLGMODALFRAME|WS_EX_STATICEDGE;
     static constexpr UINT flags=SWP_FRAMECHANGED|SWP_NOACTIVATE|SWP_NOZORDER|SWP_NOOWNERZORDER;
@@ -62,6 +63,12 @@ struct FullscreenWindow {
         changing=true;
         bool ok=setBits(GWL_STYLE,frame,style);
         ok=setBits(GWL_EXSTYLE,edges,extended) && ok;
+        if (zoomed) {
+            // Put back the place to return to first, then maximize over it.
+            // Wine can choose a slightly different spot than before, so move there as well.
+            ok=SetWindowPlacement(window,&place) && ok;
+            zoomed=false;
+        }
         ok=move(bounds) && ok;
         changing=false;
         if (ok) window=nullptr;
@@ -76,7 +83,7 @@ struct FullscreenWindow {
         if (!IsWindowVisible(target) || IsIconic(target)) return true;
         style=GetWindowLongW(target,GWL_STYLE);
         extended=GetWindowLongW(target,GWL_EXSTYLE);
-        if (style & (WS_CHILD|WS_MAXIMIZE)) return false;
+        if (style & WS_CHILD) return false;
         MONITORINFO info{};
         info.cbSize=sizeof info;
         if (!GetWindowRect(target,&bounds) ||
@@ -84,7 +91,10 @@ struct FullscreenWindow {
         screen=info.rcMonitor;
         changing=true;
         window=target;
-        bool ok=setBits(GWL_STYLE,frame,WS_POPUP) && setBits(GWL_EXSTYLE,edges,0) && move(screen);
+        zoomed=style & WS_MAXIMIZE;
+        place.length=sizeof place;
+        if (zoomed && !GetWindowPlacement(target,&place)) zoomed=false;
+        bool ok=setBits(GWL_STYLE,frame|(zoomed ? WS_MAXIMIZE : 0),WS_POPUP) && setBits(GWL_EXSTYLE,edges,0) && move(screen);
         changing=false;
         if (!ok) restore();
         return ok;

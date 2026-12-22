@@ -193,6 +193,14 @@ static id<MTLTexture> materialize(id<MTLCommandBuffer> cmd,const Frame &f) {
     return texture;
 }
 
+// The retained picture as a texture, without changing what is retained.
+[[maybe_unused]] static id<MTLTexture> lastPicture(const Frame &f) {
+    if (!history && !lastFull) return nil;
+    auto cmd = [queue commandBuffer];
+    auto texture = materialize(cmd,f);
+    return texture && completed(cmd) ? texture : nil;
+}
+
 static void remember(id<MTLTexture> texture,id<MTLCommandBuffer> cmd) {
     // Materialization consumes the saved upload again. Protect it through this submission.
     if (lastFull) lastFull->last = cmd;
@@ -418,6 +426,17 @@ static bool submitFrame(Frame *f) {
         }
         return true;
     }
+    if (f->op == LM_SHAPE) {
+        auto boxes = reinterpret_cast<const Box *>(f+1);
+        shape.assign(boxes,boxes+f->src_width);
+        shapeSize = {double(f->width),double(f->height)};
+        shapeChanged = true;
+        fprintf(stderr,"shape %u:",f->src_width);
+        for (auto &b : shape) fprintf(stderr," %u,%u,%ux%u",b.x,b.y,b.width,b.height);
+        fputc('\n',stderr);
+        if (view) applyShape();
+        return true;
+    }
     if (f->op == LM_RESET_PRIMARY) {
         // In-flight commands retain their resources. The next primary starts
         // with no readable history, but can reuse this window's view and queue.
@@ -438,6 +457,8 @@ static bool submitFrame(Frame *f) {
         refWidth = refHeight = 0;
         std::vector<uint32_t>().swap(reference);
         closeView();
+        shape.clear();
+        shapeChanged = false;
         for (auto &group : pipelines) for (auto &pipeline : group) pipeline = nil;
         frameLibrary = nil;
         queue = nil;
@@ -471,10 +492,12 @@ static bool submitFrame(Frame *f) {
     return target && encodeFrame(f,target,nil);
 #else
     if (!attachView(f->hwnd,device)) return false;
+    if (shapeChanged) applyShape();
     if (f->op==LM_READ) return readPrimary(f);
     bool framebufferOnly = !f->verify && f->op==LM_BLIT;
-    if (layer.framebufferOnly != framebufferOnly) layer.framebufferOnly = framebufferOnly;
+    resumeView(^{ return lastPicture(*f); });
     sizeDrawable(f->width,f->height);
+    if (layer.framebufferOnly != framebufferOnly) layer.framebufferOnly = framebufferOnly;
     // Verification needs a timestamp for every frame, so nothing may be replaced.
     BOOL sync = f->paced || f->verify;
     if (layer.displaySyncEnabled != sync) {

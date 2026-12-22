@@ -53,10 +53,10 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=123
+        local targets=132
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=118
+            targets=127
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
@@ -111,6 +111,9 @@ run() {
         grep -q 'PASS DirectDraw 4 and 7 devices' "$base/$label.log"
         grep -q 'PASS several locks on one surface' "$base/$label.log"
         grep -q 'PASS classic display modes are listed' "$base/$label.log"
+        grep -q 'PASS several desktop locks' "$base/$label.log"
+        # The shape follows a clipped child only: four parts, moved to a corner, then whole.
+        test "$(sed -n '/^child without/,/^PASS child windows/p' "$base/$label.log" | grep -E '^(child|shape)' | tr -d '\r' | paste -sd '|' -)" = "child without clipping|child clipped|shape 4: 0,0,652x30 0,30,40x20 130,30,522x20 0,50,652x426|child moved|shape 2: 90,0,562x20 0,20,652x456|child gone|shape 0:"
         grep -q 'PASS creation through COM' "$base/$label.log"
         grep -q 'PASS video memory reports' "$base/$label.log"
         grep -q 'PASS alpha surfaces and possible surfaces' "$base/$label.log"
@@ -157,6 +160,7 @@ run() {
             delayed=" first=ff2478ac first=ff215783"
             grep -q 'PASS minimized startup, deferred fullscreen and immediate RGB fill' "$base/$label.log"
             grep -q 'PASS minimized indexed chain and retained front' "$base/$label.log"
+            grep -q 'PASS maximized window' "$base/$label.log"
             grep -q 'PASS delayed fullscreen and device release restoration' "$base/$label.log"
             restored=" first=ff352c23 first=ff352c23 first=ff352c23"
             grep -q 'PASS pointer confined to the logical mode' "$base/$label.log"
@@ -201,7 +205,7 @@ run() {
         if [[ $offscreen == 1 ]]; then
             update=offscreen
         else
-            test "$(grep -c '^updated ' "$base/$label.log")" = 30
+            test "$(grep -c '^updated ' "$base/$label.log")" = 39
         fi
         grep -q "^$update .*upload=72$" "$base/$label.log"
         test "$(grep -c "^$update .*upload=132$" "$base/$label.log")" = 2

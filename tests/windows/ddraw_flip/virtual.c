@@ -432,6 +432,26 @@ static int cooperation_change(HWND win,IDirectDraw *dd) {
     return 1;
 }
 
+// A program can start maximized. Its picture covers the monitor and the window comes
+// back maximized, with the same place to return to.
+static int maximized(HWND win,IDirectDraw *dd) {
+    OK(IDirectDraw_RestoreDisplayMode(dd));
+    WINDOWPLACEMENT before={.length=sizeof before},after=before;
+    RECT large,now;
+    ShowWindow(win,SW_MAXIMIZE);
+    CHECK(wait_state(win,0) && IsZoomed(win));
+    CHECK(GetWindowPlacement(win,&before) && GetWindowRect(win,&large));
+    OK(IDirectDraw_SetDisplayMode(dd,448,336,32));
+    CHECK(covers_monitor(win));
+    OK(IDirectDraw_RestoreDisplayMode(dd));
+    CHECK(IsZoomed(win) && GetWindowRect(win,&now) && same_rect(&large,&now));
+    CHECK(GetWindowPlacement(win,&after) && same_rect(&before.rcNormalPosition,&after.rcNormalPosition));
+    ShowWindow(win,SW_RESTORE);
+    CHECK(wait_state(win,0) && !IsZoomed(win));
+    puts("PASS maximized window");
+    return 1;
+}
+
 int test_virtual(HWND win,IDirectDraw *dd) {
     RECT before,after;
     CHECK(GetWindowRect(win,&before));
@@ -447,6 +467,7 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     CHECK(mode_change(win,dd));
     CHECK(locked_parts(dd));
     CHECK(cooperation_change(win,dd));
+    if (IsWindowVisible(win)) CHECK(maximized(win,dd));
     CHECK(indexed(win,dd));
     IDirectDraw2 *two=NULL;
     OK(IDirectDraw_QueryInterface(dd,&IID_IDirectDraw2,(void **)&two));

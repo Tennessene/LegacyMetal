@@ -304,7 +304,55 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         f->width = client.right-client.left;
         f->height = client.bottom-client.top;
         f->verify = verify;
-        return valid_frame(f) && !call(f) ? DD_OK : DDERR_GENERIC;
+        if (!valid_frame(f) || call(f)) return DDERR_GENERIC;
+        if (f->op!=LM_READ) showChildren(client.right-client.left,client.bottom-client.top);
+        return DD_OK;
+    }
+    // Controls inside a clipped window stay visible above the picture. The host gets the
+    // remaining shape when it changes. An exclusive picture covers everything.
+    struct Shape { Frame header; Box boxes[LM_MAX_SHAPE]; };
+    std::unique_ptr<Shape> shape;
+    void showChildren(LONG width,LONG height) {
+        HRGN region=nullptr;
+        if (!mode.width && (GetWindowLongW(hwnd,GWL_STYLE) & WS_CLIPCHILDREN))
+            for (HWND child=GetWindow(hwnd,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)) {
+                RECT r, client={0,0,width,height};
+                if (!(GetWindowLongW(child,GWL_STYLE) & WS_VISIBLE) || !GetWindowRect(child,&r)) continue;
+                MapWindowPoints(nullptr,hwnd,reinterpret_cast<POINT *>(&r),2);
+                if (!IntersectRect(&r,&r,&client)) continue;
+                if (!region) region=CreateRectRgnIndirect(&client);
+                HRGN hole=CreateRectRgnIndirect(&r);
+                if (region && hole) CombineRgn(region,region,hole,RGN_DIFF);
+                if (hole) DeleteObject(hole);
+            }
+        if (!region && !shape) return;
+        auto next=std::unique_ptr<Shape>(new(std::nothrow) Shape{});
+        DWORD count=0;
+        alignas(RGNDATA) BYTE data[sizeof(RGNDATAHEADER)+LM_MAX_SHAPE*sizeof(RECT)];
+        if (next && region && GetRegionData(region,sizeof data,reinterpret_cast<RGNDATA *>(data))) {
+            auto list=reinterpret_cast<RGNDATA *>(data);
+            count=list->rdh.nCount;
+            for (DWORD i=0;i<count;i++) {
+                RECT r;
+                memcpy(&r,list->Buffer+i*sizeof r,sizeof r);
+                next->boxes[i]={DWORD(r.left),DWORD(r.top),DWORD(r.right-r.left),DWORD(r.bottom-r.top)};
+            }
+        }
+        if (region) DeleteObject(region);
+        if (!next) return;
+        Frame &f=next->header;
+        f.version=LM_FRAME_VERSION;
+        f.size=sizeof(Frame)+count*sizeof(Box);
+        f.op=LM_SHAPE;
+        f.hwnd=(uint32_t)(uintptr_t)hwnd;
+        f.width=width;
+        f.height=height;
+        f.src_width=count;
+        if (shape && !memcmp(shape.get(),next.get(),f.size)) return;
+        if (!shape && !count) return;
+        call(&f);
+        if (count) shape=std::move(next);
+        else shape.reset();
     }
     bool releaseFrame(DWORD op) {
         Frame f{};
@@ -315,6 +363,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         return !call || !call(&f);
     }
     void detach() {
+        shape.reset();
         if (!releaseFrame(LM_DETACH)) std::fprintf(stderr,"LegacyMetal detach failed\n");
         call=nullptr;
         if (module) FreeLibrary(module);
@@ -655,7 +704,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     SurfacePixels *pixels;
     bool busy() const { return pixels->owner!=nullptr; }
     // Rectangles held by the program. They never overlap, so each has its own pointer.
-    struct Held { void *bits; RECT area; bool writable; };
+    // The desktop has no storage, so each of its locks brings its own.
+    struct DesktopLock {
+        std::unique_ptr<BYTE[]> staging; // A frame with the client part, kept for reuse
+        DWORD capacity=0;
+        std::unique_ptr<BYTE[]> wide; // Set when the lock reaches outside the client
+        RECT area{}, client{};
+    };
+    struct Held { void *bits=nullptr; RECT area{}; bool writable=false; DesktopLock desktop; };
     Held held[16];
     DWORD locks = 0;
     Surface *clientBitmap = nullptr;
@@ -772,34 +828,37 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         // There is no system lock to skip.
         if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY|DDLOCK_NOSYSLOCK)))
             REJECT("Lock flags",flags);
-        // More locks can join this surface's own ones. The desktop primary has one buffer.
-        if (busy() && (pixels->owner!=this || !locks || !pixels->frame)) return DDERR_SURFACEBUSY;
+        // More locks can join this surface's own ones.
+        if (busy() && (pixels->owner!=this || !locks)) return DDERR_SURFACEBUSY;
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
-        Held next{nullptr,rect ? *rect : bounds(),!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY)};
+        const RECT area=rect ? *rect : bounds();
+        if (pixels->frame && !contains(area)) return DDERR_INVALIDRECT;
+        RECT overlap;
+        for (DWORD i=0;i<locks;i++)
+            if (IntersectRect(&overlap,&held[i].area,&area)) return DDERR_SURFACEBUSY;
+        if (locks==std::size(held)) {
+            static LONG seen;
+            if (!InterlockedExchange(&seen,1)) std::fprintf(stderr,"LegacyMetal too many locks on one surface\n");
+            return DDERR_SURFACEBUSY;
+        }
+        Held &next=held[locks];
+        next.area=area;
+        next.writable=!(flags&DDLOCK_READONLY) || (flags&DDLOCK_WRITEONLY);
         if (!pixels->frame) {
-            hr=lockPrimary(rect,out,flags);
+            hr=lockPrimary(next.desktop,rect,out,flags);
             if (FAILED(hr)) return hr;
             next.bits=out->lpSurface;
         } else {
-            if (!contains(next.area)) return DDERR_INVALIDRECT;
-            RECT overlap;
-            for (DWORD i=0;i<locks;i++)
-                if (IntersectRect(&overlap,&held[i].area,&next.area)) return DDERR_SURFACEBUSY;
-            if (locks==std::size(held)) {
-                static LONG seen;
-                if (!InterlockedExchange(&seen,1)) std::fprintf(stderr,"LegacyMetal too many locks on one surface\n");
-                return DDERR_SURFACEBUSY;
-            }
             // The caller may only write inside the rectangle it locked.
-            if (next.writable) dirty(next.area);
-            const LONG inset=next.area.left*pixel_bytes(pixels->frame->format);
-            next.bits=pixels->client ? pixels->client+next.area.top*pixels->clientPitch+inset
-                                     : pixel<BYTE>(inset,next.area.top);
+            if (next.writable) dirty(area);
+            const LONG inset=area.left*pixel_bytes(pixels->frame->format);
+            next.bits=pixels->client ? pixels->client+area.top*pixels->clientPitch+inset
+                                     : pixel<BYTE>(inset,area.top);
             out->lpSurface=next.bits;
             out->dwFlags |= DDSD_LPSURFACE;
         }
-        held[locks++]=next;
+        ++locks;
         pixels->owner=this;
         return DD_OK;
     }
@@ -818,16 +877,19 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DDERR_INVALIDRECT;
     }
     HRESULT unlock(DWORD index) {
-        const bool writable=held[index].writable;
-        held[index]=held[--locks];
+        std::swap(held[index],held[--locks]);
+        Held &done=held[locks];
         if (!locks) pixels->owner=nullptr;
-        if (desktop) {
-            const bool shown=!IsRectEmpty(&desktopClient);
-            if (writable) copyDesktop(false);
-            desktop.reset();
-            if (!shown) return DD_OK;
+        if (!pixels->frame) {
+            DesktopLock &desktop=done.desktop;
+            if (desktop.wide) {
+                if (done.writable) copyDesktop(desktop,false);
+                desktop.wide.reset();
+                if (IsRectEmpty(&desktop.client)) return DD_OK;
+            }
+            return done.writable ? flushPrimary(reinterpret_cast<Frame *>(desktop.staging.get())) : DD_OK;
         }
-        if (!pixels->frame && writable) return flushPrimary(reinterpret_cast<Frame *>(staging.get()));
+        const bool writable=done.writable;
         return writable || pending ? publish() : DD_OK;
     }
     HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
@@ -1408,9 +1470,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (palette) copy->SetPalette(palette);
         return DD_OK;
     }
-    std::unique_ptr<BYTE[]> staging;
-    DWORD capacity = 0;
-
     HRESULT clientBounds(RECT &client) {
         // Without a clipper DirectDraw writes to the desktop at the given position. Only
         // the part inside the game's own window can be shown here.
@@ -1440,41 +1499,39 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     // A lock that reaches outside the window gets a separate buffer. Its pixels outside
     // the client start black and are discarded on Unlock.
-    std::unique_ptr<BYTE[]> desktop;
-    RECT desktopArea{}, desktopClient{};
-    void copyDesktop(bool toDesktop) {
-        if (IsRectEmpty(&desktopClient)) return;
-        auto f=reinterpret_cast<Frame *>(staging.get());
-        const LONG pitch=(desktopArea.right-desktopArea.left)*4;
+    void copyDesktop(DesktopLock &lock,bool toDesktop) {
+        if (IsRectEmpty(&lock.client)) return;
+        auto f=reinterpret_cast<Frame *>(lock.staging.get());
+        const LONG pitch=(lock.area.right-lock.area.left)*4;
         for (DWORD y=0;y<f->src_height;y++) {
-            BYTE *wide=desktop.get()+(desktopClient.top-desktopArea.top+LONG(y))*pitch+(desktopClient.left-desktopArea.left)*4;
+            BYTE *wide=lock.wide.get()+(lock.client.top-lock.area.top+LONG(y))*pitch+(lock.client.left-lock.area.left)*4;
             BYTE *row=reinterpret_cast<BYTE *>(f+1)+y*f->pitch;
             if (toDesktop) memcpy(wide,row,f->pitch);
             else memcpy(row,wide,f->pitch);
         }
     }
-    HRESULT lockDesktop(const RECT &area,const RECT &visible,DDSURFACEDESC *out,DWORD flags) {
+    HRESULT lockDesktop(DesktopLock &lock,const RECT &area,const RECT &visible,DDSURFACEDESC *out,DWORD flags) {
         const DWORD width=area.right-area.left, height=area.bottom-area.top;
-        desktop.reset(new(std::nothrow) BYTE[width*height*4]());
-        if (!desktop) return DDERR_OUTOFMEMORY;
-        desktopArea=area;
-        desktopClient=visible;
+        lock.wide.reset(new(std::nothrow) BYTE[width*height*4]());
+        if (!lock.wide) return DDERR_OUTOFMEMORY;
+        lock.area=area;
+        lock.client=visible;
         if (!IsRectEmpty(&visible)) {
             // The caller need not rewrite the whole client, so always read it first.
             RECT inside=visible;
-            HRESULT hr=lockPrimary(&inside,out,flags & ~DDLOCK_WRITEONLY);
+            HRESULT hr=lockPrimary(lock,&inside,out,flags & ~DDLOCK_WRITEONLY);
             if (FAILED(hr)) {
-                desktop.reset();
+                lock.wide.reset();
                 return hr;
             }
-            copyDesktop(true);
+            copyDesktop(lock,true);
         }
         out->lPitch=width*4;
-        out->lpSurface=desktop.get();
+        out->lpSurface=lock.wide.get();
         out->dwFlags |= DDSD_LPSURFACE;
         return DD_OK;
     }
-    HRESULT lockPrimary(RECT *rect, DDSURFACEDESC *out, DWORD flags) {
+    HRESULT lockPrimary(DesktopLock &lock,RECT *rect, DDSURFACEDESC *out, DWORD flags) {
         if ((flags&DDLOCK_READONLY) && (flags&DDLOCK_WRITEONLY)) return DDERR_INVALIDPARAMS;
         RECT client, visible, area=rect ? *rect : bounds();
         HRESULT hr = clientBounds(client);
@@ -1482,18 +1539,18 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         IntersectRect(&visible,&client,&area);
         if (!rect || !EqualRect(rect,&visible)) {
             if (!contains(area)) return DDERR_INVALIDRECT;
-            return lockDesktop(area,visible,out,flags);
+            return lockDesktop(lock,area,visible,out,flags);
         }
         if (IsRectEmpty(&visible)) return DDERR_INVALIDRECT;
         Box box = localBox(visible,client);
         DWORD bytes = sizeof(Frame)+box.width*box.height*4;
-        if (bytes>capacity) {
+        if (bytes>lock.capacity) {
             auto next = new(std::nothrow) BYTE[bytes];
             if (!next) return DDERR_OUTOFMEMORY;
-            staging.reset(next);
-            capacity = bytes;
+            lock.staging.reset(next);
+            lock.capacity = bytes;
         }
-        auto f = new(staging.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
+        auto f = new(lock.staging.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
                                           sizeof(Frame),box.width*4,0,0,{},box,{},0,0,0,0,{},0};
         if (!(flags&DDLOCK_WRITEONLY)) {
             hr = submit(f,client);

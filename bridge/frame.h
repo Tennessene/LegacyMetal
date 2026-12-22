@@ -6,8 +6,10 @@
 // Indexed frames end with 256 four-byte RGB and flag entries. All rectangles are half-open.
 // LM_BLIT scales the entire source to dest, or to the client when dest is zero, and
 // clears the rest of the client to black. LM_PATCH uses clipped boxes.
+// LM_SHAPE carries src_width boxes, the parts of the client where the picture is visible.
+// None means all of it.
 // LM_READ returns the requested client box in tightly packed rows.
-enum { LM_FRAME_VERSION=8, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_MAX_DIM=4096 };
+enum { LM_FRAME_VERSION=9, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_SHAPE=7, LM_MAX_SHAPE=256, LM_MAX_DIM=4096 };
 enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
@@ -98,6 +100,13 @@ static inline int valid_frame(const Frame *f) {
     const int indexed = f->format==LM_INDEX8;
     if (f->op == LM_DETACH || f->op == LM_RESET_PRIMARY || f->op == LM_SUSPEND_VIEW)
         return f->format==LM_XRGB32 && f->size == sizeof(Frame);
+    if (f->op == LM_SHAPE) {
+        const Box *boxes = (const Box *)(f+1);
+        if (f->format || !f->width || !f->height || f->width>LM_MAX_DIM || f->height>LM_MAX_DIM ||
+            f->src_width>LM_MAX_SHAPE || f->size != sizeof(Frame)+f->src_width*sizeof(Box)) return 0;
+        for (uint32_t i=0;i<f->src_width;i++) if (!inside_box(boxes[i],f->width,f->height)) return 0;
+        return 1;
+    }
     if (!f->width || !f->height || !f->src_width || !f->src_height ||
         f->width>LM_MAX_DIM || f->height>LM_MAX_DIM ||
         f->src_width>LM_MAX_DIM || f->src_height>LM_MAX_DIM ||

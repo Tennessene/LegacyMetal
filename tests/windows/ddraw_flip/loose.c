@@ -170,6 +170,58 @@ int test_effects(IDirectDraw *dd) {
     return 1;
 }
 
+// Two parts of the client and one reaching outside it, all locked together.
+static int desktop_locks(IDirectDrawSurface *primary,DWORD *expected,int W,int H,int X,int Y) {
+    RECT r[3]={{X+30,Y+20,X+38,Y+26},{X+38,Y+20,X+44,Y+26},{X-3,Y+40,X+5,Y+44}},over={X+36,Y+22,X+40,Y+24};
+    DDSURFACEDESC l[3],x={.dwSize=sizeof x};
+    for (int i=0;i<3;i++) {
+        l[i]=(DDSURFACEDESC){.dwSize=sizeof x};
+        OK(IDirectDrawSurface_Lock(primary,&r[i],&l[i],DDLOCK_WAIT,NULL));
+    }
+    CHECK(IDirectDrawSurface_Lock(primary,&over,&x,0,NULL)==DDERR_SURFACEBUSY);
+    CHECK(IDirectDrawSurface_Unlock(primary,NULL)==DDERR_INVALIDPARAMS);
+    for (int i=0;i<3;i++) for (int y=0;y<r[i].bottom-r[i].top;y++) for (int c=0;c<r[i].right-r[i].left;c++) {
+        int px=r[i].left-X+c,py=r[i].top-Y+y;
+        if (px>=0) {
+            CHECK((row(&l[i],y)[c]&0xffffff)==expected[py*W+px]);
+            if ((c+y)%2) expected[py*W+px]=0x101010*(i+1)+c;
+        }
+        if ((c+y)%2) row(&l[i],y)[c]=0x101010*(i+1)+c;
+    }
+    OK(IDirectDrawSurface_Unlock(primary,l[1].lpSurface));
+    OK(IDirectDrawSurface_Unlock(primary,l[0].lpSurface));
+    OK(IDirectDrawSurface_Unlock(primary,NULL));
+    CHECK(IDirectDrawSurface_Unlock(primary,NULL)==DDERR_NOTLOCKED);
+    RECT all={X,Y,X+W,Y+H};
+    OK(IDirectDrawSurface_Lock(primary,&all,&x,DDLOCK_READONLY,NULL));
+    for (int y=0;y<H;y++) for (int c=0;c<W;c++) CHECK((row(&x,y)[c]&0xffffff)==expected[y*W+c]);
+    OK(IDirectDrawSurface_Unlock(primary,NULL));
+    puts("PASS several desktop locks");
+    return 1;
+}
+
+// Controls inside a clipped client stay visible. The host logs the shape it shows.
+static int child_windows(HWND win,IDirectDrawSurface *primary) {
+    LONG style=GetWindowLongW(win,GWL_STYLE);
+    DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0x335577};
+    HWND button=CreateWindowA("BUTTON","child",WS_CHILD|WS_VISIBLE,40,30,90,20,win,NULL,NULL,NULL);
+    CHECK(button);
+    puts("child without clipping");
+    OK(IDirectDrawSurface_Blt(primary,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    SetWindowLongW(win,GWL_STYLE,style|WS_CLIPCHILDREN);
+    puts("child clipped");
+    for (int i=0;i<2;i++) OK(IDirectDrawSurface_Blt(primary,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    SetWindowPos(button,NULL,0,0,90,20,SWP_NOZORDER|SWP_NOACTIVATE);
+    puts("child moved");
+    OK(IDirectDrawSurface_Blt(primary,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    DestroyWindow(button);
+    puts("child gone");
+    for (int i=0;i<2;i++) OK(IDirectDrawSurface_Blt(primary,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+    SetWindowLongW(win,GWL_STYLE,style);
+    puts("PASS child windows");
+    return 1;
+}
+
 // Draw at desktop positions without a clipper, as many windowed programs do.
 int test_unclipped(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectDrawClipper *clipper) {
     RECT client;
@@ -226,8 +278,10 @@ int test_unclipped(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectD
     OK(IDirectDrawSurface_Lock(primary,&all,&l,DDLOCK_READONLY,NULL));
     for (int y=0;y<H;y++) for (int x=0;x<W;x++) CHECK((row(&l,y)[x]&0xffffff)==expected[y*W+x]);
     OK(IDirectDrawSurface_Unlock(primary,NULL));
+    CHECK(desktop_locks(primary,expected,W,H,X,Y));
     IDirectDrawSurface_Release(s);
     free(expected);
+    CHECK(child_windows(win,primary));
     OK(IDirectDrawSurface_SetClipper(primary,clipper));
     puts("PASS desktop drawing and locks without a clipper");
     return 1;
