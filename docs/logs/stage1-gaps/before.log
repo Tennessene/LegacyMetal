@@ -1,0 +1,30 @@
+PE=32 wow64=1
+loaded Z:\private\tmp\LegacyMetal.XWQKxcy3\i386\ddraw.dll
+PASS game-local export by name and ordinal
+PASS adapter enumeration ordinals 9-12 and callback device creation
+create(NULL, &dd, NULL) = 00000000
+LegacyMetal unsupported DirectDraw interface 00000001
+PASS COM identity and references
+IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL) = 00000000
+modes 1470x956 60Hz count=42 matches=1 invalid=0
+PASS explicit current XRGB32 offscreen format
+PASS current mode, frequency, filters and callback cancellation
+PASS DirectDraw caps, legacy sizes, FourCC count and system memory status
+LegacyMetal unsupported DirectDraw interface 6c14db84
+PASS DirectDraw 2 identity, video memory query and cross-version blit
+duplicate pixel 00112233
+duplicate pixel 00112233
+PASS duplicate shared pixels, GDI, overlap and both release orders
+PASS surface enumeration filters, cancellation and callback releases
+PASS calls with every four-byte stack alignment
+PASS several locks on one surface
+LegacyMetal unsupported raster operation 005a0049
+PASS mirrored blits, raster operations and creation options
+LegacyMetal unsupported surface description 0000180f
+FAIL memory 32 IDirectDraw7_CreateSurface(dd,&bad,&a,NULL)==DDERR_INVALIDPARAMS && !a
+LegacyMetal unsupported GetPrivateData
+FAIL memory 114 IDirectDrawSurface7_GetPrivateData(s,&one,out,&size)==DDERR_NOTFOUND
+FAIL memory 167 IDirectDrawSurface7_Blt(a,BOX(1,0,5,2),alone ? NULL : b,alone ? NULL : BOX(1,0,3,2),DDBLT_ROP|DDBLT_WAIT,&fx) 88760118
+FAIL memory 195 IDirectDraw_SetCooperativeLevel(dd,NULL,DDSCL_NORMAL) 80070057
+FAIL test_enumeration(dd) && test_stack(dd) && test_effects(dd) && test_memory(dll,dd) && test_version7(dll,win,dd)
+FAIL probe

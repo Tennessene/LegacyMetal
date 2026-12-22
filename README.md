@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**17.23% weighted** · 70 of 286 required subtasks complete
+**17.62% weighted** · 75 of 291 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 15/28 | 53.6% |
-| 1. DirectDraw | 20% | 55/85 | 64.7% |
+| 1. DirectDraw | 20% | 60/90 | 66.7% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen
 
-Session 49 reran StarCraft and Cave Story with the build that allows mode changes with an existing primary and several locks. All 8,951 checked pictures were exact. No code changed. ZSNES was not rerun.
+Session 50 closed a batch of DirectDraw gaps: surfaces over program memory, raster operations, copies between all RGB formats, private data and more flexible cooperation. All suites passed, and StarCraft and Cave Story matched 9,109 checked pictures.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

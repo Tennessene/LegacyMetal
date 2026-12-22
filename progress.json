@@ -1,62 +1,62 @@
 {
   "schema": 1,
-  "session": "Session 49 reran StarCraft and Cave Story with the build that allows mode changes with an existing primary and several locks. All 8,951 checked pictures were exact. No code changed. ZSNES was not rerun.",
+  "session": "Session 50 closed a batch of DirectDraw gaps: surfaces over program memory, raster operations, copies between all RGB formats, private data and more flexible cooperation. All suites passed, and StarCraft and Cave Story matched 9,109 checked pictures.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:52+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T06:31:17+00:00"
+      "recorded": "2026-12-22T13:34:06+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T06:31:17+00:00"
+      "recorded": "2026-12-22T13:34:06+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:51+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:51+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:51+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:51+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:51+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:51+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:07+00:00"
+      "recorded": "2026-12-22T13:35:51+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T06:31:32+00:00"
+      "recorded": "2026-12-22T13:34:22+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T06:32:10+00:00"
+      "recorded": "2026-12-22T13:34:54+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T06:33:59+00:00"
+      "recorded": "2026-12-22T13:36:45+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T06:31:30+00:00"
+      "recorded": "2026-12-22T13:34:19+00:00"
     }
   },
   "milestones": [
@@ -691,6 +691,36 @@
           "name": "Several separate locks on one surface",
           "state": "done",
           "evidence": "docs/logs/several-locks/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Surfaces over program memory and SetSurfaceDesc",
+          "state": "done",
+          "evidence": "docs/logs/stage1-gaps/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Raster operations without a pattern",
+          "state": "done",
+          "evidence": "docs/logs/stage1-gaps/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Copies between all RGB surface formats",
+          "state": "done",
+          "evidence": "docs/logs/stage1-gaps/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Private data and uniqueness values",
+          "state": "done",
+          "evidence": "docs/logs/stage1-gaps/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Cooperation without a window and level changes with a primary",
+          "state": "done",
+          "evidence": "docs/logs/stage1-gaps/ddraw-i386.log",
           "check": "ddraw-i386"
         }
       ]

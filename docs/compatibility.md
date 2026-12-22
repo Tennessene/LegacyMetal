@@ -373,3 +373,20 @@ Both games ran again on December 22, 2026 with the build that has mode changes w
 | Cave Story, fullscreen | [1,072 pictures exact](logs/game-rerun/cavestory.log), closed with Escape | Title and pause screen shown at 4:3, closed with Escape |
 
 The checked runs use private Metal targets. The visible runs were checked by eye from window captures. StarCraft took the focus while Cave Story was open. Cave Story then ignored Escape until it was active again, and closed normally. This rerun did not confirm Cave Story beyond its title and pause screens. Sound and longer play remain untested.
+
+## Stage 1 gaps
+
+These were chosen from the open method list, not from a failing game. The [probes failed first](logs/stage1-gaps/before.log). Expected results come from Microsoft's documentation where it is specific.
+
+| Feature | Checked behavior |
+| --- | --- |
+| Program memory | CreateSurface with DDSD_LPSURFACE and SetSurfaceDesc on versions 3 and 7. Writes without a lock are seen, row padding stays untouched, fills, copies and DCs reach the memory |
+| Raster operations | 14 operations that ignore the pattern, scaled, on XRGB32. Pattern operations and other operations on the desktop primary return DDERR_NORASTEROPHW |
+| RGB formats | All 12 pairs of 15, 16, 24 and 32 bits, plain, keyed and at double width. Copies to indexed surfaces remain unsupported |
+| Private data | Copied, IUnknown and volatile data, sizes, removal and uniqueness values |
+| Cooperation | Normal level without a window, and level changes with a primary. Leaving a display mode loses the primary, and the desktop primary survives |
+| Flips | Intervals up to four refreshes. Visible verification runs took about 4.5 refreshes per flip for an interval of three, so the pace without verification is unknown |
+
+Copies that name SRCCOPY on the desktop primary [failed during development](logs/stage1-gaps/desktop-copy-before.log) and are now tested. Adding other surfaces to a chain, overlays, mode tests and EnumSurfaces for possible surfaces remain unsupported.
+
+Visible [x86](logs/stage1-gaps/ddraw-i386.log) and [x64](logs/stage1-gaps/ddraw-x86_64.log) runs verified 93 full presentations and 29 partial updates each. [Hidden](logs/stage1-gaps/private-i386.log), [activation](logs/stage1-gaps/activation-i386.log) and [Schnitzel engine](logs/stage1-gaps/schnitzel-i386.log) runs passed. On the same build, [StarCraft](logs/stage1-gaps/starcraft.log) matched 8,183 pictures and [Cave Story](logs/stage1-gaps/cavestory.log) 926. Neither game is known to use these features.

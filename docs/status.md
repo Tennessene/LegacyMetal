@@ -1,3 +1,11 @@
+# Session 50
+
+- Closed [a batch of Stage 1 gaps](compatibility.md#stage-1-gaps): surfaces over program memory, raster operations without a pattern, copies between all RGB formats, private data, cooperation without a window, level changes with a primary, and flip intervals.
+- Review of the change found two bugs that the first probes missed. A desktop copy that names SRCCOPY was refused, and a refused draw overwrote program memory. Both have probes now.
+- Passed `make test hosts test-ddraw`, the three CrossOver suites, `make schnitzel-offscreen` and `make schnitzel`. The minimize step passed in every run. StarCraft and Cave Story matched all 9,109 checked pictures.
+- Flip intervals ran longer than asked in the visible probes, which wait for verification. Their real pace is not measured.
+- Next, audit each partial Stage 1 task against its methods, then close what is left. Stock Wine needs an install and a DirectDraw 4 or 7 game needs a download, both with approval.
+
 # Session 49
 
 - StarCraft and Cave Story were [rerun with the session 48 build](compatibility.md#rerun-after-sessions-47-and-48). Every checked picture was exact and nothing new was unsupported. No code changed.
@@ -76,11 +84,11 @@ Direct screen writes skip the display refresh through bridge v8. The notes below
 - The visible system cursor does not line up with a scaled logical mode. StarCraft draws its own.
 - Vertical blank timing is simulated. It has the right rate and no fixed phase to the display. DDSCL_MULTITHREADED remains unsupported.
 - [Bounded uploads](compatibility.md#bounded-source-uploads) from session 36 still copy the full source after GDI writes and flips. Improve this only if a game profile shows the cost. A game that writes outside its locked rectangle could show stale pixels.
-- DirectDraw 2 reports zero video memory. System-memory queries and VGA flags remain unsupported.
+- DirectDraw 2 reports zero video memory. System-memory queries remain unsupported.
 - Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
-- Switching between exclusive and normal cooperation still requires releasing the primary first. Only the default adapter is exposed. The host supports one active window.
-- Desktop primary locks require a client-contained rectangle. Whole-screen desktop locks and conversion to packed destinations remain open.
+- Only the default adapter is exposed. The host supports one active window.
+- Desktop primary locks require a client-contained rectangle. Conversion to indexed destinations remains open.
 - GetDC and ReleaseDC work on all five offscreen formats and the windowed primary client. Palette changes are picked up at DC acquisition. The builtin control accepted GetDC during an existing lock. The project rejects this to protect active pointers.
 - Rebuild the PE and host together for bridge v8. The builtin destination key test left the primary unchanged. Project tests require matching pixels to change.
 

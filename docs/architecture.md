@@ -207,7 +207,15 @@ Each device and surface object contains one view per newer COM version. A view s
 
 Flips with DDFLIP_NOVSYNC do not follow the refresh. Lock and blit flags that only describe intent or waiting are accepted, because copies finish before the call returns. MULTITHREADED is accepted because it concerns Direct3D calls. The runtime itself still expects one calling thread.
 
-Private data, uniqueness values, texture priority and level of detail, SetSurfaceDesc, mode tests and overlays are logged as unsupported. A surface with its own storage holds up to 16 locks on separate rectangles. Versions 1 to 3 release one by its pointer, versions 4 and 7 by its rectangle. A sole lock needs no name. A visible surface shows its changes once, after the last lock ends. The desktop primary still has one lock, because it uses one staging buffer.
+Mode tests and overlays are logged as unsupported. Texture priority and level of detail return DDERR_INVALIDOBJECT until textures exist. A surface with its own storage holds up to 16 locks on separate rectangles. Versions 1 to 3 release one by its pointer, versions 4 and 7 by its rectangle. A sole lock needs no name. A visible surface shows its changes once, after the last lock ends. The desktop primary still has one lock, because it uses one staging buffer.
+
+### Program memory
+
+A surface can use pixels that the program allocated, with its own row spacing. The bridge needs its header and pixels in one block, so the surface keeps a frame as a working copy. Each use as a source, destination or DC first copies the program's rows in, and each successful change copies them back. A lock returns the program's own pointer. The program can write without telling DirectDraw, so every use uploads the whole surface. SetSurfaceDesc replaces the storage and never frees the program's memory.
+
+### Raster operations and formats
+
+Operations that ignore the pattern work bitwise on whole bytes in every format. The source is first scaled and converted into a temporary surface, which also handles overlap. Copies between RGB formats widen each channel to eight bits and then drop low bits, so a color returns unchanged to its own format.
 
 ### Mirrors and desktop locks
 
