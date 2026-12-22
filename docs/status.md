@@ -1,3 +1,10 @@
+# Session 48
+
+- A surface can hold [several separate locks](compatibility.md#several-locks-on-one-surface) at once. Its changes appear together after the last one ends.
+- Passed `make test hosts test-ddraw`, the three CrossOver suites, `make schnitzel-offscreen` and `make schnitzel`. The minimize step passed in every run.
+- No game has exercised this yet. The desktop primary in a window still allows one lock. The error for overlapping locks is a project choice.
+- Next, handle surfaces over the program's own memory (DDSD_LPSURFACE).
+
 # Session 47
 
 - Programs can [change the display mode](compatibility.md#mode-changes-with-an-existing-primary) while they still hold a primary surface. The old one is lost, as on Windows. The pointer area now also follows a change to a larger mode.

@@ -207,7 +207,7 @@ Each device and surface object contains one view per newer COM version. A view s
 
 Flips with DDFLIP_NOVSYNC do not follow the refresh. Lock and blit flags that only describe intent or waiting are accepted, because copies finish before the call returns. MULTITHREADED is accepted because it concerns Direct3D calls. The runtime itself still expects one calling thread.
 
-Private data, uniqueness values, texture priority and level of detail, SetSurfaceDesc, mode tests and overlays are logged as unsupported. A surface holds one lock at a time, while versions 4 and 7 allow several separate rectangles.
+Private data, uniqueness values, texture priority and level of detail, SetSurfaceDesc, mode tests and overlays are logged as unsupported. A surface with its own storage holds up to 16 locks on separate rectangles. Versions 1 to 3 release one by its pointer, versions 4 and 7 by its rectangle. A sole lock needs no name. A visible surface shows its changes once, after the last lock ends. The desktop primary still has one lock, because it uses one staging buffer.
 
 ### Mirrors and desktop locks
 

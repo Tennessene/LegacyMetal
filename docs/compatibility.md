@@ -351,3 +351,14 @@ A program can switch resolution, for example between its menu and play, before i
 - Ordinary offscreen surfaces keep their pixels. Windows may lose those in video memory.
 
 The probe switches between 400×300 at 16 bits and 512×384 at 32 bits. Visible [x86](logs/mode-change/ddraw-i386.log) and [x64](logs/mode-change/ddraw-x86_64.log) runs verified 86 full presentations and 29 partial updates each. [Hidden](logs/mode-change/private-i386.log), [activation](logs/mode-change/activation-i386.log) and [Schnitzel engine](logs/mode-change/schnitzel-i386.log) runs passed. No game has exercised it yet.
+
+## Several locks on one surface
+
+A program can lock separate parts of a surface at the same time and release them in any order. The second lock used to return [DDERR_SURFACEBUSY](logs/several-locks/before.log). Microsoft's Unlock page allows this and pairs each Unlock with its Lock.
+
+- Versions 1 to 3 pair them by pointer and versions 4 and 7 by rectangle. With several locks held, a missing or wrong name returns DDERR_INVALIDPARAMS or DDERR_INVALIDRECT. A sole lock is released without checking the rectangle, as before.
+- Overlapping rectangles return DDERR_SURFACEBUSY, even for reading. The documentation does not settle that case, so it is a project choice. Copies, DCs, flips and mode changes also wait until every lock ends.
+- The limit is 16 locks. Reaching it is logged.
+- The desktop primary in a window still allows one lock. A duplicate cannot lock while the other surface holds one.
+
+The probe holds three locks, releases them out of order and checks all 192 pixels. It then writes two distant parts of a visible 384×288 surface and checks that one picture follows the last Unlock. Visible [x86](logs/several-locks/ddraw-i386.log) and [x64](logs/several-locks/ddraw-x86_64.log) runs verified 88 full presentations and 29 partial updates each. [Hidden](logs/several-locks/private-i386.log), [activation](logs/several-locks/activation-i386.log) and [Schnitzel engine](logs/several-locks/schnitzel-i386.log) runs passed. No game has exercised it yet.
