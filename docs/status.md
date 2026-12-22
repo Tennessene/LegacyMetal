@@ -3,8 +3,8 @@
 - Explained the [missing muzzle flash in Halo](compatibility.md#halo-combat-evolved). Halo's video settings were low, with decals off and particles low. With them on, the flash and bullet holes appear and look like those on CrossOver's own Direct3D.
 - The comparison did show a real fault. Halo asks for occlusion queries, LegacyMetal refused them without a message, and glows on weapons were missing or dim. Occlusion queries work now and the glow matches CrossOver's closely.
 - Passed `make test hosts test-ddraw` and the Direct3D 9 suites on the three engines, hidden and visible. The hidden DirectDraw suites pass as well, and its visible ones were not rerun.
-- Blood splats are decals and were turned off as well. Alien blood with decals on has not been seen yet.
-- Next, find out whether Halo picks low settings because of the graphics card that LegacyMetal reports. Compare a fight with aliens on both, then measure speed, and try fullscreen and the other two engines.
+- Blood splats are decals and were turned off as well. With decals on, the owner sees alien blood.
+- Next, find out whether Halo picks low settings because of the graphics card that LegacyMetal reports. Then measure speed, and try fullscreen and the other two engines.
 
 # Session 61
 
