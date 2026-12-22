@@ -483,7 +483,7 @@ Step 3 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schni
 - Shaders also work together with the fixed vertex and pixel pipelines, and model 3 values that share a register reach the right inputs.
 - Wine's own d3d9.dll gives the same colors except in four cases, on stock Wine and CrossOver. They are a predicate with different lanes, calls of subroutines in both stages, and a register shared by two values. LegacyMetal follows the documentation there. It was not compared with real Windows.
 - A test with 8 million damaged shaders under the address sanitizer passes. It first found a crash, which is fixed. `make test` runs 500,000.
-- Not written yet are textures in vertex shaders, cube and volume textures, clip planes and point sprites. Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
+- Not written yet are textures in vertex shaders, clip planes and point sprites. Bump mapping instructions, texm3x instructions and depth instructions of model 1 are translated but untested.
 
 ## Direct3D 9 depth and state
 
@@ -494,4 +494,22 @@ The first part of step 4 of the [plan](direct3d9.md) runs on CrossOver, stock Wi
 - State blocks of all states, recorded blocks, automatic depth buffers with Reset, event queries and cursors pass. The cursor's look on screen was not checked. State blocks for only the vertex or pixel side are untested.
 - An event query always answers at once. Occlusion queries are refused, which programs have to allow for.
 - Depth buffers use 32-bit floats for every format. Depth textures, for shadow maps, are refused.
-- Missing for many games are lighting, cube and volume textures, multisampling, calls from several threads, mip levels made by the driver and GetDC on surfaces.
+- Missing for many games are lighting, multisampling, calls from several threads and GetDC on surfaces.
+
+## Direct3D 9 cube and volume textures
+
+They run on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visible, on x86 and x64. The [tests](../tests/windows/d3d9/solid.h) also pass on Wine's and CrossOver's own d3d9.dll.
+
+- All 24 corner texels of a cube are found in the direction that the documentation gives, on two levels, also with a model 1 shader and with the fixed pipeline. Drawing into each face works.
+- Volume textures return the right slice, also after a lock of a part.
+- Automatic mip levels follow locks and drawing. LegacyMetal averages the stored colors and Wine averages in linear light. Direct3D leaves this to the driver.
+- Gamma ramps are stored but do not change the picture.
+- Untested are compressed cube and volume textures, and levels of volumes.
+
+## Halo: Combat Evolved
+
+The chosen first Direct3D 9 game, not run yet. The owner has the retail disc.
+
+- The disc uses SafeDisc. Copy protection is not worked around here. The official patch 1.0.8 [removed the disc check](https://www.shacknews.com/article/54079/blast-from-the-past-halo), and 1.0.10 is the last official one.
+- The owner has to run the installer and enter the product key.
+- A [Wine report](https://list.winehq.org/archives/list/wine-bugs@list.winehq.org/thread/LSWHKEDQMKSGQCT7PFM57MGYDMLIFFUL/) says that it only worked with Nvidia graphics. LegacyMetal reports Apple as the maker, so check this first if the game refuses to start.

@@ -1,98 +1,98 @@
 {
   "schema": 1,
-  "session": "Session 59 added depth, stencil, several render targets, float formats, sRGB, fog and state blocks to Direct3D 9. They pass on CrossOver, stock Wine and Schnitzel's engine. A first simple game is worth a try.",
+  "session": "Session 60 added cube textures, volume textures and automatic mip levels to Direct3D 9 on all three engines. Halo: Combat Evolved is the first game to aim for and has not run yet.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:25+00:00"
+      "recorded": "2026-12-22T17:14:23+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T16:51:59+00:00"
+      "recorded": "2026-12-22T17:08:15+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T16:51:59+00:00"
+      "recorded": "2026-12-22T17:08:15+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:24+00:00"
+      "recorded": "2026-12-22T17:14:22+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:24+00:00"
+      "recorded": "2026-12-22T17:14:22+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:24+00:00"
+      "recorded": "2026-12-22T17:14:22+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:24+00:00"
+      "recorded": "2026-12-22T17:14:22+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:24+00:00"
+      "recorded": "2026-12-22T17:14:22+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:24+00:00"
+      "recorded": "2026-12-22T17:14:22+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T16:58:24+00:00"
+      "recorded": "2026-12-22T17:14:22+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:01:59+00:00"
+      "recorded": "2026-12-22T17:08:34+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T16:57:16+00:00"
+      "recorded": "2026-12-22T17:13:15+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T16:59:25+00:00"
+      "recorded": "2026-12-22T17:15:23+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:52:47+00:00"
+      "recorded": "2026-12-22T17:09:06+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T16:52:07+00:00"
+      "recorded": "2026-12-22T17:08:27+00:00"
     },
     "stock-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T16:55:39+00:00"
+      "recorded": "2026-12-22T17:11:39+00:00"
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-22T16:56:35+00:00"
+      "recorded": "2026-12-22T17:12:36+00:00"
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:53:36+00:00"
+      "recorded": "2026-12-22T17:09:49+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:54:13+00:00"
+      "recorded": "2026-12-22T17:10:17+00:00"
     },
     "schnitzel-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T16:54:46+00:00"
+      "recorded": "2026-12-22T17:10:46+00:00"
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:01:51+00:00"
+      "recorded": "2026-12-22T17:08:34+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:02:30+00:00"
+      "recorded": "2026-12-22T17:09:17+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:01:57+00:00"
+      "recorded": "2026-12-22T17:08:48+00:00"
     }
   },
   "milestones": [

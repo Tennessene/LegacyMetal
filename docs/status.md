@@ -1,3 +1,10 @@
+# Session 60
+
+- Cube textures, volume textures and automatic mip levels work and [pass on the three engines](compatibility.md#direct3d-9-cube-and-volume-textures).
+- Passed `make test hosts test-ddraw` and all DirectDraw and Direct3D 9 suites, hidden and visible, on the three engines. The games were not rerun.
+- [Halo: Combat Evolved](compatibility.md#halo-combat-evolved) is the first Direct3D 9 game to aim for. It needs an installation by the owner and the official patch, whose download needs approval.
+- Next, install Halo in a disposable bottle, run it, and fix what it hits.
+
 # Session 59
 
 - The first part of step 4 of the [Direct3D 9 plan](direct3d9.md) works: depth, stencil, four render targets, float formats, sRGB, fog, state blocks, event queries and cursors. They [pass on the three engines](compatibility.md#direct3d-9-depth-and-state).
