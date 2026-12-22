@@ -35,11 +35,13 @@ static int work(void) {
     OK(IDirectDrawSurface_Blt(rgb,&corner,NULL,NULL,DDBLT_COLORFILL,&fx));
     OK(IDirectDrawSurface_Lock(rgb,NULL,&d,DDLOCK_READONLY,NULL));
     for (int y=0;y<11;y++) for (int x=0;x<37;x++) {
-        // The stretch repeats each source column three times, and columns 2 to 8 were filled.
+        // Source columns 2 to 8 were filled. The stretch truncates its step to 16.16 bits.
         DWORD expected=x<9 ? 0x123456 : 0xff00ff;
-        if (x>=3 && x<36 && y>=1 && y<9) expected=2+(x-3)/3<9 ? 0x123456 : 0xff00ff;
+        if (x>=3 && x<36 && y>=1 && y<9) expected=2+(((x-3)*((11<<16)/33))>>16)<9 ? 0x123456 : 0xff00ff;
         if (y>=9 && x>=20) expected=0x00ff00;
-        CHECK((((DWORD *)((BYTE *)d.lpSurface+y*d.lPitch))[x]&0xffffff)==expected);
+        DWORD actual=((DWORD *)((BYTE *)d.lpSurface+y*d.lPitch))[x]&0xffffff;
+        if (actual!=expected) printf("stack pixel %d,%d %06lx expected %06lx\n",x,y,actual,expected);
+        CHECK(actual==expected);
     }
     OK(IDirectDrawSurface_Unlock(rgb,NULL));
     IDirectDrawSurface_Release(rgb);

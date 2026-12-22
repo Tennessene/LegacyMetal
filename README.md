@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**15.27% weighted** · 57 of 277 required subtasks complete
+**15.53% weighted** · 58 of 277 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 12/28 | 42.9% |
-| 1. DirectDraw | 20% | 45/76 | 59.2% |
+| 1. DirectDraw | 20% | 46/76 | 60.5% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
 
-Session 40 builds the 32-bit DLLs with SSE2 math and stack realignment and adds an alignment probe. That build has not run in Wine yet, so recorded CrossOver results predate it. Existing timing shows StarCraft uses most of the processor time in its own loop.
+Session 40 builds the 32-bit DLLs with SSE2 math and stack realignment, verified on CrossOver x86 and x64. The alignment probe passes, but Rosetta does not fault on misaligned SSE access, so it cannot prove the safeguard on this host.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

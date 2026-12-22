@@ -1,8 +1,7 @@
 # Session 40
 
-- 32-bit DLLs now build with SSE2 math and stack realignment. **This build has not run in Wine yet.** All recorded CrossOver results predate it. A new x86 probe calls the DLL at every four-byte stack alignment.
-- Wine and CrossOver runs are on hold while another session tests Schnitzel. Next, once cleared, run `make crossover-offscreen`, `make crossover` and `make crossover-activation`.
-- `make windows test-ddraw` passed. DirectDraw's own code had no x87 math, so no speed change is expected here. The flags prepare for Direct3D vertex work.
+- 32-bit DLLs build with SSE2 math and stack realignment. The hidden, visible and activation suites passed with that build on x86 and x64. DirectDraw's own code had no x87 math, so this prepares for Direct3D and changes no speed today.
+- The x86 probe calls the DLL at every four-byte stack alignment and [passes](logs/sse/ddraw-i386.log). It cannot detect a missing safeguard on this host. A build without realignment also passed, because Rosetta does not fault on misaligned SSE memory operands. MinGW GCC 16.2 realigns by itself once SSE is on, so the flag documents the intent.
 
 # Session 39
 

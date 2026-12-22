@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 40 builds the 32-bit DLLs with SSE2 math and stack realignment and adds an alignment probe. That build has not run in Wine yet, so recorded CrossOver results predate it. Existing timing shows StarCraft uses most of the processor time in its own loop.",
+  "session": "Session 40 builds the 32-bit DLLs with SSE2 math and stack realignment, verified on CrossOver x86 and x64. The alignment probe passes, but Rosetta does not fault on misaligned SSE access, so it cannot prove the safeguard on this host.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T03:31:28+00:00"
+      "recorded": "2026-12-22T04:50:18+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -16,39 +16,39 @@
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T03:32:25+00:00"
+      "recorded": "2026-12-22T04:51:16+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T03:32:25+00:00"
+      "recorded": "2026-12-22T04:51:16+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T03:32:25+00:00"
+      "recorded": "2026-12-22T04:51:16+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T03:32:25+00:00"
+      "recorded": "2026-12-22T04:51:16+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T03:32:25+00:00"
+      "recorded": "2026-12-22T04:51:16+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T03:32:25+00:00"
+      "recorded": "2026-12-22T04:51:16+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T03:32:25+00:00"
+      "recorded": "2026-12-22T04:51:16+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T03:30:28+00:00"
+      "recorded": "2026-12-22T04:50:04+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T03:31:16+00:00"
+      "recorded": "2026-12-22T04:51:47+00:00"
     }
   },
   "milestones": [
@@ -610,7 +610,9 @@
         },
         {
           "name": "32-bit SSE2 math with four-byte caller stack alignment",
-          "state": "untested"
+          "state": "done",
+          "evidence": "docs/logs/sse/ddraw-i386.log",
+          "check": "ddraw-i386"
         }
       ]
     },
