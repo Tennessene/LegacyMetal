@@ -316,3 +316,11 @@ The second real game. It is the Japanese freeware version from its author's site
 | Exit by Escape and by closing the window | Process ended |
 
 It asks only for DirectDraw 1, so versions 4 and 7 still have no game test. It exits without releasing DirectDraw, so the host prints no drain message. Sound, movement feel, saving and longer play are untested.
+
+## Common game requests
+
+These gaps were chosen from general knowledge of old 2D games, not from a failing game. The probes check every pixel on [x86](logs/loose/ddraw-i386.log) and [x64](logs/loose/ddraw-x86_64.log), with hidden, activation and [Schnitzel engine](logs/loose/schnitzel-i386.log) runs. Visible runs now verify 83 full presentations and 29 partial updates.
+
+- Blt mirrors left to right, top to bottom or both, with scaling, keys, palettes and overlapping surfaces. SRCCOPY, BLACKNESS and WHITENESS work. Other raster operations return DDERR_NORASTEROPHW and are logged.
+- Surfaces without a stated purpose become plain offscreen surfaces. Color keys can be set at creation. Chains hold up to eight back buffers. Palette usage flags are accepted.
+- A windowed primary works without a clipper, with BltFast, and with locks or fills that reach outside the window. Only pixels inside the game's own window are shown. The rest of the desktop reads as black.

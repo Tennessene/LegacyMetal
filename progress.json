@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "session": "Session 44 ran a second game. Cave Story works fullscreen and windowed with 1,876 checked pictures matching exactly. A search found mature Direct3D 9 and 8 work on Metal, so reuse should be decided before Stage 2.",
+  "session": "Session 45 closed gaps old 2D games are likely to hit. Mirrored sprites, common raster operations, looser surface and palette creation, and windowed drawing without a clipper now pass on CrossOver and the Schnitzel engine.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T05:44:39+00:00"
+      "recorded": "2026-12-22T05:58:23+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T04:54:07+00:00"
+      "recorded": "2026-12-22T05:56:38+00:00"
     },
     "export": {
       "status": "pass",
@@ -16,47 +16,47 @@
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T05:45:35+00:00"
+      "recorded": "2026-12-22T05:57:51+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T05:45:35+00:00"
+      "recorded": "2026-12-22T05:57:51+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T05:45:35+00:00"
+      "recorded": "2026-12-22T05:57:51+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T05:45:35+00:00"
+      "recorded": "2026-12-22T05:57:51+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T05:45:35+00:00"
+      "recorded": "2026-12-22T05:57:51+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T05:45:35+00:00"
+      "recorded": "2026-12-22T05:57:51+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T05:45:35+00:00"
+      "recorded": "2026-12-22T05:57:51+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T05:43:49+00:00"
+      "recorded": "2026-12-22T05:56:54+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T05:46:07+00:00"
+      "recorded": "2026-12-22T05:58:22+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T05:44:38+00:00"
+      "recorded": "2026-12-22T05:59:14+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T05:43:46+00:00"
+      "recorded": "2026-12-22T05:56:51+00:00"
     }
   },
   "milestones": [
@@ -654,6 +654,18 @@
           "name": "Shared version views and DirectDrawCreateEx",
           "state": "done",
           "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Mirrored blits and common raster operations",
+          "state": "done",
+          "evidence": "docs/logs/loose/ddraw-i386.log",
+          "check": "ddraw-i386"
+        },
+        {
+          "name": "Windowed primary drawing and locks without a clipper",
+          "state": "done",
+          "evidence": "docs/logs/loose/ddraw-i386.log",
           "check": "ddraw-i386"
         },
         {

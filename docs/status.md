@@ -1,3 +1,9 @@
+# Session 45
+
+- Closed [common game requests](compatibility.md#common-game-requests): mirrored and raster blits, creation options, and windowed drawing without a clipper.
+- Passed the three CrossOver suites, `make schnitzel-offscreen` and `make schnitzel`.
+- Still open for games: changing the display mode while a primary exists, several locks on one surface, surfaces over caller memory, and other raster operations.
+
 # Session 44
 
 - [Cave Story](compatibility.md#cave-story-1006) runs fullscreen and windowed without changes to LegacyMetal. 1,876 checked pictures matched exactly.
