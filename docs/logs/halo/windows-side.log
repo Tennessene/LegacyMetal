@@ -1,0 +1,31 @@
+Halo 1.0.10 -timedemo with timers in a throwaway build, CrossOver, Apple M5, 800x600, 51.15 fps, December 22, 2026.
+Seconds are without calls inside a call. raw includes the timer itself, net is without about 9 ns for each call.
+handover to Metal side   calls     56,796  a frame    12.1  raw  4.20 s  net  4.20 s
+draw: collect state      calls  1,523,734  a frame   324.1  raw  0.23 s  net  0.21 s
+draw: rest               calls  1,523,734  a frame   324.1  raw  0.20 s  net  0.19 s
+SetRenderState           calls 13,998,693  a frame  2977.2  raw  0.10 s  net  0.00 s
+SetShaderConstants       calls  6,339,705  a frame  1348.3  raw  0.08 s  net  0.02 s
+SetSamplerState          calls  9,677,088  a frame  2058.1  raw  0.07 s  net  0.00 s
+draw: constants          calls  2,515,059  a frame   534.9  raw  0.07 s  net  0.04 s
+SetTexture               calls  4,142,436  a frame   881.0  raw  0.05 s  net  0.01 s
+SetTextureStageState     calls  5,547,098  a frame  1179.7  raw  0.04 s  net  0.00 s
+SetShader                calls  2,842,690  a frame   604.6  raw  0.02 s  net  0.00 s
+Buffer Unlock            calls    198,877  a frame    42.3  raw  0.02 s  net  0.02 s
+SetStreamSource          calls  1,561,460  a frame   332.1  raw  0.02 s  net  0.00 s
+Present                  calls      4,702  a frame     1.0  raw  0.01 s  net  0.01 s
+SetVertexDeclaration     calls  1,385,072  a frame   294.6  raw  0.01 s  net  0.00 s
+SetIndices               calls  1,266,779  a frame   269.4  raw  0.01 s  net  0.00 s
+Texture Unlock           calls     53,744  a frame    11.4  raw  0.01 s  net  0.01 s
+Query GetData            calls     51,708  a frame    11.0  raw  0.00 s  net  0.00 s
+Buffer Lock              calls    198,877  a frame    42.3  raw  0.00 s  net  0.00 s
+Texture Lock             calls     53,744  a frame    11.4  raw  0.00 s  net  0.00 s
+SetRenderTarget          calls     58,751  a frame    12.5  raw  0.00 s  net  0.00 s
+Clear                    calls     13,255  a frame     2.8  raw  0.00 s  net  0.00 s
+Query Issue              calls     81,770  a frame    17.4  raw  0.00 s  net  0.00 s
+SetFVF                   calls     43,462  a frame     9.2  raw  0.00 s  net  0.00 s
+SetViewport              calls     58,753  a frame    12.5  raw  0.00 s  net  0.00 s
+StretchRect              calls          2  a frame     0.0  raw  0.00 s  net  0.00 s
+SetTransform             calls          3  a frame     0.0  raw  0.00 s  net  0.00 s
+Windows side without the handover: net 0.53 s, raw 0.95 s
+Handover 4.20 s, of which the Metal side worked 3.79 s. LegacyMetal in all: net 4.7 s, raw 5.1 s of 92.3 s, 5 to 6%
+If LegacyMetal took no time at all: about 54 fps at most
