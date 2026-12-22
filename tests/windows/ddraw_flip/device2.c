@@ -18,7 +18,7 @@ int test_device2(IDirectDraw *dd,int project) {
     IDirectDraw_Release(one);
     if (project) {
         void *other=two;
-        CHECK(IDirectDraw2_QueryInterface(two,&IID_IDirectDraw4,&other)==E_NOINTERFACE && !other);
+        CHECK(IDirectDraw2_QueryInterface(two,&IID_IDirectDrawPalette,&other)==E_NOINTERFACE && !other);
         CHECK(IDirectDraw2_AddRef(two)==3 && IDirectDraw2_Release(two)==2);
     }
 

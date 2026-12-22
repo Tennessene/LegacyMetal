@@ -43,7 +43,7 @@ static int identity(IUnknown *obj, REFIID own) {
     void *other = obj;
     CHECK(IUnknown_QueryInterface(obj,own,(void **)&self)==S_OK && self==obj);
     CHECK(IUnknown_QueryInterface(self,&IID_IUnknown,(void **)&base)==S_OK && base==obj);
-    CHECK(IUnknown_QueryInterface(base,&IID_IDirectDraw7,&other)==E_NOINTERFACE && !other);
+    CHECK(IUnknown_QueryInterface(base,&IID_IClassFactory,&other)==E_NOINTERFACE && !other);
     CHECK(IUnknown_Release(base)==2);
     CHECK(IUnknown_Release(self)==1);
     CHECK(IUnknown_AddRef(obj)==2 && IUnknown_Release(obj)==1);
@@ -274,6 +274,7 @@ int test_duplicate(IDirectDraw *dd,int project);
 int test_device2(IDirectDraw *dd,int project);
 int test_caps(IDirectDraw *dd,int project);
 int test_stack(IDirectDraw *dd);
+int test_version7(HMODULE dll,HWND win,IDirectDraw *dd);
 int test_virtual(HWND win,IDirectDraw *dd);
 int test_delayed_show(HWND win,IDirectDraw *dd);
 int test_modes(IDirectDraw *dd,int project);
@@ -296,7 +297,7 @@ static int control(HWND win) {
     CHECK(test_caps(dd,project));
     CHECK(test_device2(dd,project));
     CHECK(test_duplicate(dd,project));
-    if (project) CHECK(test_enumeration(dd) && test_stack(dd));
+    if (project) CHECK(test_enumeration(dd) && test_stack(dd) && test_version7(dll,win,dd));
     CHECK(test_clipper(dll,win,project));
     if (!stress) CHECK(offscreen() && test_stretch(dd,project));
     DDSURFACEDESC desc = {.dwSize=sizeof desc, .dwFlags=DDSD_CAPS};

@@ -4,6 +4,8 @@
 #include <memory>
 #include <algorithm>
 #include <cstdio>
+#include <cstddef>
+#include <type_traits>
 #include "../../bridge/frame.h"
 #include "../../bridge/unix.h"
 #include "modes.h"
@@ -35,6 +37,12 @@ struct Object : Interface {
     }
 };
 
+static void unknownInterface(const char *object,REFIID id) {
+    static LONG seen;
+    if (InterlockedIncrement(&seen)<=8)
+        std::fprintf(stderr,"LegacyMetal unsupported %s interface %08lx\n",object,(unsigned long)id.Data1);
+}
+
 #define STUB(method, ...) HRESULT WINAPI method(__VA_ARGS__) override { \
     static LONG seen; \
     if (!InterlockedExchange(&seen,1)) std::fprintf(stderr,"LegacyMetal unsupported %s\n",#method); \
@@ -46,6 +54,8 @@ struct Object : Interface {
     if (!InterlockedExchange(&seen,1)) \
         std::fprintf(stderr,"LegacyMetal unsupported %s %08lx\n",what,(unsigned long)(value)); \
     return DDERR_UNSUPPORTED; } while (0)
+
+#include "versions.h"
 
 struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper> {
     HWND hwnd = nullptr;
@@ -235,12 +245,25 @@ static_assert(sizeof(PALETTEENTRY)*256==LM_PALETTE_BYTES);
 struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     // Both SDK vtables share the original device's IUnknown and lifetime.
     HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
-        if (id!=IID_IDirectDraw2) return Object::QueryInterface(id,out);
         if (!out) return E_POINTER;
-        *out=static_cast<IDirectDraw2 *>(this);
+        if (id==IID_IDirectDraw2) *out=static_cast<IDirectDraw2 *>(this);
+        else if (id==IID_IDirectDraw4) *out=static_cast<IDirectDraw4 *>(&version4);
+        else if (id==IID_IDirectDraw7) *out=static_cast<IDirectDraw7 *>(&version7);
+        else {
+            HRESULT hr=Object::QueryInterface(id,out);
+            if (FAILED(hr)) unknownInterface("DirectDraw",id);
+            return hr;
+        }
         AddRef();
         return S_OK;
     }
+    DrawView4<Draw> version4{this};
+    DrawView7<Draw> version7{this};
+    template<class I> static I *view(IDirectDrawSurface *surface);
+    template<class I> Surface *find(I *surface) const;
+    Surface *surfaceFromDC(HDC dc) const;
+    HRESULT restoreAll();
+    HRESULT testLevel();
     ULONG WINAPI AddRef() override { return Object::AddRef(); }
     ULONG WINAPI Release() override { return Object::Release(); }
 
@@ -299,8 +322,9 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     }
     HRESULT WINAPI SetCooperativeLevel(HWND window, DWORD flags) override {
         // Display modes are logical and rendering leaves the FPU alone, so these need no work.
+        // MULTITHREADED concerns Direct3D calls, which do not exist yet.
         constexpr DWORD hints=DDSCL_ALLOWREBOOT|DDSCL_ALLOWMODEX|DDSCL_NOWINDOWCHANGES|
-                              DDSCL_FPUSETUP|DDSCL_FPUPRESERVE;
+                              DDSCL_FPUSETUP|DDSCL_FPUPRESERVE|DDSCL_MULTITHREADED;
         const DWORD level=flags & ~hints;
         bool requested=(flags & (DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE))==(DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE);
         if (level!=(requested ? DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE : DDSCL_NORMAL))
@@ -539,6 +563,28 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // The ring owns its members collectively. Attachment links never AddRef each other.
     Surface *root = nullptr, *next = nullptr;
     LONG chainRefs = 1;
+    SurfaceView2<Surface> version2{this};
+    SurfaceView3<Surface> version3{this};
+    SurfaceView4<Surface> version4{this};
+    SurfaceView7<Surface> version7{this};
+    void view(IDirectDrawSurface2 **out) { *out=&version2; }
+    void view(IDirectDrawSurface3 **out) { *out=&version3; }
+    void view(IDirectDrawSurface4 **out) { *out=&version4; }
+    void view(IDirectDrawSurface7 **out) { *out=&version7; }
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
+        if (!out) return E_POINTER;
+        if (id==IID_IDirectDrawSurface2) *out=static_cast<IDirectDrawSurface2 *>(&version2);
+        else if (id==IID_IDirectDrawSurface3) *out=static_cast<IDirectDrawSurface3 *>(&version3);
+        else if (id==IID_IDirectDrawSurface4) *out=static_cast<IDirectDrawSurface4 *>(&version4);
+        else if (id==IID_IDirectDrawSurface7) *out=static_cast<IDirectDrawSurface7 *>(&version7);
+        else {
+            HRESULT hr=Object::QueryInterface(id,out);
+            if (FAILED(hr)) unknownInterface("surface",id);
+            return hr;
+        }
+        AddRef();
+        return S_OK;
+    }
     ULONG WINAPI AddRef() override {
         if (root) InterlockedIncrement(&root->chainRefs);
         return InterlockedIncrement(&refs);
@@ -1185,23 +1231,25 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         } while (member && member!=this);
         return false;
     }
-    HRESULT WINAPI Flip(IDirectDrawSurface *target,DWORD flags) override {
+    HRESULT WINAPI Flip(IDirectDrawSurface *target,DWORD flags) override { return flip(target,flags); }
+    HRESULT flip(IDirectDrawSurface *target,DWORD flags) {
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (root!=this) return DDERR_NOTFLIPPABLE;
-        if (flags & ~DDFLIP_WAIT) return DDERR_UNSUPPORTED;
+        if (flags & ~(DDFLIP_WAIT|DDFLIP_DONOTWAIT|DDFLIP_NOVSYNC)) REJECT("Flip flags",flags);
+        const bool paced=!(flags & DDFLIP_NOVSYNC);
         if (chainBusy()) return DDERR_SURFACEBUSY;
         if (target) {
             for (auto member=next;member!=this;member=member->next) {
                 if (member==target) {
                     swapStorage(member);
-                    return publish(DD_OK,true);
+                    return publish(DD_OK,paced);
                 }
             }
             return DDERR_INVALIDPARAMS;
         }
         for (auto member=this;member->next!=this;member=member->next)
             member->swapStorage(member->next);
-        return publish(DD_OK,true);
+        return publish(DD_OK,paced);
     }
     HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override {
         if (!caps || !out) return DDERR_INVALIDPARAMS;
@@ -1500,6 +1548,29 @@ HRESULT WINAPI Draw::DuplicateSurface(IDirectDrawSurface *src, IDirectDrawSurfac
     return DD_OK;
 }
 
+template<class I> I *Draw::view(IDirectDrawSurface *surface) {
+    I *out=nullptr;
+    if (surface) static_cast<Surface *>(surface)->view(&out);
+    return out;
+}
+// Check membership before reading a caller-supplied interface.
+template<class I> Surface *Draw::find(I *surface) const {
+    for (auto s=surfaces;s;s=s->following) if (view<I>(s)==surface) return s;
+    return nullptr;
+}
+Surface *Draw::surfaceFromDC(HDC dc) const {
+    for (auto s=surfaces;dc && s;s=s->following)
+        if (s->dc==dc && !(primary && s==primary->clientBitmap)) return s;
+    return nullptr;
+}
+// Only a logical primary can be lost. Everything else lives in ordinary memory.
+HRESULT Draw::restoreAll() { return primary && primary->surfaceLost() ? primary->Restore() : DD_OK; }
+HRESULT Draw::testLevel() {
+    if (!hwnd) return DDERR_NOCOOPERATIVELEVELSET;
+    if (exclusive) return primary && primary->windowThread && primary->inactive() ? DDERR_NOEXCLUSIVEMODE : DD_OK;
+    return exclusiveOwner && exclusiveOwner!=this ? DDERR_EXCLUSIVEMODEALREADYSET : DD_OK;
+}
+
 HRESULT WINAPI Draw::GetGDISurface(IDirectDrawSurface **out) {
     if (!out) return DDERR_INVALIDPARAMS;
     *out=nullptr;
@@ -1654,6 +1725,18 @@ extern "C" HRESULT WINAPI DirectDrawCreate(GUID *guid, IDirectDraw **out, IUnkno
         return DDERR_INVALIDDIRECTDRAWGUID;
     *out = new(std::nothrow) Draw;
     return *out ? DD_OK : DDERR_OUTOFMEMORY;
+}
+
+extern "C" HRESULT WINAPI DirectDrawCreateEx(GUID *guid,void **out,REFIID id,IUnknown *outer) {
+    if (!out) return DDERR_INVALIDPARAMS;
+    *out=nullptr;
+    if (id!=IID_IDirectDraw7) return DDERR_INVALIDPARAMS;
+    IDirectDraw *made=nullptr;
+    HRESULT hr=DirectDrawCreate(guid,&made,outer);
+    if (FAILED(hr)) return hr;
+    hr=made->QueryInterface(id,out);
+    made->Release();
+    return hr;
 }
 
 // The default device uses a null GUID and monitor. There are no secondary

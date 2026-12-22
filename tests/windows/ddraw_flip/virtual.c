@@ -7,6 +7,8 @@
 #define CHECK(e) do { if (!(e)) { printf("FAIL virtual %d %s\n",__LINE__,#e); return 0; } } while (0)
 #define OK(e) do { HRESULT hr=(e); if (hr!=DD_OK) { printf("FAIL virtual %s %08lx\n",#e,(unsigned long)hr); return 0; } } while (0)
 
+int test_fullscreen7(IDirectDraw *one);
+
 static int same_rect(const RECT *a,const RECT *b) {
     if (EqualRect(a,b)) return 1;
     printf("window %ld,%ld-%ld,%ld became %ld,%ld-%ld,%ld\n",a->left,a->top,a->right,a->bottom,b->left,b->top,b->right,b->bottom);
@@ -180,7 +182,7 @@ static int indexed(HWND win,IDirectDraw *dd) {
 
 // The startup and palette fade sequence of a typical 640x480 256-color game.
 static int startup(HWND win,IDirectDraw *dd) {
-    CHECK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL|DDSCL_MULTITHREADED)==DDERR_UNSUPPORTED);
+    CHECK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL|DDSCL_SETFOCUSWINDOW)==DDERR_UNSUPPORTED);
     OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE|DDSCL_ALLOWREBOOT|DDSCL_ALLOWMODEX));
     OK(IDirectDraw_SetDisplayMode(dd,640,480,8));
     if (IsWindowVisible(win)) CHECK(covers_monitor(win));
@@ -297,6 +299,7 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_FULLSCREEN|DDSCL_EXCLUSIVE));
     CHECK(IDirectDraw_SetDisplayMode(dd,0,480,16)==DDERR_INVALIDMODE);
     CHECK(IDirectDraw_SetDisplayMode(dd,640,480,12)==DDERR_INVALIDMODE);
+    CHECK(test_fullscreen7(dd));
     CHECK(startup(win,dd));
     CHECK(indexed(win,dd));
     IDirectDraw2 *two=NULL;

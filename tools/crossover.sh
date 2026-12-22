@@ -53,17 +53,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=105
+        local targets=108
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=100
+            targets=103
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=79; fi
+        if [[ $label == ddraw-* ]]; then frames=82; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -108,6 +108,7 @@ run() {
         grep -q 'PASS calls with every four-byte stack alignment' "$base/$label.log"
     fi
     if [[ $label == ddraw-* || $label == async ]]; then
+        grep -q 'PASS DirectDraw 4 and 7 devices' "$base/$label.log"
         test "$(grep -c 'PASS palette RGB 65 pixels' "$base/$label.log")" = 2
         grep -q 'PASS indexed duplicate independent palettes, alternating DC writes and XRGB32 conversion' "$base/$label.log"
         grep -q 'PASS palette snapshot after full stretch' "$base/$label.log"
@@ -148,7 +149,7 @@ run() {
             restored=" first=ff352c23 first=ff352c23 first=ff352c23"
             grep -q 'PASS pointer confined to the logical mode' "$base/$label.log"
             grep -q 'PASS exclusive fullscreen flips and window restoration' "$base/$label.log"
-            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=23) exit 1}' "$base/$label.log"
+            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=26) exit 1}' "$base/$label.log"
             grep -q 'PASS cross-process loss, locked back buffer and foreground restoration' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi
@@ -160,6 +161,9 @@ run() {
         test "$edited" = "512 0 0 4 4 312 0 80 4 512 512"
         test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = "$edits"
         test "$(grep -c "^$full .*upload=65024$" "$base/$label.log")" = 4
+        # Three version 7 flips: red, green and blue at 16 bits.
+        test "$(awk -v full="$full" '$1==full && $6=="upload=153600" {print $5}' "$base/$label.log" | paste -sd ' ' -)" = "first=ffff0000 first=ff00ff00 first=ff0000ff"
+        grep -q 'PASS DirectDraw 7 fullscreen flips' "$base/$label.log"
         # Black palette, flip, four fades, one moved sprite, flip back to the GDI surface.
         local fade
         fade=$(awk -v full="$full" '$1==full && ($6=="upload=308224" || seen) && n<9 {seen=1; n++; sub("first=ff","",$5); sub("upload=","",$6); print $5 ":" $6}' "$base/$label.log" | paste -sd ' ' -)
@@ -167,7 +171,7 @@ run() {
         # Every logical mode here was a 4:3 picture. Allow for rounding to whole pixels.
         awk '/^picture / {split($2,p,"x"); split($6,c,"x"); d=p[1]*3-p[2]*4; if (d<0) d=-d; if (d>4 || (p[1]!=c[1] && p[2]!=c[2])) exit 1; n++} END {if (!n) exit 1}' "$base/$label.log"
         grep -q 'PASS game startup, palette fade' "$base/$label.log"
-        grep -q 'LegacyMetal unsupported SetCooperativeLevel flags 00000408' "$base/$label.log"
+        grep -q 'LegacyMetal unsupported SetCooperativeLevel flags 00000088' "$base/$label.log"
         grep -q 'PASS virtual indexed primary' "$base/$label.log"
         grep -q 'PASS DirectDraw 2 shared logical mode, refresh and flags' "$base/$label.log"
         grep -q 'PASS virtual RGB modes' "$base/$label.log"

@@ -37,7 +37,7 @@ windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/probe.exe build/
 build/i386/probe.exe: MINGW = i686-w64-mingw32-gcc
 build/wine/i386-windows/legacymetal.dll: MINGW = i686-w64-mingw32-gcc $(SSE)
 build/x86_64/probe.exe build/wine/x86_64-windows/legacymetal.dll: MINGW = x86_64-w64-mingw32-gcc
-build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adapters.c tests/windows/ddraw_flip/activation.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c tests/windows/ddraw_flip/gdi.c tests/windows/ddraw_flip/chain.c tests/windows/ddraw_flip/modes.c tests/windows/ddraw_flip/clipper.c tests/windows/ddraw_flip/enumerate.c tests/windows/ddraw_flip/duplicate.c tests/windows/ddraw_flip/device2.c tests/windows/ddraw_flip/caps.c tests/windows/ddraw_flip/stack.c tests/windows/ddraw_flip/virtual.c $(HEADERS)
+build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adapters.c tests/windows/ddraw_flip/activation.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c tests/windows/ddraw_flip/gdi.c tests/windows/ddraw_flip/chain.c tests/windows/ddraw_flip/modes.c tests/windows/ddraw_flip/clipper.c tests/windows/ddraw_flip/enumerate.c tests/windows/ddraw_flip/duplicate.c tests/windows/ddraw_flip/device2.c tests/windows/ddraw_flip/caps.c tests/windows/ddraw_flip/stack.c tests/windows/ddraw_flip/version7.c tests/windows/ddraw_flip/virtual.c $(HEADERS)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c bridge/unix.h $(HEADERS)
@@ -82,7 +82,7 @@ build/wine/aarch64-unix/legacymetal.so: $(HOST)
 
 build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ $(SSE) -Wl,--enable-stdcall-fixup
 build/x86_64/ddraw.dll: CXXPE = x86_64-w64-mingw32-g++
-build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h bridge/frame.h bridge/unix.h
+build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h pe/ddraw/versions.h bridge/frame.h bridge/unix.h
 	mkdir -p $(@D)
 	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid -lgdi32
 
@@ -92,6 +92,6 @@ verify-export: build/i386/ddraw.dll
 	@test -f build/i386/ddraw.dll || { echo 'FAIL missing build/i386/ddraw.dll (DirectDrawCreate)'; exit 1; }
 	@i686-w64-mingw32-objdump -p build/i386/ddraw.dll | grep -E '\][[:space:]]+([[:xdigit:]]+[[:space:]]+)?DirectDrawCreate$$'
 	@i686-w64-mingw32-objdump -p build/i386/ddraw.dll | grep -E '\][[:space:]]+([[:xdigit:]]+[[:space:]]+)?DirectDrawCreateClipper$$'
-	@for name in DirectDrawEnumerateA DirectDrawEnumerateExA DirectDrawEnumerateExW DirectDrawEnumerateW; do \
+	@for name in DirectDrawCreateEx DirectDrawEnumerateA DirectDrawEnumerateExA DirectDrawEnumerateExW DirectDrawEnumerateW; do \
 	    i686-w64-mingw32-objdump -p $< | grep -E "[[:space:]]$$name$$" || exit 1; \
 	done
