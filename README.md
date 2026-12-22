@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen
 
-Session 48 lets programs hold several separate locks on one surface. Changes to a visible surface appear together after the last lock ends. All CrossOver and Schnitzel engine suites passed. No game has exercised it yet.
+Session 49 reran StarCraft and Cave Story with the build that allows mode changes with an existing primary and several locks. All 8,951 checked pictures were exact. No code changed. ZSNES was not rerun.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

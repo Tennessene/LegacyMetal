@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 48 lets programs hold several separate locks on one surface. Changes to a visible surface appear together after the last lock ends. All CrossOver and Schnitzel engine suites passed. No game has exercised it yet.",
+  "session": "Session 49 reran StarCraft and Cave Story with the build that allows mode changes with an existing primary and several locks. All 8,951 checked pictures were exact. No code changed. ZSNES was not rerun.",
   "tests": {
     "native": {
       "status": "pass",

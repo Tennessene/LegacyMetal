@@ -1,0 +1,26 @@
+# StarCraft shareware 1.01, menu to tutorial map, scrolling and exit. Commit f843a55, private Metal targets, LEGACYMETAL_VERIFY=1. Frame lines trimmed to the first and last 10.
+LegacyMetal Apple M5 host=x86_64 verify=1
+picture 1275x956 at 97,0 in 1470x956
+LegacyMetal drained=1
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+...
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=1024
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+offscreen 0.000000 1470x956 exact=1405320 first=ff000000 upload=308224
+frames 7879, mismatches 0

@@ -362,3 +362,14 @@ A program can lock separate parts of a surface at the same time and release them
 - The desktop primary in a window still allows one lock. A duplicate cannot lock while the other surface holds one.
 
 The probe holds three locks, releases them out of order and checks all 192 pixels. It then writes two distant parts of a visible 384×288 surface and checks that one picture follows the last Unlock. Visible [x86](logs/several-locks/ddraw-i386.log) and [x64](logs/several-locks/ddraw-x86_64.log) runs verified 88 full presentations and 29 partial updates each. [Hidden](logs/several-locks/private-i386.log), [activation](logs/several-locks/activation-i386.log) and [Schnitzel engine](logs/several-locks/schnitzel-i386.log) runs passed. No game has exercised it yet.
+
+## Rerun after sessions 47 and 48
+
+Both games ran again on December 22, 2026 with the build that has mode changes with an existing primary and several locks. CrossOver 26.3 on Apple M5, in the same sandboxed bottle.
+
+| Game | Checked run | Visible run |
+| --- | --- | --- |
+| StarCraft shareware | Menu, tutorial map, scrolling and exit. [7,879 pictures exact](logs/game-rerun/starcraft.log) | Map shown at 4:3, clean exit |
+| Cave Story, fullscreen | [1,072 pictures exact](logs/game-rerun/cavestory.log), closed with Escape | Title and pause screen shown at 4:3, closed with Escape |
+
+The checked runs use private Metal targets. The visible runs were checked by eye from window captures. StarCraft took the focus while Cave Story was open. Cave Story then ignored Escape until it was active again, and closed normally. This rerun did not confirm Cave Story beyond its title and pause screens. Sound and longer play remain untested.

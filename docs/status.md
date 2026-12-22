@@ -1,3 +1,9 @@
+# Session 49
+
+- StarCraft and Cave Story were [rerun with the session 48 build](compatibility.md#rerun-after-sessions-47-and-48). Every checked picture was exact and nothing new was unsupported. No code changed.
+- These games show no regression, but nothing shows that they use mode changes with a primary or several locks. ZSNES was not rerun.
+- Next, handle surfaces over the program's own memory (DDSD_LPSURFACE).
+
 # Session 48
 
 - A surface can hold [several separate locks](compatibility.md#several-locks-on-one-surface) at once. Its changes appear together after the last one ends.
