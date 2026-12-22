@@ -143,8 +143,6 @@ static int indexed(HWND win,IDirectDraw *dd) {
     OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
     DDSCAPS caps={DDSCAPS_BACKBUFFER};
     OK(IDirectDrawSurface_GetAttachedSurface(front,&caps,&back));
-    CHECK(IDirectDraw_SetDisplayMode(dd,640,480,16)==DDERR_SURFACEBUSY);
-    CHECK(IDirectDraw_RestoreDisplayMode(dd)==DDERR_SURFACEBUSY);
     PALETTEENTRY table[256]={{8,17,26,0}};
     table[7]=(PALETTEENTRY){21,61,120,0};
     table[2]=(PALETTEENTRY){53,44,35,0};
@@ -297,6 +295,86 @@ static int startup(HWND win,IDirectDraw *dd) {
     return 1;
 }
 
+// A game that switches resolution while it still holds its primary, such as between a
+// menu and play. The old primary is lost, keeps its size and only returns in its own mode.
+static int mode_change(HWND win,IDirectDraw *dd) {
+    OK(IDirectDraw_SetDisplayMode(dd,400,300,16));
+    DDSURFACEDESC d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_BACKBUFFERCOUNT,.dwBackBufferCount=1};
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE|DDSCAPS_COMPLEX|DDSCAPS_FLIP;
+    IDirectDrawSurface *front=NULL,*back=NULL,*other=NULL;
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    DDSCAPS caps={DDSCAPS_BACKBUFFER};
+    OK(IDirectDrawSurface_GetAttachedSurface(front,&caps,&back));
+    DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0xf81f};
+    OK(IDirectDrawSurface_Blt(back,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    OK(IDirectDrawSurface_Flip(front,NULL,DDFLIP_WAIT));
+
+    // A locked buffer blocks the change. Asking for the current mode loses nothing.
+    DDSURFACEDESC l={.dwSize=sizeof l},now={.dwSize=sizeof now};
+    OK(IDirectDrawSurface_Lock(back,NULL,&l,DDLOCK_WAIT,NULL));
+    CHECK(IDirectDraw_SetDisplayMode(dd,512,384,32)==DDERR_SURFACEBUSY);
+    CHECK(IDirectDraw_RestoreDisplayMode(dd)==DDERR_SURFACEBUSY);
+    OK(IDirectDrawSurface_Unlock(back,NULL));
+    OK(IDirectDraw_SetDisplayMode(dd,400,300,16));
+    OK(IDirectDrawSurface_IsLost(front));
+
+    OK(IDirectDraw_SetDisplayMode(dd,512,384,32));
+    OK(IDirectDraw_GetDisplayMode(dd,&now));
+    CHECK(now.dwWidth==512 && now.dwHeight==384 && now.ddpfPixelFormat.dwRGBBitCount==32);
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_IsLost(back)==DDERR_SURFACELOST);
+    OK(IDirectDrawSurface_GetSurfaceDesc(front,&now));
+    CHECK(now.dwWidth==400 && now.dwHeight==300);
+    CHECK(IDirectDrawSurface_Flip(front,NULL,DDFLIP_WAIT)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Lock(front,NULL,&l,DDLOCK_WAIT,NULL)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Blt(back,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(back)==DDERR_IMPLICITLYCREATED);
+    CHECK(IDirectDrawSurface_Restore(front)==DDERR_WRONGMODE);
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+
+    // Returning to the original mode makes the same surfaces usable again.
+    OK(IDirectDraw_SetDisplayMode(dd,400,300,16));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    OK(IDirectDrawSurface_Restore(front));
+    OK(IDirectDrawSurface_IsLost(back));
+
+    // The usual path: change the mode, release the old primary and create a new one.
+    OK(IDirectDraw_SetDisplayMode(dd,512,384,32));
+    IDirectDrawSurface_Release(back);
+    IDirectDrawSurface_Release(front);
+    d=(DDSURFACEDESC){.dwSize=sizeof d,.dwFlags=DDSD_CAPS};
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE;
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    CHECK(IDirectDraw_CreateSurface(dd,&d,&other,NULL)==DDERR_PRIMARYSURFACEALREADYEXISTS && !other);
+    fx.dwFillColor=0x345678;
+    OK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx));
+    if (IsWindowVisible(win)) {
+        CHECK(covers_monitor(win));
+        // The pointer limit must grow with the mode.
+        POINT origin={0};
+        RECT clip;
+        CHECK(GetForegroundWindow()==win && ClientToScreen(win,&origin) && GetClipCursor(&clip));
+        CHECK(clip.right-clip.left==512 && clip.bottom-clip.top==384 && clip.left==origin.x && clip.top==origin.y);
+    }
+    OK(IDirectDraw_RestoreDisplayMode(dd));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(front)==DDERR_WRONGMODE);
+    CHECK(IDirectDrawSurface_Release(front)==0);
+
+    // Some programs create a desktop primary before they choose a mode.
+    OK(IDirectDraw_CreateSurface(dd,&d,&front,NULL));
+    OK(IDirectDraw_SetDisplayMode(dd,400,300,16));
+    CHECK(IDirectDrawSurface_IsLost(front)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Blt(front,NULL,NULL,NULL,DDBLT_WAIT|DDBLT_COLORFILL,&fx)==DDERR_SURFACELOST);
+    CHECK(IDirectDrawSurface_Restore(front)==DDERR_WRONGMODE);
+    OK(IDirectDraw_RestoreDisplayMode(dd));
+    OK(IDirectDrawSurface_Restore(front));
+    OK(IDirectDrawSurface_IsLost(front));
+    CHECK(IDirectDrawSurface_Release(front)==0);
+    puts("PASS mode changes with an existing primary");
+    return 1;
+}
+
 int test_virtual(HWND win,IDirectDraw *dd) {
     RECT before,after;
     CHECK(GetWindowRect(win,&before));
@@ -309,6 +387,7 @@ int test_virtual(HWND win,IDirectDraw *dd) {
     CHECK(IDirectDraw_SetDisplayMode(dd,640,480,12)==DDERR_INVALIDMODE);
     CHECK(test_fullscreen7(dd));
     CHECK(startup(win,dd));
+    CHECK(mode_change(win,dd));
     CHECK(indexed(win,dd));
     IDirectDraw2 *two=NULL;
     OK(IDirectDraw_QueryInterface(dd,&IID_IDirectDraw2,(void **)&two));

@@ -46,12 +46,13 @@ struct FullscreenWindow {
         if (!IntersectRect(&inner,&clip,&area)) inner=area;
         if (!EqualRect(&inner,&clip) && ClipCursor(&inner)) confined=true;
     }
+    void release() {
+        if (confined && GetForegroundWindow()==window) ClipCursor(nullptr);
+        confined=false;
+    }
     bool restore() {
         if (changing) return false;
-        if (confined) {
-            if (GetForegroundWindow()==window) ClipCursor(nullptr);
-            confined=false;
-        }
+        release();
         if (!window) return true;
         DWORD pid=0;
         if (!GetWindowThreadProcessId(window,&pid) || pid!=GetCurrentProcessId()) {

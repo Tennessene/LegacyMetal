@@ -264,6 +264,8 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     Surface *surfaceFromDC(HDC dc) const;
     HRESULT restoreAll();
     HRESULT testLevel();
+    bool primaryBusy() const;
+    void losePrimary();
     ULONG WINAPI AddRef() override { return Object::AddRef(); }
     ULONG WINAPI Release() override { return Object::Release(); }
 
@@ -460,8 +462,9 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     }
     HRESULT WINAPI Initialize(GUID *) override { return DDERR_ALREADYINITIALIZED; }
     HRESULT WINAPI RestoreDisplayMode() override {
-        if (fullscreen.changing || (primary && mode.width)) return DDERR_SURFACEBUSY;
+        if (fullscreen.changing || (mode.width && primaryBusy())) return DDERR_SURFACEBUSY;
         if (!fullscreen.restore()) return DDERR_GENERIC;
+        if (mode.width) losePrimary();
         mode={};
         return DD_OK;
     }
@@ -487,10 +490,12 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
             if (FAILED(GetMonitorFrequency(&current)) || refresh!=current) return DDERR_INVALIDMODE;
         }
         if (mode.width==width && mode.height==height && mode.format==format) return DD_OK;
-        if (primary) return DDERR_SURFACEBUSY;
+        if (primaryBusy()) return DDERR_SURFACEBUSY;
         DWORD hz=refresh;
         if (!hz) GetMonitorFrequency(&hz);
         if (!fullscreen.enter(hwnd)) return DDERR_UNSUPPORTED;
+        fullscreen.release(); // The next picture confines the pointer to the new size.
+        losePrimary();
         mode={width,height,format,hz};
         return DD_OK;
     }
@@ -1292,6 +1297,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // Sample the owning thread. A loading thread can have no active window.
     SurfacePixels *gdi=nullptr; // Storage that began as the front of a logical primary
     bool lost=false, observedActive=false, suspended=false;
+    Mode made=draw->mode; // A lost primary only returns in the mode it was created for
     DWORD windowThread=0;
     bool inactive() {
         // A minimized HWND can remain active on its own input queue.
@@ -1313,7 +1319,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     bool surfaceLost() {
         Surface *front=root ? root : this;
-        if (!front->windowThread) return false;
+        if (!front->windowThread) return front->lost;
         if (!front->suspended && front->inactive()) front->lost=true;
         return front->lost;
     }
@@ -1558,10 +1564,16 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DDERR_ALREADYINITIALIZED;
     }
     HRESULT WINAPI Restore() override {
-        if (!pixels->frame) return DDERR_UNSUPPORTED;
         if (!surfaceLost()) return DD_OK;
         if (root && root!=this) return DDERR_IMPLICITLYCREATED;
-        if (inactive()) return DDERR_NOEXCLUSIVEMODE;
+        if (windowThread && inactive()) return DDERR_NOEXCLUSIVEMODE;
+        const Mode &now=draw->mode;
+        if (made.width!=now.width || made.height!=now.height || made.format!=now.format) return DDERR_WRONGMODE;
+        if (!pixels->frame) {
+            // A desktop primary has no storage of its own to bring back.
+            lost=false;
+            return DD_OK;
+        }
         if (chainBusy()) return DDERR_SURFACEBUSY;
         // A primary created while minimized has no previous image to show.
         // Restore its placement and storage, then let the first draw present.
@@ -1677,6 +1689,10 @@ Surface *Draw::surfaceFromDC(HDC dc) const {
 }
 // Only a logical primary can be lost. Everything else lives in ordinary memory.
 HRESULT Draw::restoreAll() { return primary && primary->surfaceLost() ? primary->Restore() : DD_OK; }
+bool Draw::primaryBusy() const { return primary && primary->chainBusy(); }
+// A mode change loses the primary. The program releases it and creates one for the new
+// mode, or restores it after returning to the old one.
+void Draw::losePrimary() { if (primary) primary->lost=true; }
 HRESULT Draw::testLevel() {
     if (!hwnd) return DDERR_NOCOOPERATIVELEVELSET;
     if (exclusive) return primary && primary->windowThread && primary->inactive() ? DDERR_NOEXCLUSIVEMODE : DD_OK;
