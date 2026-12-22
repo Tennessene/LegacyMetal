@@ -227,18 +227,20 @@ struct Direct3D final : Direct3D9Stubs {
     }
     HRESULT WINAPI CheckDeviceFormat(UINT adapter,D3DDEVTYPE type,D3DFORMAT display,DWORD usage,D3DRESOURCETYPE kind,D3DFORMAT format) override {
         if (adapter || !findFormat(display)) return D3DERR_INVALIDCALL;
-        // Depth textures come with a later step.
         auto f=findFormat(format);
-        if (f && f->depth) return type==D3DDEVTYPE_HAL && kind==D3DRTYPE_SURFACE && usage==D3DUSAGE_DEPTHSTENCIL ? D3D_OK : D3DERR_NOTAVAILABLE;
         const bool wide=f && (f->gpu==GPU_R32F || f->gpu==GPU_RG32F || f->gpu==GPU_RGBA32F);
         if (wide && (usage & D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING)) return D3DERR_NOTAVAILABLE;
         if ((usage & (D3DUSAGE_QUERY_SRGBREAD|D3DUSAGE_QUERY_SRGBWRITE)) && f && f->gpu>GPU_BGRX8 && f->gpu!=GPU_RGBA8 && f->gpu!=GPU_RGBX8 &&
             f->gpu<GPU_BC1) return D3DERR_NOTAVAILABLE;
-        usage&=~(D3DUSAGE_QUERY_SRGBREAD|D3DUSAGE_QUERY_SRGBWRITE);
+        usage&=~(D3DUSAGE_QUERY_SRGBREAD|D3DUSAGE_QUERY_SRGBWRITE|D3DUSAGE_QUERY_WRAPANDMIP|D3DUSAGE_QUERY_LEGACYBUMPMAP);
+        if (kind!=D3DRTYPE_SURFACE) usage&=~D3DUSAGE_QUERY_VERTEXTEXTURE; // A vertex shader reads all of them
         const DWORD target=D3DUSAGE_RENDERTARGET|D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
         const bool possible=kind==D3DRTYPE_SURFACE ? !(usage & ~target) :
             kind==D3DRTYPE_VOLUMETEXTURE ? !(usage & ~(D3DUSAGE_DYNAMIC|D3DUSAGE_QUERY_FILTER)) :
             (kind==D3DRTYPE_TEXTURE || kind==D3DRTYPE_CUBETEXTURE) && !(usage & ~(target|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP|D3DUSAGE_QUERY_FILTER));
+        if (f && f->depth && (kind==D3DRTYPE_SURFACE || kind==D3DRTYPE_TEXTURE))
+            return type==D3DDEVTYPE_HAL && !(usage & ~DWORD(D3DUSAGE_DEPTHSTENCIL|D3DUSAGE_QUERY_FILTER|D3DUSAGE_QUERY_VERTEXTEXTURE)) &&
+                   (usage & D3DUSAGE_DEPTHSTENCIL) ? D3D_OK : D3DERR_NOTAVAILABLE;
         if (type!=D3DDEVTYPE_HAL || !possible || !f || (!f->target && (usage & target))) return D3DERR_NOTAVAILABLE;
         return (usage & D3DUSAGE_AUTOGENMIPMAP) && !f->target ? D3DOK_NOAUTOGEN : D3D_OK;
     }
@@ -292,6 +294,7 @@ struct Direct3D final : Direct3D9Stubs {
         out->TextureFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MINFANISOTROPIC|D3DPTFILTERCAPS_MIPFPOINT|
                                D3DPTFILTERCAPS_MIPFLINEAR|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MAGFLINEAR;
         out->CubeTextureFilterCaps=out->VolumeTextureFilterCaps=out->TextureFilterCaps;
+        out->VertexTextureFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MAGFLINEAR;
         out->MaxVolumeExtent=2048;
         out->VolumeTextureAddressCaps=D3DPTADDRESSCAPS_WRAP|D3DPTADDRESSCAPS_MIRROR|D3DPTADDRESSCAPS_CLAMP|D3DPTADDRESSCAPS_INDEPENDENTUV|
                                       D3DPTADDRESSCAPS_MIRRORONCE;

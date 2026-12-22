@@ -15,7 +15,7 @@ static uint32_t startTexture(Host &host,D3DPOOL pool,const Format *format,UINT w
 template<class T> static void fillTexture(T *t,Host &host,const Format *format,const D3DSURFACE_DESC &top,UINT count) {
     t->levels=count;
     const UINT real=t->automatic() ? allLevels(std::max(top.Width,top.Height)) : count;
-    t->id=startTexture(host,top.Pool,format,top.Width,top.Height,real,T::kind,1);
+    t->id=startTexture(host,top.Pool,format,top.Width,top.Height,real,format->depth && !format->raw ? uint32_t(GPU_SHADOW) : T::kind,1);
     for (uint32_t face=0;face<T::faces;face++) for (UINT i=0;i<count;i++) {
         D3DSURFACE_DESC d=top;
         d.Width=std::max(top.Width>>i,1u);
@@ -113,7 +113,6 @@ template<class Kind,class Interface> static HRESULT createShader(Device *device,
         std::fprintf(stderr,"LegacyMetal refused shader %08lx: %s\n",code[0],why.empty() ? "wrong stage" : why.c_str());
         return D3DERR_INVALIDCALL;
     }
-    if (vertex && !p.samplers.empty()) missing("textures in vertex shaders");
     std::vector<DWORD> tokens(code,code+p.length);
     auto made=new(std::nothrow) Kind(device,std::move(tokens),std::move(p));
     if (!made) return E_OUTOFMEMORY;
@@ -218,8 +217,10 @@ static bool goodPool(D3DPOOL pool,DWORD usage) {
 // Checks what all kinds share and settles the number of levels.
 static const Format *textureFormat(UINT size,UINT least,UINT &count,DWORD usage,D3DFORMAT name,D3DPOOL pool,HANDLE *shared) {
     auto format=findFormat(name);
-    if (!format || format->depth) missingFormat("texture",name);
-    if (!format || format->depth || !least || size>LM_MAX_DIM) return nullptr;
+    if (!format) missingFormat("texture",name);
+    if (!format || !least || size>LM_MAX_DIM) return nullptr;
+    // A depth texture has one level and only the graphics card writes it.
+    if (format->depth) return usage==D3DUSAGE_DEPTHSTENCIL && pool==D3DPOOL_DEFAULT && !shared && (count=count ? count : 1)==1 ? format : nullptr;
     const UINT full=allLevels(size);
     if (usage & D3DUSAGE_AUTOGENMIPMAP) {
         // The program sees one level. Formats that cannot be drawn into really have only one.
@@ -241,6 +242,7 @@ HRESULT WINAPI Device::CreateTexture(UINT w,UINT h,UINT count,DWORD usage,D3DFOR
     auto made=new(std::nothrow) Texture(this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,w,h},count);
     if (!made) return E_OUTOFMEMORY;
     if (usage & D3DUSAGE_RENDERTARGET) for (auto s : made->surfaces) clear(s,s->bounds(),0);
+    if (format->depth) clearDepth(made->surfaces[0],made->surfaces[0]->bounds(),format->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
     made->AddRef();
     *out=made;
     return D3D_OK;
@@ -250,6 +252,7 @@ HRESULT WINAPI Device::CreateCubeTexture(UINT size,UINT count,DWORD usage,D3DFOR
     *out=nullptr;
     auto format=textureFormat(size,size,count,usage,name,pool,shared);
     if (!format || (gpu_blocks(format->gpu) && size%4)) return D3DERR_INVALIDCALL;
+    if (format->depth) return D3DERR_INVALIDCALL;
     auto made=new(std::nothrow) CubeTexture(this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,size,size},count);
     if (!made) return E_OUTOFMEMORY;
     if (usage & D3DUSAGE_RENDERTARGET) for (auto s : made->surfaces) clear(s,s->bounds(),0);
@@ -261,7 +264,7 @@ HRESULT WINAPI Device::CreateVolumeTexture(UINT w,UINT h,UINT depth,UINT count,D
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
     auto format=textureFormat(std::max({w,h,depth}),std::min({w,h,depth}),count,usage,name,pool,shared);
-    if (!format || depth>2048 || w>2048 || h>2048 || (usage & ~D3DUSAGE_DYNAMIC) || (gpu_blocks(format->gpu) && (w%4 || h%4))) return D3DERR_INVALIDCALL;
+    if (!format || format->depth || depth>2048 || w>2048 || h>2048 || (usage & ~D3DUSAGE_DYNAMIC) || (gpu_blocks(format->gpu) && (w%4 || h%4))) return D3DERR_INVALIDCALL;
     auto made=new(std::nothrow) VolumeTexture(this,format,{name,D3DRTYPE_SURFACE,usage,pool,D3DMULTISAMPLE_NONE,0,w,h},depth,count);
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
@@ -396,10 +399,8 @@ HRESULT WINAPI Device::GetIndices(IDirect3DIndexBuffer9 **out) {
 }
 
 HRESULT WINAPI Device::SetTexture(DWORD stage,IDirect3DBaseTexture9 *texture) {
-    if (stage>=GPU_SAMPLERS) {
-        if (texture) missing("textures for the vertex stage");
-        return (stage>=D3DDMAPSAMPLER && stage<=D3DVERTEXTEXTURESAMPLER3) ? D3D_OK : D3DERR_INVALIDCALL;
-    }
+    if (stage==D3DDMAPSAMPLER) return D3D_OK; // For displacement, which no card had for long
+    if ((stage=Drawing::samplerAt(stage))==GPU_ALL_SAMPLERS) return D3DERR_INVALIDCALL;
     auto t=sampledOf(texture);
     if (t && !t->id) return D3DERR_INVALIDCALL;
     if (record(Kept::Texture,stage,0,nullptr,0,t)) return D3D_OK;
@@ -409,7 +410,7 @@ HRESULT WINAPI Device::SetTexture(DWORD stage,IDirect3DBaseTexture9 *texture) {
 HRESULT WINAPI Device::GetTexture(DWORD stage,IDirect3DBaseTexture9 **out) {
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
-    if (stage>=GPU_SAMPLERS) return D3D_OK;
+    if ((stage=Drawing::samplerAt(stage))==GPU_ALL_SAMPLERS) return D3D_OK;
     if (auto t=drawing.textures[stage]) (*out=t->com())->AddRef();
     return D3D_OK;
 }
@@ -423,11 +424,13 @@ HRESULT WINAPI Device::GetTextureStageState(DWORD stage,D3DTEXTURESTAGESTATETYPE
     return D3D_OK;
 }
 HRESULT WINAPI Device::SetSamplerState(DWORD stage,D3DSAMPLERSTATETYPE type,DWORD value) {
-    if (stage<GPU_SAMPLERS && DWORD(type)<14 && !record(Kept::Sampler,stage,type,&value,4)) drawing.samplers[stage][type]=value;
+    stage=Drawing::samplerAt(stage);
+    if (stage<GPU_ALL_SAMPLERS && DWORD(type)<14 && !record(Kept::Sampler,stage,type,&value,4)) drawing.samplers[stage][type]=value;
     return D3D_OK;
 }
 HRESULT WINAPI Device::GetSamplerState(DWORD stage,D3DSAMPLERSTATETYPE type,DWORD *out) {
-    if (!out || stage>=GPU_SAMPLERS || DWORD(type)>=14) return D3DERR_INVALIDCALL;
+    stage=Drawing::samplerAt(stage);
+    if (!out || stage>=GPU_ALL_SAMPLERS || DWORD(type)>=14) return D3DERR_INVALIDCALL;
     *out=drawing.samplers[stage][type];
     return D3D_OK;
 }
@@ -735,7 +738,7 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
             border>>24<128 ? 0 : (border&0xff)>=128 ? 2 : 1,p[D3DSAMP_SRGBTEXTURE]!=0)};
         if (border && border!=0xff000000 && border!=0xffffffff && (p[D3DSAMP_ADDRESSU]==D3DTADDRESS_BORDER || p[D3DSAMP_ADDRESSV]==D3DTADDRESS_BORDER))
             missing("border colors other than black and white");
-        memcpy(&c.bias[i],&p[D3DSAMP_MIPMAPLODBIAS],4);
+        if (i<GPU_SAMPLERS) memcpy(&c.bias[i],&p[D3DSAMP_MIPMAPLODBIAS],4);
     };
     for (DWORD i=0;i<GPU_STAGES;i++) {
         const auto &s=drawing.stages[i];
@@ -754,6 +757,7 @@ bool Device::fill(GpuDraw &d,const Inline &given) {
         memcpy(&c.light[i][0],&s[D3DTSS_BUMPENVLSCALE],4);
         memcpy(&c.light[i][1],&s[D3DTSS_BUMPENVLOFFSET],4);
     }
+    if (d.vertexShader) for (auto &x : drawing.vertex->program.samplers) if (x.first<4) sampler(GPU_SAMPLERS+x.first);
     if (drawing.pixel) for (auto &x : drawing.pixel->program.samplers) sampler(x.first);
     else for (DWORD i=0;i<GPU_STAGES;i++) {
         const auto &s=drawing.stages[i];
@@ -929,7 +933,7 @@ void Device::traceDraw(const GpuDraw &d,bool visible) {
         target->desc.Width,target->desc.Height,int(target->desc.Format),depth!=nullptr,d.depthState.test,d.depthState.write,d.depthState.compare,d.depthState.stencil,
         d.blend[0],d.blend[1],d.blend[2],d.blend[3],d.blend[4],d.blend[5],d.blend[6],d.masks[0],d.cull,d.fixed.alphaTest,d.uniforms.alphaRef,d.fixed.flags,
         d.uniforms.depthBias[0],d.depthState.slope,drawing.fvf,visible);
-    for (int i=0;i<GPU_SAMPLERS;i++) if (d.textures[i].id) n+=std::snprintf(line+n,sizeof line-n," %d:%d",i,int(drawing.textures[i]->com()->GetType()));
+    for (int i=0;i<GPU_ALL_SAMPLERS;i++) if (d.textures[i].id) n+=std::snprintf(line+n,sizeof line-n," %d:%d",i,int(drawing.textures[i]->com()->GetType()));
     if (std::find(seen.begin(),seen.end(),line)!=seen.end()) return;
     seen.push_back(line);
     std::fprintf(stderr,"trace %.2f count=%u first=%u base=%d viewport=%.0f,%.0f,%.0fx%.0f,%g-%g %s\n",(GetTickCount()-began)/1000.,d.count,d.first,d.base,

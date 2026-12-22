@@ -74,6 +74,7 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
             for (DWORD i=0;i<16;i++) add(Kept::Flags,1,i);
         }
         if (vertex) {
+            for (DWORD i=GPU_SAMPLERS;i<GPU_ALL_SAMPLERS;i++) for (DWORD s=1;s<14;s++) add(Kept::Sampler,i,s);
             for (auto &l : now.lights) {
                 add(Kept::Light,l.index&0xffff,l.index>>16);
                 add(Kept::LightOn,l.index&0xffff,l.index>>16);
@@ -87,7 +88,7 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
         if (all) {
             for (DWORD i=0;i<14;i++) add(Kept::Transform,i);
             for (DWORD i=0;i<6;i++) add(Kept::Plane,i);
-            for (DWORD i=0;i<GPU_SAMPLERS;i++) add(Kept::Texture,i);
+            for (DWORD i=0;i<GPU_ALL_SAMPLERS;i++) add(Kept::Texture,i);
             for (DWORD i=0;i<GPU_STREAMS;i++) add(Kept::Stream,i);
             for (auto k : {Kept::Indices,Kept::Viewport,Kept::Scissor,Kept::Material}) add(k);
         }

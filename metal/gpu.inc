@@ -28,6 +28,13 @@ static MTLPixelFormat gpuFormat(uint32_t format) {
         case GPU_A8: return MTLPixelFormatA8Unorm;
         case GPU_L8: return MTLPixelFormatR8Unorm;
         case GPU_LA8: return MTLPixelFormatRG8Unorm;
+        case GPU_L16: return MTLPixelFormatR16Unorm;
+        case GPU_RG8S: return MTLPixelFormatRG8Snorm;
+        case GPU_RGBA8S: return MTLPixelFormatRGBA8Snorm;
+        case GPU_RG16S: return MTLPixelFormatRG16Snorm;
+        case GPU_RGB10A2: return MTLPixelFormatRGB10A2Unorm;
+        case GPU_BC4: return MTLPixelFormatBC4_RUnorm;
+        case GPU_BC5: return MTLPixelFormatBC5_RGUnorm;
         case GPU_BC1: return MTLPixelFormatBC1_RGBA;
         case GPU_BC2: return MTLPixelFormatBC2_RGBA;
         case GPU_BC3: return MTLPixelFormatBC3_RGBA;
@@ -55,7 +62,11 @@ static bool gpuCreate(const GpuCreate &c) {
         case GPU_BGRX8: case GPU_BGR5X1: case GPU_RGBX8: map.alpha = one; break;
         case GPU_BGRA4: map = MTLTextureSwizzleChannelsMake(G,B,A,R); break;
         case GPU_BGRX4: map = MTLTextureSwizzleChannelsMake(G,B,A,one); break;
-        case GPU_L8: map = MTLTextureSwizzleChannelsMake(R,R,R,one); break;
+        case GPU_RG8S: case GPU_RG16S: map = MTLTextureSwizzleChannelsMake(R,G,one,one); break;
+        case GPU_BC4: map = MTLTextureSwizzleChannelsMake(R,MTLTextureSwizzleZero,MTLTextureSwizzleZero,one); break;
+        case GPU_BC5: map = MTLTextureSwizzleChannelsMake(G,R,one,one); break; // Stored the other way around
+        case GPU_DEPTH: case GPU_DEPTH_STENCIL: map = MTLTextureSwizzleChannelsMake(R,R,R,R); mapped = c.kind!=GPU_SHADOW && c.samples==1; break;
+        case GPU_L8: case GPU_L16: map = MTLTextureSwizzleChannelsMake(R,R,R,one); break;
         case GPU_R16F: case GPU_R32F: map = MTLTextureSwizzleChannelsMake(R,one,one,one); break;
         case GPU_RG16: case GPU_RG16F: case GPU_RG32F: map = MTLTextureSwizzleChannelsMake(R,G,one,one); break;
         case GPU_LA8: map = MTLTextureSwizzleChannelsMake(R,R,R,G); break;
@@ -64,7 +75,7 @@ static bool gpuCreate(const GpuCreate &c) {
     if (base && mapped)
         sampled = [base newTextureViewWithPixelFormat:base.pixelFormat textureType:base.textureType levels:NSMakeRange(0,c.levels)
                                                slices:NSMakeRange(0,c.kind==GPU_CUBE ? 6 : 1) swizzle:map];
-    if (sampled) textures[c.id] = {base,sampled,nil,nil,nil};
+    if (sampled) textures[c.id] = {base,sampled,nil,nil,nil,c.kind==GPU_SHADOW,1,0};
     return sampled;
 }
 static bool openGpu() {
@@ -206,6 +217,7 @@ static bool gpuClear(const GpuClear &c) {
 static bool gpuClearDepth(const GpuClearDepth &c) {
     auto target = gpuTexture(c.id);
     if (!holds(target,c.box)) return false;
+    textures[c.id].writes++;
     const bool stencil = target.pixelFormat==MTLPixelFormatDepth32Float_Stencil8;
     if (!stencil && target.pixelFormat!=MTLPixelFormatDepth32Float) return false;
     endPass();
@@ -280,7 +292,7 @@ static bool gpuUpload(const GpuPixels &p) {
     if (!holds(target,p.box,p.level) || target.sampleCount>1) return false;
     const NSUInteger length = p.head.size-sizeof p;
     const bool volume = target.textureType==MTLTextureType3D;
-    const bool blocks = target.pixelFormat>=MTLPixelFormatBC1_RGBA && target.pixelFormat<=MTLPixelFormatBC3_RGBA_sRGB;
+    const bool blocks = target.pixelFormat>=MTLPixelFormatBC1_RGBA && target.pixelFormat<=MTLPixelFormatBC5_RGSnorm;
     if (length!=p.pitch*(blocks ? (p.box.height+3)/4 : p.box.height)) return false;
     endPass();
     auto buffer = [device newBufferWithBytes:&p+1 length:length options:MTLResourceStorageModeShared];

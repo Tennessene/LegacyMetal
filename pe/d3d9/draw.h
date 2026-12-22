@@ -8,8 +8,13 @@ struct Drawing {
     Declaration *declaration=nullptr;
     DWORD fvf=0;
     std::vector<std::pair<DWORD,Declaration *>> known; // Layouts made from vertex formats
-    Sampled *textures[GPU_SAMPLERS]{};
-    DWORD stages[GPU_STAGES][33], samplers[GPU_SAMPLERS][14];
+    Sampled *textures[GPU_ALL_SAMPLERS]{};
+    DWORD stages[GPU_STAGES][33], samplers[GPU_ALL_SAMPLERS][14];
+    // The vertex samplers have numbers of their own and come after the others here.
+    static DWORD samplerAt(DWORD stage) {
+        if (stage<GPU_SAMPLERS) return stage;
+        return stage-D3DVERTEXTEXTURESAMPLER0<4 ? stage-D3DVERTEXTEXTURESAMPLER0+GPU_SAMPLERS : DWORD(GPU_ALL_SAMPLERS);
+    }
     VertexShader *vertex=nullptr;
     PixelShader *pixel=nullptr;
     // Shader constants of the vertex and the pixel stage. Changed ones are sent with the next draw.

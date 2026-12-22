@@ -5,6 +5,7 @@ struct Format {
     D3DFORMAT name;
     uint32_t gpu;
     bool opaque, display, target, depth=false; // Usable for the display mode, for drawing into and as a depth buffer
+    bool raw=false; // A depth texture that gives its values instead of comparing them
 };
 static constexpr Format formats[]={
     {D3DFMT_X8R8G8B8,GPU_BGRX8,true,true,true},
@@ -28,6 +29,19 @@ static constexpr Format formats[]={
     {D3DFMT_D32,GPU_DEPTH,false,false,false,true},
     {D3DFMT_D24X8,GPU_DEPTH,false,false,false,true},
     {D3DFMT_D24S8,GPU_DEPTH_STENCIL,false,false,false,true},
+    {D3DFMT_D24X4S4,GPU_DEPTH_STENCIL,false,false,false,true},
+    {D3DFMT_D24FS8,GPU_DEPTH_STENCIL,false,false,false,true},
+    // Names that card makers added, which games ask for by their four letters.
+    {D3DFORMAT(MAKEFOURCC('I','N','T','Z')),GPU_DEPTH_STENCIL,false,false,false,true,true},
+    {D3DFORMAT(MAKEFOURCC('D','F','2','4')),GPU_DEPTH,false,false,false,true,true},
+    {D3DFORMAT(MAKEFOURCC('D','F','1','6')),GPU_DEPTH,false,false,false,true,true},
+    {D3DFORMAT(MAKEFOURCC('A','T','I','1')),GPU_BC4,false,false,false},
+    {D3DFORMAT(MAKEFOURCC('A','T','I','2')),GPU_BC5,false,false,false},
+    {D3DFMT_L16,GPU_L16,true,false,false},
+    {D3DFMT_V8U8,GPU_RG8S,false,false,false},
+    {D3DFMT_Q8W8V8U8,GPU_RGBA8S,false,false,false},
+    {D3DFMT_V16U16,GPU_RG16S,false,false,false},
+    {D3DFMT_A2B10G10R10,GPU_RGB10A2,false,false,false},
     {D3DFMT_A4R4G4B4,GPU_BGRA4,false,false,false},
     {D3DFMT_X4R4G4B4,GPU_BGRX4,true,false,false},
     {D3DFMT_A8,GPU_A8,false,false,false},

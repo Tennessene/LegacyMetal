@@ -605,6 +605,7 @@ static int starts_full(IDirect3D9 *d3d) {
 #include "solid.h"
 #include "light.h"
 static IDirect3D9 *device_parent;
+#include "shadow.h"
 #include "more.h"
 
 // Without picture checks, so the times are those of a game.

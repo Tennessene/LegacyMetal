@@ -399,10 +399,12 @@ struct Writer {
     std::string sample(int index, const std::string &at, const std::string &level="", const std::string &bias="") {
         const std::string n=std::to_string(index);
         auto type=p.samplers.find(index);
-        const bool deep=type!=p.samplers.end() && type->second>2;
+        const bool deep=type!=p.samplers.end() && (type->second==3 || type->second==4);
+        const std::string rest=!level.empty() ? level : p.vertex ? "level(0.0)" : "bias(c.bias["+n+"]"+(bias.empty() ? "" : "+"+bias)+")";
+        // A shadow map compares its depth with the third value.
+        if (type!=p.samplers.end() && type->second==5) return "float4(x"+n+".sample_compare(s"+n+",("+at+").xy,saturate(("+at+").z),"+rest+"))";
         std::string s="x"+n+".sample(s"+n+",("+at+")."+(deep ? "xyz" : "xy");
-        if (!level.empty()) return s+","+level+")";
-        return s+",bias(c.bias["+n+"]"+(bias.empty() ? "" : "+"+bias)+"))";
+        return s+","+rest+")";
     }
     std::string rows(const Instruction &i, const std::string &v, int across, int down) {
         std::string s="float4(";
@@ -489,7 +491,7 @@ struct Writer {
                 break;
             case TEXLDL: {
                 const std::string at=std::to_string(i.from[1].reg.index);
-                v=swizzle(sample(i.from[1].reg.index,s[0],"level(("+s[0]+").w+c.bias["+at+"])"),i.from[1].lanes);
+                v=swizzle(sample(i.from[1].reg.index,s[0],"level(("+s[0]+").w"+(p.vertex ? "" : "+c.bias["+at+"]")+")"),i.from[1].lanes);
                 break;
             }
             case TEXLDD: {
