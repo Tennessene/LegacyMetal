@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 60 added cube textures, volume textures and automatic mip levels to Direct3D 9 on all three engines. Halo: Combat Evolved is the first game to aim for and has not run yet.",
+  "session": "Session 61 ran the first Direct3D 9 game. Halo: Combat Evolved starts and plays into its first mission on CrossOver. Its pictures and speed have not been checked in detail.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T17:14:23+00:00"
+      "recorded": "2026-12-22T17:34:11+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -84,15 +84,15 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:08:34+00:00"
+      "recorded": "2026-12-22T17:34:19+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:09:17+00:00"
+      "recorded": "2026-12-22T17:35:00+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T17:08:48+00:00"
+      "recorded": "2026-12-22T17:34:29+00:00"
     }
   },
   "milestones": [
@@ -951,7 +951,7 @@
         },
         {
           "name": "Programmable game",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Schnitzel d3d9 Auto selection",

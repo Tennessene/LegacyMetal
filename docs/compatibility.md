@@ -508,8 +508,11 @@ They run on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visib
 
 ## Halo: Combat Evolved
 
-The chosen first Direct3D 9 game, not run yet. The owner has the retail disc.
+The first real Direct3D 9 game. On December 22, 2026 it started on CrossOver with LegacyMetal at the first try, in a window of 800x600. The owner played into the first mission and reported that it works pretty well.
 
-- The disc uses SafeDisc. Copy protection is not worked around here. The official patch 1.0.8 [removed the disc check](https://www.shacknews.com/article/54079/blast-from-the-past-halo), and 1.0.10 is the last official one.
-- The owner has to run the installer and enter the product key.
-- A [Wine report](https://list.winehq.org/archives/list/wine-bugs@list.winehq.org/thread/LSWHKEDQMKSGQCT7PFM57MGYDMLIFFUL/) says that it only worked with Nvidia graphics. LegacyMetal reports Apple as the maker, so check this first if the game refuses to start.
+- The menu, the level and the display in the game were drawn by LegacyMetal. The process had only the project's d3d9.dll loaded. Wine's wined3d was loaded as well. Halo also names DirectDraw, which would explain it.
+- One [call was unsupported](logs/halo/first-start.log), SetSoftwareVertexProcessing. It is supported now, but Halo has not been started with that build.
+- Not checked yet are the exact pictures, a comparison with another Direct3D 9, speed, fullscreen, other missions, long play, and stock Wine and Schnitzel's engine.
+- The retail disc uses SafeDisc, which is not worked around here. The official patch 1.0.10 is needed. Bungie's download is gone. The copy on archive.org has a valid signature of Bungie Inc. from May 2014 and SHA-256 88979f960a2c4e37218c2b1f3ed9a25773d7da487459fc1956a7142689d1d5a7.
+- The installer needs mfc42.dll from Microsoft's Visual C++ 6 runtime in the bottle.
+- The owner has to enter the product key and accept the license.

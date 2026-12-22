@@ -1,3 +1,9 @@
+# Session 61
+
+- [Halo: Combat Evolved](compatibility.md#halo-combat-evolved) runs. It is the first Direct3D 9 game on LegacyMetal, and it reached the first mission at the first start.
+- Added the one call that it missed. The hidden Direct3D 9 suites pass on the three engines, and so does `make test`. The visible suites were not rerun for this small change.
+- Next, compare Halo's pictures with another Direct3D 9, measure its speed, and try fullscreen and the other two engines.
+
 # Session 60
 
 - Cube textures, volume textures and automatic mip levels work and [pass on the three engines](compatibility.md#direct3d-9-cube-and-volume-textures).
