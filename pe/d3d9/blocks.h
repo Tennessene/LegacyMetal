@@ -24,7 +24,7 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
             Drawing::swap(slot,static_cast<T *>(next));
         };
         switch (i.kind) {
-            case Kept::Texture: change(static_cast<Texture *>(nullptr)); break;
+            case Kept::Texture: change(static_cast<Sampled *>(nullptr)); break;
             case Kept::Stream: change(static_cast<VertexBuffer *>(nullptr)); break;
             case Kept::Indices: change(static_cast<IndexBuffer *>(nullptr)); break;
             case Kept::Layout: change(static_cast<Declaration *>(nullptr)); break;

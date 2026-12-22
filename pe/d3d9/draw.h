@@ -8,7 +8,7 @@ struct Drawing {
     Declaration *declaration=nullptr;
     DWORD fvf=0;
     std::vector<std::pair<DWORD,Declaration *>> known; // Layouts made from vertex formats
-    Texture *textures[GPU_SAMPLERS]{};
+    Sampled *textures[GPU_SAMPLERS]{};
     DWORD stages[GPU_STAGES][33], samplers[GPU_SAMPLERS][14];
     VertexShader *vertex=nullptr;
     PixelShader *pixel=nullptr;
@@ -58,7 +58,7 @@ struct Drawing {
     }
     void release() {
         for (auto &s : streams) { swap<VertexBuffer>(s.buffer,nullptr); s={}; }
-        for (auto &t : textures) swap<Texture>(t,nullptr);
+        for (auto &t : textures) swap<Sampled>(t,nullptr);
         swap<IndexBuffer>(indices,nullptr);
         swap<Declaration>(declaration,nullptr);
         swap<VertexShader>(vertex,nullptr);

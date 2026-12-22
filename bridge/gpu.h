@@ -4,8 +4,11 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x39440004, LM_GPU_MAX_BATCH=256<<20 };
-enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH };
+enum { LM_GPU_VERSION=0x39440005, LM_GPU_MAX_BATCH=256<<20 };
+enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS };
+enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4 }; // Kinds of textures, numbered as in shaders
+// Every "level" below holds the mip level in its low byte, and above it the cube face or the
+// slice of a volume.
 enum { GPU_BGRA8=1, GPU_BGRX8, GPU_B5G6R5, GPU_BGR5A1, GPU_BGR5X1, GPU_BGR10A2,
        GPU_RGBA8, GPU_RGBX8, GPU_RG16, GPU_RGBA16, GPU_R16F, GPU_RG16F, GPU_RGBA16F, GPU_R32F, GPU_RG32F, GPU_RGBA32F, // The last color to draw into
        GPU_DEPTH, GPU_DEPTH_STENCIL,
@@ -15,7 +18,8 @@ enum { GPU_LINEAR=1, GPU_OPAQUE=2 }; // GpuCopy flags. Opaque sources read as al
 
 typedef struct { uint32_t version, size, hwnd, verify; } GpuBatch;
 typedef struct { uint32_t op, size; } GpuHead;
-typedef struct { GpuHead head; uint32_t id, format, width, height, levels; } GpuCreate;
+typedef struct { GpuHead head; uint32_t id, format, width, height, levels, kind, depth; } GpuCreate;
+typedef struct { GpuHead head; uint32_t id; } GpuMips; // Fill all levels from the first
 typedef struct { GpuHead head; uint32_t id; } GpuDestroy;
 typedef struct { GpuHead head; uint32_t id, level; Box box; float color[4]; } GpuClear;
 typedef struct { GpuHead head; uint32_t id, level; Box box; uint32_t pitch; } GpuPixels; // Upload and read
@@ -77,7 +81,7 @@ typedef struct {
     GpuUniforms uniforms;
 } GpuDraw;
 #ifdef __cplusplus
-static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==28 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
+static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==36 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
               sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==104 && sizeof(GpuUniforms)==560 &&
               sizeof(GpuDraw)==1508);
 #endif
@@ -136,9 +140,11 @@ static inline int valid_batch(const GpuBatch *batch) {
                 const GpuCreate *c=(const GpuCreate *)at;
                 if (head->size!=sizeof *c || !c->id || !c->format || c->format>=GPU_FORMAT_END || !c->width || !c->height ||
                     c->width>LM_MAX_DIM || c->height>LM_MAX_DIM || !c->levels || c->levels>13 ||
-                    !((c->width|c->height)>>(c->levels-1))) return 0;
+                    !((c->width|c->height|c->depth)>>(c->levels-1)) || c->kind<GPU_FLAT_TEXTURE || c->kind>GPU_VOLUME || !c->depth ||
+                    c->depth>2048 || (c->kind!=GPU_VOLUME && c->depth!=1) || (c->kind==GPU_CUBE && c->width!=c->height)) return 0;
                 break;
             }
+            case GPU_MIPS: if (head->size!=sizeof(GpuMips)) return 0; break;
             case GPU_DESTROY: if (head->size!=sizeof(GpuDestroy)) return 0; break;
             case GPU_CLEAR: if (head->size!=sizeof(GpuClear) || !gpu_box(((const GpuClear *)at)->box)) return 0; break;
             case GPU_CLEAR_DEPTH: {

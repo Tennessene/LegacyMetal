@@ -1,53 +1,149 @@
 #pragma once
 
-// A 2D texture. Its levels are surfaces that share its references.
-struct Texture final : Child<Texture,Direct3DTexture9Stubs> {
-    const DWORD usage;
-    const D3DPOOL pool;
+// What draws need to know of a texture, whatever its kind.
+struct Sampled {
     uint32_t id=0;
     DWORD lod=0;
-    std::vector<Surface *> levels;
-
-    Texture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT count);
-    ~Texture();
+    const DWORD usage;
+    const D3DPOOL pool;
+    bool stale=false; // Automatic levels have to be made again
+    Sampled(const D3DSURFACE_DESC &d) : usage(d.Usage), pool(d.Pool) {}
+    virtual ~Sampled() {}
+    virtual void use()=0;
+    virtual void unuse()=0;
+    virtual IDirect3DBaseTexture9 *com()=0;
+    bool automatic() const { return usage & D3DUSAGE_AUTOGENMIPMAP; }
+};
+// Levels of flat and cube textures are surfaces that share the references of their texture.
+// A cube lists all levels of its first face, then those of the next.
+template<class Derived,class Stubs,class Base,D3DRESOURCETYPE type>
+struct TextureOf : Child<Derived,Stubs>, Sampled {
+    UINT levels=0; // As the program sees them
+    TextureOf(Device *owner,const D3DSURFACE_DESC &d) : Child<Derived,Stubs>(owner), Sampled(d) {}
+    void use() override { Child<Derived,Stubs>::use(); }
+    void unuse() override { Child<Derived,Stubs>::unuse(); }
+    IDirect3DBaseTexture9 *com() override { return this; }
     bool blocksReset() const { return pool==D3DPOOL_DEFAULT; }
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
         *out=nullptr;
-        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DResource9 && wanted!=IID_IDirect3DBaseTexture9 && wanted!=IID_IDirect3DTexture9)
-            return E_NOINTERFACE;
-        *out=static_cast<IDirect3DTexture9 *>(this);
-        AddRef();
+        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DResource9 && wanted!=IID_IDirect3DBaseTexture9 && wanted!=Derived::iid()) return E_NOINTERFACE;
+        *out=static_cast<Base *>(this);
+        this->AddRef();
         return S_OK;
     }
-    D3DRESOURCETYPE WINAPI GetType() override { return D3DRTYPE_TEXTURE; }
+    D3DRESOURCETYPE WINAPI GetType() override { return type; }
     DWORD WINAPI SetPriority(DWORD) override { return 0; }
     DWORD WINAPI GetPriority() override { return 0; }
     void WINAPI PreLoad() override {}
     DWORD WINAPI SetLOD(DWORD level) override {
         const DWORD old=lod;
-        if (pool==D3DPOOL_MANAGED) lod=std::min<DWORD>(level,levels.size()-1);
+        if (pool==D3DPOOL_MANAGED) lod=std::min<DWORD>(level,levels-1);
         return old;
     }
     DWORD WINAPI GetLOD() override { return lod; }
-    DWORD WINAPI GetLevelCount() override { return levels.size(); }
-    HRESULT WINAPI GetLevelDesc(UINT level,D3DSURFACE_DESC *out) override {
-        return level<levels.size() ? levels[level]->GetDesc(out) : D3DERR_INVALIDCALL;
-    }
+    DWORD WINAPI GetLevelCount() override { return levels; }
+    HRESULT WINAPI SetAutoGenFilterType(D3DTEXTUREFILTERTYPE f) override { return f==D3DTEXF_NONE ? D3DERR_INVALIDCALL : D3D_OK; }
+    D3DTEXTUREFILTERTYPE WINAPI GetAutoGenFilterType() override { return D3DTEXF_LINEAR; }
+    void WINAPI GenerateMipSubLevels() override { stale=this->automatic(); }
+};
+struct Texture final : TextureOf<Texture,Direct3DTexture9Stubs,IDirect3DTexture9,D3DRTYPE_TEXTURE> {
+    static constexpr uint32_t kind=GPU_FLAT_TEXTURE, faces=1;
+    static REFIID iid() { return IID_IDirect3DTexture9; }
+    std::vector<Surface *> surfaces;
+    Texture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT count);
+    ~Texture();
+    Surface *at(UINT level) { return level<levels ? surfaces[level] : nullptr; }
+    HRESULT WINAPI GetLevelDesc(UINT level,D3DSURFACE_DESC *out) override { return at(level) ? at(level)->GetDesc(out) : D3DERR_INVALIDCALL; }
     HRESULT WINAPI GetSurfaceLevel(UINT level,IDirect3DSurface9 **out) override {
         if (!out) return D3DERR_INVALIDCALL;
-        *out=nullptr;
-        if (level>=levels.size()) return D3DERR_INVALIDCALL;
-        levels[level]->AddRef();
-        *out=levels[level];
-        return D3D_OK;
+        if ((*out=at(level))) (*out)->AddRef();
+        return *out ? D3D_OK : D3DERR_INVALIDCALL;
     }
     HRESULT WINAPI LockRect(UINT level,D3DLOCKED_RECT *out,const RECT *rect,DWORD flags) override {
-        return level<levels.size() ? levels[level]->LockRect(out,rect,flags) : D3DERR_INVALIDCALL;
+        return at(level) ? at(level)->LockRect(out,rect,flags) : D3DERR_INVALIDCALL;
     }
-    HRESULT WINAPI UnlockRect(UINT level) override { return level<levels.size() ? levels[level]->UnlockRect() : D3DERR_INVALIDCALL; }
+    HRESULT WINAPI UnlockRect(UINT level) override { return at(level) ? at(level)->UnlockRect() : D3DERR_INVALIDCALL; }
     HRESULT WINAPI AddDirtyRect(const RECT *) override { return D3D_OK; } // Every write reaches Metal at once
 };
+struct CubeTexture final : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDirect3DCubeTexture9,D3DRTYPE_CUBETEXTURE> {
+    static constexpr uint32_t kind=GPU_CUBE, faces=6;
+    static REFIID iid() { return IID_IDirect3DCubeTexture9; }
+    std::vector<Surface *> surfaces;
+    CubeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT count);
+    ~CubeTexture();
+    Surface *at(DWORD face,UINT level) { return face<6 && level<levels ? surfaces[face*levels+level] : nullptr; }
+    HRESULT WINAPI GetLevelDesc(UINT level,D3DSURFACE_DESC *out) override { return at(0,level) ? at(0,level)->GetDesc(out) : D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetCubeMapSurface(D3DCUBEMAP_FACES face,UINT level,IDirect3DSurface9 **out) override {
+        if (!out) return D3DERR_INVALIDCALL;
+        if ((*out=at(face,level))) (*out)->AddRef();
+        return *out ? D3D_OK : D3DERR_INVALIDCALL;
+    }
+    HRESULT WINAPI LockRect(D3DCUBEMAP_FACES face,UINT level,D3DLOCKED_RECT *out,const RECT *rect,DWORD flags) override {
+        return at(face,level) ? at(face,level)->LockRect(out,rect,flags) : D3DERR_INVALIDCALL;
+    }
+    HRESULT WINAPI UnlockRect(D3DCUBEMAP_FACES face,UINT level) override { return at(face,level) ? at(face,level)->UnlockRect() : D3DERR_INVALIDCALL; }
+    HRESULT WINAPI AddDirtyRect(D3DCUBEMAP_FACES,const RECT *) override { return D3D_OK; }
+};
+struct VolumeTexture;
+struct Volume final : Direct3DVolume9Stubs {
+    VolumeTexture *const texture;
+    const Format *const format;
+    const D3DVOLUME_DESC desc;
+    const uint32_t level;
+    const LONG row, slice;
+    std::vector<BYTE> memory;
+    D3DBOX held{};
+    bool locked=false, write=false;
+    Volume(VolumeTexture *owner,const Format *f,const D3DVOLUME_DESC &d,uint32_t n)
+        : texture(owner), format(f), desc(d), level(n), row(gpu_row(f->gpu,d.Width)), slice(row*gpu_rows(f->gpu,d.Height)), memory(slice*d.Depth) {}
+    ULONG WINAPI AddRef() override;
+    ULONG WINAPI Release() override;
+    HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
+        if (!out) return E_POINTER;
+        *out=nullptr;
+        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DVolume9) return E_NOINTERFACE;
+        *out=static_cast<IDirect3DVolume9 *>(this);
+        AddRef();
+        return S_OK;
+    }
+    HRESULT WINAPI GetDevice(IDirect3DDevice9 **out) override;
+    HRESULT WINAPI GetContainer(REFIID wanted,void **out) override;
+    HRESULT WINAPI GetDesc(D3DVOLUME_DESC *out) override {
+        if (!out) return D3DERR_INVALIDCALL;
+        *out=desc;
+        return D3D_OK;
+    }
+    HRESULT WINAPI LockBox(D3DLOCKED_BOX *out,const D3DBOX *box,DWORD flags) override;
+    HRESULT WINAPI UnlockBox() override;
+    void send(const D3DBOX &); // From the memory here to the texture
+};
+struct VolumeTexture final : TextureOf<VolumeTexture,Direct3DVolumeTexture9Stubs,IDirect3DVolumeTexture9,D3DRTYPE_VOLUMETEXTURE> {
+    static REFIID iid() { return IID_IDirect3DVolumeTexture9; }
+    std::vector<Volume *> volumes;
+    VolumeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT depth,UINT count);
+    ~VolumeTexture();
+    Volume *at(UINT level) { return level<levels ? volumes[level] : nullptr; }
+    HRESULT WINAPI GetLevelDesc(UINT level,D3DVOLUME_DESC *out) override { return at(level) ? at(level)->GetDesc(out) : D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetVolumeLevel(UINT level,IDirect3DVolume9 **out) override {
+        if (!out) return D3DERR_INVALIDCALL;
+        if ((*out=at(level))) (*out)->AddRef();
+        return *out ? D3D_OK : D3DERR_INVALIDCALL;
+    }
+    HRESULT WINAPI LockBox(UINT level,D3DLOCKED_BOX *out,const D3DBOX *box,DWORD flags) override {
+        return at(level) ? at(level)->LockBox(out,box,flags) : D3DERR_INVALIDCALL;
+    }
+    HRESULT WINAPI UnlockBox(UINT level) override { return at(level) ? at(level)->UnlockBox() : D3DERR_INVALIDCALL; }
+    HRESULT WINAPI AddDirtyBox(const D3DBOX *) override { return D3D_OK; }
+};
+static Sampled *sampledOf(IDirect3DBaseTexture9 *t) {
+    if (!t) return nullptr;
+    switch (t->GetType()) {
+        case D3DRTYPE_CUBETEXTURE: return static_cast<CubeTexture *>(t);
+        case D3DRTYPE_VOLUMETEXTURE: return static_cast<VolumeTexture *>(t);
+        default: return static_cast<Texture *>(t);
+    }
+}
 
 // Vertex and index buffers. The program always writes to memory here, and what it wrote
 // is sent when it unlocks.

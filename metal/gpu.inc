@@ -37,6 +37,8 @@ static MTLPixelFormat gpuFormat(uint32_t format) {
 static bool gpuCreate(const GpuCreate &c) {
     if (textures.count(c.id)) return false;
     auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:gpuFormat(c.format) width:c.width height:c.height mipmapped:NO];
+    desc.textureType = c.kind==GPU_CUBE ? MTLTextureTypeCube : c.kind==GPU_VOLUME ? MTLTextureType3D : MTLTextureType2D;
+    desc.depth = c.depth;
     desc.mipmapLevelCount = c.levels;
     desc.usage = MTLTextureUsageShaderRead | (c.format<=GPU_DEPTH_STENCIL ? MTLTextureUsageRenderTarget : 0);
     desc.storageMode = MTLStorageModePrivate;
@@ -56,8 +58,8 @@ static bool gpuCreate(const GpuCreate &c) {
         default: mapped = false;
     }
     if (base && mapped)
-        sampled = [base newTextureViewWithPixelFormat:base.pixelFormat textureType:MTLTextureType2D levels:NSMakeRange(0,c.levels)
-                                               slices:NSMakeRange(0,1) swizzle:map];
+        sampled = [base newTextureViewWithPixelFormat:base.pixelFormat textureType:base.textureType levels:NSMakeRange(0,c.levels)
+                                               slices:NSMakeRange(0,c.kind==GPU_CUBE ? 6 : 1) swizzle:map];
     if (sampled) textures[c.id] = {base,sampled,nil,nil};
     return sampled;
 }
@@ -118,10 +120,11 @@ static id<MTLTexture> gpuTexture(uint32_t id) {
     auto found = textures.find(id);
     return found==textures.end() ? nil : found->second.base;
 }
-static uint32_t across(id<MTLTexture> t, uint32_t level) { return uint32_t(std::max<NSUInteger>(t.width>>level,1)); }
-static uint32_t down(id<MTLTexture> t, uint32_t level) { return uint32_t(std::max<NSUInteger>(t.height>>level,1)); }
+static uint32_t across(id<MTLTexture> t, uint32_t level) { return uint32_t(std::max<NSUInteger>(t.width>>(level&255),1)); }
+static uint32_t down(id<MTLTexture> t, uint32_t level) { return uint32_t(std::max<NSUInteger>(t.height>>(level&255),1)); }
 static bool holds(id<MTLTexture> t, Box b, uint32_t level=0) {
-    return t && level<t.mipmapLevelCount && inside_box(b,across(t,level),down(t,level));
+    const uint32_t slices = !t ? 0 : t.textureType==MTLTextureTypeCube ? 6 : uint32_t(std::max<NSUInteger>(t.depth>>(level&255),1));
+    return t && (level&255)<t.mipmapLevelCount && level>>8<slices && inside_box(b,across(t,level),down(t,level));
 }
 
 // Draw one rectangle, either a color or part of a texture.
@@ -134,7 +137,8 @@ static bool drawBox(id<MTLTexture> target, Box to, MTLLoadAction load, const flo
                                 target.pixelFormat,flags&GPU_OPAQUE);
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture = target;
-    pass.colorAttachments[0].level = level;
+    pass.colorAttachments[0].level = level&255;
+    pass.colorAttachments[0].slice = level>>8;
     pass.colorAttachments[0].loadAction = load;
     pass.colorAttachments[0].storeAction = MTLStoreActionStore;
     pass.colorAttachments[0].clearColor = MTLClearColorMake(0,0,0,1);
@@ -146,8 +150,8 @@ static bool drawBox(id<MTLTexture> target, Box to, MTLLoadAction load, const flo
     [encoder setRenderPipelineState:pipeline];
     [encoder setScissorRect:MTLScissorRect{to.x,to.y,to.width,to.height}];
     [encoder setVertexBytes:corners length:sizeof corners atIndex:0];
-    if (source && sourceLevel) source = [source newTextureViewWithPixelFormat:source.pixelFormat textureType:MTLTextureType2D
-                                                levels:NSMakeRange(sourceLevel,1) slices:NSMakeRange(0,1)];
+    if (source && (sourceLevel || source.textureType!=MTLTextureType2D)) source = [source newTextureViewWithPixelFormat:source.pixelFormat textureType:MTLTextureType2D
+                                                levels:NSMakeRange(sourceLevel&255,1) slices:NSMakeRange(sourceLevel>>8,1)];
     if (source) [encoder setFragmentTexture:source atIndex:0];
     else [encoder setFragmentBytes:color length:16 atIndex:0];
     [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
@@ -162,7 +166,8 @@ static bool gpuClear(const GpuClear &c) {
     endPass();
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture = target;
-    pass.colorAttachments[0].level = c.level;
+    pass.colorAttachments[0].level = c.level&255;
+    pass.colorAttachments[0].slice = c.level>>8;
     pass.colorAttachments[0].loadAction = MTLLoadActionClear;
     pass.colorAttachments[0].storeAction = MTLStoreActionStore;
     pass.colorAttachments[0].clearColor = MTLClearColorMake(c.color[0],c.color[1],c.color[2],c.color[3]);
@@ -223,7 +228,7 @@ static id<MTLBuffer> pixelsOf(id<MTLTexture> texture, Box box, NSUInteger pitch,
     endPass();
     auto buffer = [device newBufferWithLength:pitch*box.height options:MTLResourceStorageModeShared];
     auto blit = buffer ? [work blitCommandEncoder] : nil;
-    [blit copyFromTexture:texture sourceSlice:0 sourceLevel:level sourceOrigin:MTLOriginMake(box.x,box.y,0)
+    [blit copyFromTexture:texture sourceSlice:level>>8 sourceLevel:level&255 sourceOrigin:MTLOriginMake(box.x,box.y,0)
                sourceSize:MTLSizeMake(box.width,box.height,1) toBuffer:buffer destinationOffset:0
       destinationBytesPerRow:pitch destinationBytesPerImage:pitch*box.height];
     [blit endEncoding];
@@ -245,14 +250,25 @@ static bool gpuUpload(const GpuPixels &p) {
     auto target = gpuTexture(p.id);
     if (!holds(target,p.box,p.level)) return false;
     const NSUInteger length = p.head.size-sizeof p;
+    const bool volume = target.textureType==MTLTextureType3D;
     const bool blocks = target.pixelFormat>=MTLPixelFormatBC1_RGBA && target.pixelFormat<=MTLPixelFormatBC3_RGBA_sRGB;
     if (length!=p.pitch*(blocks ? (p.box.height+3)/4 : p.box.height)) return false;
     endPass();
     auto buffer = [device newBufferWithBytes:&p+1 length:length options:MTLResourceStorageModeShared];
     auto blit = buffer ? [work blitCommandEncoder] : nil;
     [blit copyFromBuffer:buffer sourceOffset:0 sourceBytesPerRow:p.pitch sourceBytesPerImage:length
-              sourceSize:MTLSizeMake(p.box.width,p.box.height,1) toTexture:target destinationSlice:0
-        destinationLevel:p.level destinationOrigin:MTLOriginMake(p.box.x,p.box.y,0)];
+              sourceSize:MTLSizeMake(p.box.width,p.box.height,1) toTexture:target destinationSlice:volume ? 0 : p.level>>8
+        destinationLevel:p.level&255 destinationOrigin:MTLOriginMake(p.box.x,p.box.y,volume ? p.level>>8 : 0)];
+    [blit endEncoding];
+    return blit;
+}
+static bool gpuMips(const GpuMips &m) {
+    auto target = gpuTexture(m.id);
+    if (!target || !(target.usage&MTLTextureUsageRenderTarget)) return false;
+    if (target.mipmapLevelCount<2) return true;
+    endPass();
+    auto blit = [work blitCommandEncoder];
+    [blit generateMipmapsForTexture:target];
     [blit endEncoding];
     return blit;
 }
@@ -432,6 +448,7 @@ static bool runBatch(GpuBatch *batch) {
             break;
         }
         case GPU_CLEAR: ok = gpuClear(*reinterpret_cast<GpuClear *>(at)); break;
+        case GPU_MIPS: ok = gpuMips(*reinterpret_cast<GpuMips *>(at)); break;
         case GPU_CLEAR_DEPTH: ok = gpuClearDepth(*reinterpret_cast<GpuClearDepth *>(at)); break;
         case GPU_UPLOAD: ok = gpuUpload(*reinterpret_cast<GpuPixels *>(at)); break;
         case GPU_READ: ok = gpuRead(*reinterpret_cast<GpuPixels *>(at)); break;
@@ -486,9 +503,9 @@ static int gpuTest() {
     };
     #define NEED(e) do { if (!(e)) { fprintf(stderr,"FAIL gpu line %d %s\n",__LINE__,#e); return 60; } } while (0)
     begin();
-    add(GpuCreate{{},1,GPU_BGRA8,W,H,1},GPU_CREATE);
-    add(GpuCreate{{},2,GPU_B5G6R5,W,H,1},GPU_CREATE);
-    add(GpuCreate{{},3,GPU_BGRX8,2*W,H,1},GPU_CREATE);
+    add(GpuCreate{{},1,GPU_BGRA8,W,H,1,GPU_FLAT_TEXTURE,1},GPU_CREATE);
+    add(GpuCreate{{},2,GPU_B5G6R5,W,H,1,GPU_FLAT_TEXTURE,1},GPU_CREATE);
+    add(GpuCreate{{},3,GPU_BGRX8,2*W,H,1,GPU_FLAT_TEXTURE,1},GPU_CREATE);
     add(GpuClear{{},1,0,{0,0,W,H},{1,0,0,0.2f}},GPU_CLEAR);
     add(GpuClear{{},1,0,{2,1,3,4},{0,1,0,1}},GPU_CLEAR);
     auto up = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},1,0,{8,3,2,2},8},GPU_UPLOAD,16));

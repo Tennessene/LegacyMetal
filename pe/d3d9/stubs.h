@@ -231,3 +231,55 @@ struct Direct3DQuery9Stubs : IDirect3DQuery9 {
     HRESULT WINAPI Issue(DWORD) override { missing("Direct3DQuery9::Issue"); return D3DERR_INVALIDCALL; }
     HRESULT WINAPI GetData(void*,DWORD,DWORD) override { missing("Direct3DQuery9::GetData"); return D3DERR_INVALIDCALL; }
 };
+struct Direct3DCubeTexture9Stubs : IDirect3DCubeTexture9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DCubeTexture9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI SetPrivateData(REFGUID,const void *,DWORD,DWORD) override { missing("Direct3DCubeTexture9::SetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetPrivateData(REFGUID,void*,DWORD*) override { missing("Direct3DCubeTexture9::GetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI FreePrivateData(REFGUID) override { missing("Direct3DCubeTexture9::FreePrivateData"); return D3DERR_INVALIDCALL; }
+    DWORD WINAPI SetPriority(DWORD) override { missing("Direct3DCubeTexture9::SetPriority"); return {}; }
+    DWORD WINAPI GetPriority() override { missing("Direct3DCubeTexture9::GetPriority"); return {}; }
+    void WINAPI PreLoad() override { missing("Direct3DCubeTexture9::PreLoad"); return ; }
+    D3DRESOURCETYPE WINAPI GetType() override { missing("Direct3DCubeTexture9::GetType"); return {}; }
+    DWORD WINAPI SetLOD(DWORD) override { missing("Direct3DCubeTexture9::SetLOD"); return {}; }
+    DWORD WINAPI GetLOD() override { missing("Direct3DCubeTexture9::GetLOD"); return {}; }
+    DWORD WINAPI GetLevelCount() override { missing("Direct3DCubeTexture9::GetLevelCount"); return {}; }
+    HRESULT WINAPI SetAutoGenFilterType(D3DTEXTUREFILTERTYPE) override { missing("Direct3DCubeTexture9::SetAutoGenFilterType"); return D3DERR_INVALIDCALL; }
+    D3DTEXTUREFILTERTYPE WINAPI GetAutoGenFilterType() override { missing("Direct3DCubeTexture9::GetAutoGenFilterType"); return {}; }
+    void WINAPI GenerateMipSubLevels() override { missing("Direct3DCubeTexture9::GenerateMipSubLevels"); return ; }
+    HRESULT WINAPI GetLevelDesc(UINT,D3DSURFACE_DESC*) override { missing("Direct3DCubeTexture9::GetLevelDesc"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetCubeMapSurface(D3DCUBEMAP_FACES,UINT,IDirect3DSurface9**) override { missing("Direct3DCubeTexture9::GetCubeMapSurface"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI LockRect(D3DCUBEMAP_FACES,UINT,D3DLOCKED_RECT *,const RECT *,DWORD) override { missing("Direct3DCubeTexture9::LockRect"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI UnlockRect(D3DCUBEMAP_FACES,UINT) override { missing("Direct3DCubeTexture9::UnlockRect"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI AddDirtyRect(D3DCUBEMAP_FACES,const RECT *) override { missing("Direct3DCubeTexture9::AddDirtyRect"); return D3DERR_INVALIDCALL; }
+};
+struct Direct3DVolumeTexture9Stubs : IDirect3DVolumeTexture9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DVolumeTexture9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI SetPrivateData(REFGUID,const void *,DWORD,DWORD) override { missing("Direct3DVolumeTexture9::SetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetPrivateData(REFGUID,void*,DWORD*) override { missing("Direct3DVolumeTexture9::GetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI FreePrivateData(REFGUID) override { missing("Direct3DVolumeTexture9::FreePrivateData"); return D3DERR_INVALIDCALL; }
+    DWORD WINAPI SetPriority(DWORD) override { missing("Direct3DVolumeTexture9::SetPriority"); return {}; }
+    DWORD WINAPI GetPriority() override { missing("Direct3DVolumeTexture9::GetPriority"); return {}; }
+    void WINAPI PreLoad() override { missing("Direct3DVolumeTexture9::PreLoad"); return ; }
+    D3DRESOURCETYPE WINAPI GetType() override { missing("Direct3DVolumeTexture9::GetType"); return {}; }
+    DWORD WINAPI SetLOD(DWORD) override { missing("Direct3DVolumeTexture9::SetLOD"); return {}; }
+    DWORD WINAPI GetLOD() override { missing("Direct3DVolumeTexture9::GetLOD"); return {}; }
+    DWORD WINAPI GetLevelCount() override { missing("Direct3DVolumeTexture9::GetLevelCount"); return {}; }
+    HRESULT WINAPI SetAutoGenFilterType(D3DTEXTUREFILTERTYPE) override { missing("Direct3DVolumeTexture9::SetAutoGenFilterType"); return D3DERR_INVALIDCALL; }
+    D3DTEXTUREFILTERTYPE WINAPI GetAutoGenFilterType() override { missing("Direct3DVolumeTexture9::GetAutoGenFilterType"); return {}; }
+    void WINAPI GenerateMipSubLevels() override { missing("Direct3DVolumeTexture9::GenerateMipSubLevels"); return ; }
+    HRESULT WINAPI GetLevelDesc(UINT,D3DVOLUME_DESC *) override { missing("Direct3DVolumeTexture9::GetLevelDesc"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetVolumeLevel(UINT,IDirect3DVolume9**) override { missing("Direct3DVolumeTexture9::GetVolumeLevel"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI LockBox(UINT,D3DLOCKED_BOX *,const D3DBOX *,DWORD) override { missing("Direct3DVolumeTexture9::LockBox"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI UnlockBox(UINT) override { missing("Direct3DVolumeTexture9::UnlockBox"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI AddDirtyBox(const D3DBOX *) override { missing("Direct3DVolumeTexture9::AddDirtyBox"); return D3DERR_INVALIDCALL; }
+};
+struct Direct3DVolume9Stubs : IDirect3DVolume9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DVolume9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI SetPrivateData(REFGUID,const void *,DWORD,DWORD) override { missing("Direct3DVolume9::SetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetPrivateData(REFGUID,void*,DWORD*) override { missing("Direct3DVolume9::GetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI FreePrivateData(REFGUID) override { missing("Direct3DVolume9::FreePrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetContainer(REFIID,void**) override { missing("Direct3DVolume9::GetContainer"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetDesc(D3DVOLUME_DESC*) override { missing("Direct3DVolume9::GetDesc"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI LockBox(D3DLOCKED_BOX *,const D3DBOX *,DWORD) override { missing("Direct3DVolume9::LockBox"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI UnlockBox() override { missing("Direct3DVolume9::UnlockBox"); return D3DERR_INVALIDCALL; }
+};

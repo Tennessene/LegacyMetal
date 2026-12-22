@@ -62,7 +62,7 @@ static id<MTLTexture> decodedOf(Texture &t) {
     const auto format = srgbOf(t.base.pixelFormat);
     if (format==t.base.pixelFormat) return t.decoded = t.sampled;
     return t.decoded = [t.base newTextureViewWithPixelFormat:format textureType:t.base.textureType levels:NSMakeRange(0,t.base.mipmapLevelCount)
-                                                      slices:NSMakeRange(0,1) swizzle:t.sampled.swizzle];
+                                                      slices:NSMakeRange(0,t.base.textureType==MTLTextureTypeCube ? 6 : 1) swizzle:t.sampled.swizzle];
 }
 static id<MTLTexture> encodedOf(Texture &t) {
     if (t.encoded) return t.encoded;
@@ -239,19 +239,38 @@ static int attributeOf(const GpuElement &e, const dxso::Program *vertex) {
     }
 }
 
+// The kind of texture at each sampler, two bits each and zero for flat ones. What is bound
+// decides, since model 1 shaders and the fixed pipeline do not say.
+static uint32_t kindOf(id<MTLTexture> t) { return t.textureType==MTLTextureTypeCube ? GPU_CUBE : t.textureType==MTLTextureType3D ? GPU_VOLUME : GPU_FLAT_TEXTURE; }
+static bool samples(const GpuDraw &d, const dxso::Program *pixel, int i) {
+    return pixel ? pixel->samplers.count(i) : i<GPU_STAGES && (d.fixed.coord[i]&256);
+}
+static uint32_t kindsOf(const GpuDraw &d, const dxso::Program *pixel) {
+    uint32_t kinds = 0;
+    for (int i=0;i<GPU_SAMPLERS;i++) {
+        if (!samples(d,pixel,i)) continue;
+        auto found = textures.find(d.textures[i].id);
+        uint32_t kind = found!=textures.end() ? kindOf(found->second.base) : pixel ? pixel->samplers.at(i) : 2;
+        if (kind<GPU_FLAT_TEXTURE || kind>GPU_VOLUME) kind = GPU_FLAT_TEXTURE;
+        kinds |= (kind-GPU_FLAT_TEXTURE)<<i*2;
+    }
+    return kinds;
+}
+static uint32_t kindAt(uint32_t kinds, int i) { return (kinds>>i*2&3)+GPU_FLAT_TEXTURE; }
+
 // What the fixed pixel pipeline reads, and its code up to the color in "current".
 static std::set<dxso::Semantic> fixedReads(const GpuFixed &f) {
     std::set<dxso::Semantic> list = {{dxso::USAGE_COLOR,0},{dxso::USAGE_COLOR,1}};
     for (int i=0;i<GPU_STAGES && (f.color[i]&255)>1;i++) if (f.coord[i]&256) list.insert({dxso::USAGE_TEXCOORD,i});
     return list;
 }
-static std::string fixedPixel(const GpuFixed &f) {
+static std::string fixedPixel(const GpuFixed &f, uint32_t kinds) {
     std::string s = "float4 diffuse = saturate(in.v10_0), specular = saturate(in.v10_1), current = diffuse, temp = float4(0);\n";
     for (unsigned i=0;i<GPU_STAGES && (f.color[i]&255)>1;i++) {
         const bool textured = f.coord[i]&256;
         auto n = std::to_string(i);
         s += "{\n";
-        if (textured) s += "float4 texel = x"+n+".sample(s"+n+",in.v5_"+n+".xy,bias(c.bias["+n+"]));\n";
+        if (textured) s += "float4 texel = x"+n+".sample(s"+n+",in.v5_"+n+(kindAt(kinds,i)==GPU_FLAT_TEXTURE ? ".xy" : ".xyz")+",bias(c.bias["+n+"]));\n";
         // DOTPRODUCT3 writes all four channels. Otherwise a disabled alpha keeps the value.
         s += "float4 result = "+operation(f.color[i],i,textured)+";\n";
         if ((f.color[i]&255)!=24) s += "result.a = ("+((f.alpha[i]&255)>1 ? operation(f.alpha[i],i,textured) : std::string("current"))+").a;\n";
@@ -266,7 +285,7 @@ static std::string fogFactor(uint32_t mode, const std::string &distance) {
     return mode==1 ? "exp(-c.fog.z*"+distance+")" : mode==2 ? "exp(-pow(c.fog.z*"+distance+",2))" :
            "(c.fog.y==c.fog.x ? step("+distance+",c.fog.y) : (c.fog.y-"+distance+")/(c.fog.y-c.fog.x))";
 }
-static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, const dxso::Program *pixel) {
+static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds) {
     const auto &f = d.fixed;
     std::string key(reinterpret_cast<const char *>(&f),sizeof f);
     std::map<int,const char *> types;
@@ -280,12 +299,18 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     uint32_t colors = 0;
     for (int i=0;i<4;i++) if (d.targets[i].id && (pixel ? pixel->colors : 1)>>i&1) colors |= 1u<<i;
     const bool depthOut = pixel && pixel->writesDepth && d.depth.id;
-    const uint32_t ids[] = {d.vertexShader,d.pixelShader,points,colors,depthOut};
+    const uint32_t ids[] = {d.vertexShader,d.pixelShader,points,colors,depthOut,kinds};
     key.append(reinterpret_cast<const char *>(ids),sizeof ids);
     auto found = shaders.find(key);
     if (found!=shaders.end()) return found->second;
     auto &made = shaders[key]; // A failure is remembered and not tried again
 
+    dxso::Program typed;
+    if (pixel) {
+        typed = *pixel;
+        for (auto &x : typed.samplers) x.second = int(kindAt(kinds,x.first));
+        pixel = &typed;
+    }
     std::string error;
     auto wanted = pixel ? dxso::readsOf(*pixel) : fixedReads(f);
     const uint32_t table = f.flags>>GPU_FOG_TABLE&3, vertexFog = f.flags>>GPU_FOG_VERTEX&3;
@@ -355,9 +380,10 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     } else {
         for (unsigned i=0;i<GPU_STAGES && (f.color[i]&255)>1;i++) if (f.coord[i]&256) {
             auto n = std::to_string(i);
-            s += ", texture2d<float> x"+n+" [[texture("+n+")]], sampler s"+n+" [[sampler("+n+")]]";
+            const uint32_t kind = kindAt(kinds,int(i));
+            s += std::string(kind==GPU_CUBE ? ", texturecube" : kind==GPU_VOLUME ? ", texture3d" : ", texture2d")+"<float> x"+n+" [[texture("+n+")]], sampler s"+n+" [[sampler("+n+")]]";
         }
-        s += ") {\n"+fixedPixel(f);
+        s += ") {\n"+fixedPixel(f,kinds);
     }
     static const char *const passes[] = {"","false","a<r","a==r","a<=r","a>r","a!=r","a>=r"};
     if (f.alphaTest && f.alphaTest<8)
@@ -405,21 +431,21 @@ static MTLBlendOperation blendOperation(uint32_t op) {
            op==4 ? MTLBlendOperationMin : op==5 ? MTLBlendOperationMax : MTLBlendOperationAdd;
 }
 enum { STREAM_SLOT=8 }; // Constants use the first buffer index
-static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFormat (&formats)[5], const dxso::Program *vertex, const dxso::Program *pixel) {
+static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFormat (&formats)[5], const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds) {
     // Everything that Metal bakes into a pipeline.
     std::string key(reinterpret_cast<const char *>(&d.fixed),sizeof d.fixed);
     auto add = [&](const void *p, size_t n) { key.append(static_cast<const char *>(p),n); };
     add(d.elements,d.elementCount*sizeof *d.elements);
     for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,4);
     if (d.blend[0]) add(d.blend,sizeof d.blend);
-    const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader};
+    const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader,kinds};
     add(rest,sizeof rest);
     add(formats,sizeof formats);
     add(d.masks,sizeof d.masks);
     auto found = drawPipelines.find(key);
     if (found!=drawPipelines.end()) return found->second;
 
-    auto library = shadersFor(d,vertex,pixel);
+    auto library = shadersFor(d,vertex,pixel,kinds);
     if (!library) return drawPipelines[key] = nil;
     auto desc = [MTLRenderPipelineDescriptor new];
     desc.vertexFunction = [library newFunctionWithName:@"vs"];
@@ -509,8 +535,9 @@ static bool gpuDraw(const GpuDraw &d) {
         auto found = textures.find(p.id);
         if (found==textures.end()) return false;
         auto t = attached[i] = i<4 && d.srgb ? encodedOf(found->second) : found->second.base;
-        if (p.level>=t.mipmapLevelCount || !(t.usage&MTLTextureUsageRenderTarget) ||
-            !inside_box(d.scissor,uint32_t(std::max<NSUInteger>(t.width>>p.level,1)),uint32_t(std::max<NSUInteger>(t.height>>p.level,1)))) return false;
+        const uint32_t level = p.level&255;
+        if (level>=t.mipmapLevelCount || p.level>>8>=(t.textureType==MTLTextureTypeCube ? 6u : 1u) || !(t.usage&MTLTextureUsageRenderTarget) ||
+            !inside_box(d.scissor,uint32_t(std::max<NSUInteger>(t.width>>level,1)),uint32_t(std::max<NSUInteger>(t.height>>level,1)))) return false;
         formats[i] = t.pixelFormat;
         const bool depth = t.pixelFormat==MTLPixelFormatDepth32Float || t.pixelFormat==MTLPixelFormatDepth32Float_Stencil8;
         if (depth!=(i==4)) return false;
@@ -518,7 +545,8 @@ static bool gpuDraw(const GpuDraw &d) {
     if (!attached[0]) return false;
     auto vertex = programFor(d.vertexShader), pixel = programFor(d.pixelShader);
     if ((d.vertexShader && (!vertex || !vertex->vertex)) || (d.pixelShader && (!pixel || pixel->vertex))) return false;
-    auto pipeline = pipelineFor(d,formats,vertex,pixel);
+    const uint32_t kinds = kindsOf(d,pixel);
+    auto pipeline = pipelineFor(d,formats,vertex,pixel,kinds);
     if (!pipeline) return true; // Reported when it was first tried. The rest of the batch goes on.
 
     // Collect the memory first, so a refused draw leaves no half-set pass.
@@ -580,7 +608,8 @@ static bool gpuDraw(const GpuDraw &d) {
         auto desc = [MTLRenderPassDescriptor renderPassDescriptor];
         for (int i=0;i<4;i++) if (attached[i]) {
             desc.colorAttachments[i].texture = attached[i];
-            desc.colorAttachments[i].level = d.targets[i].level;
+            desc.colorAttachments[i].level = d.targets[i].level&255;
+            desc.colorAttachments[i].slice = d.targets[i].level>>8;
             desc.colorAttachments[i].loadAction = MTLLoadActionLoad;
             desc.colorAttachments[i].storeAction = MTLStoreActionStore;
         }
@@ -624,15 +653,15 @@ static bool gpuDraw(const GpuDraw &d) {
         if (pixel->usesFlags) [pass setFragmentBytes:&registers.flags[1] length:4 atIndex:3];
     }
     for (int i=0;i<GPU_SAMPLERS;i++) {
-        if (pixel ? !pixel->samplers.count(i) : i>=GPU_STAGES || !(d.fixed.coord[i]&256)) continue;
+        if (!samples(d,pixel,i)) continue;
         auto found = textures.find(d.textures[i].id);
         // A shader reads black where no texture is bound.
-        [pass setFragmentTexture:found!=textures.end() ? (d.textures[i].sampler>>26&1 ? decodedOf(found->second) : found->second.sampled) : blackTexture(pixel ? pixel->samplers.at(i) : 2) atIndex:i];
+        [pass setFragmentTexture:found!=textures.end() ? (d.textures[i].sampler>>26&1 ? decodedOf(found->second) : found->second.sampled) : blackTexture(int(kindAt(kinds,i))) atIndex:i];
         [pass setFragmentSamplerState:samplerFor(d.textures[i].sampler) atIndex:i];
     }
-    static const MTLPrimitiveType kinds[] = {MTLPrimitiveTypePoint,MTLPrimitiveTypeLine,MTLPrimitiveTypeLineStrip,
+    static const MTLPrimitiveType primitives[] = {MTLPrimitiveTypePoint,MTLPrimitiveTypeLine,MTLPrimitiveTypeLineStrip,
                                              MTLPrimitiveTypeTriangle,MTLPrimitiveTypeTriangleStrip,MTLPrimitiveTypeTriangle};
-    const auto kind = kinds[d.primitive-1];
+    const auto kind = primitives[d.primitive-1];
     if (indexBytes) [pass drawIndexedPrimitives:kind indexCount:count indexType:indexBytes==2 ? MTLIndexTypeUInt16 : MTLIndexTypeUInt32
                                     indexBuffer:indices indexBufferOffset:offset instanceCount:1 baseVertex:base baseInstance:0];
     else [pass drawPrimitives:kind vertexStart:d.first vertexCount:count];
