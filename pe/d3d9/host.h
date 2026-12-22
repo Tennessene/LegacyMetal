@@ -52,25 +52,30 @@ struct Host {
         bytes.resize(sizeof(GpuBatch));
         return ok;
     }
-    void create(uint32_t id,uint32_t format,uint32_t width,uint32_t height) {
+    void create(uint32_t id,uint32_t format,uint32_t width,uint32_t height,uint32_t levels=1) {
         auto c=add<GpuCreate>(GPU_CREATE);
-        c->id=id; c->format=format; c->width=width; c->height=height;
+        c->id=id; c->format=format; c->width=width; c->height=height; c->levels=levels;
     }
     void destroy(uint32_t id) { add<GpuDestroy>(GPU_DESTROY)->id=id; }
-    static uint32_t rowBytes(uint32_t format,uint32_t width) { return (width*gpu_pixel_bytes(format)+3)&~3u; }
-    void upload(uint32_t id,uint32_t format,Box box,const BYTE *from,LONG pitch) {
-        const uint32_t row=rowBytes(format,box.width);
-        auto p=add<GpuPixels>(GPU_UPLOAD,row*box.height);
-        p->id=id; p->box=box; p->pitch=row;
-        for (uint32_t y=0;y<box.height;y++)
-            memcpy(reinterpret_cast<BYTE *>(p+1)+y*row,from+LONG(y)*pitch,box.width*gpu_pixel_bytes(format));
+    void write(uint32_t id,uint32_t offset,const BYTE *from,uint32_t size,uint32_t mode) {
+        auto w=add<GpuWrite>(GPU_WRITE,(size+3)&~3u);
+        w->id=id; w->offset=offset; w->size=size; w->mode=mode;
+        memcpy(w+1,from,size);
+    }
+    void upload(uint32_t id,uint32_t level,uint32_t format,Box box,const BYTE *from,LONG pitch) {
+        const uint32_t row=gpu_row(format,box.width), rows=gpu_rows(format,box.height);
+        auto p=add<GpuPixels>(GPU_UPLOAD,row*rows);
+        p->id=id; p->level=level; p->box=box; p->pitch=row;
+        // The last row can end before its padding does.
+        const uint32_t used=(gpu_blocks(format) ? (box.width+3)/4 : box.width)*gpu_pixel_bytes(format);
+        for (uint32_t y=0;y<rows;y++) memcpy(reinterpret_cast<BYTE *>(p+1)+y*row,from+LONG(y)*pitch,used);
     }
     // Reading waits for everything sent before it.
-    bool read(uint32_t id,uint32_t format,Box box,BYTE *to,LONG pitch) {
+    bool read(uint32_t id,uint32_t level,uint32_t format,Box box,BYTE *to,LONG pitch) {
         flush();
-        const uint32_t row=rowBytes(format,box.width);
+        const uint32_t row=gpu_row(format,box.width);
         auto p=add<GpuPixels>(GPU_READ,row*box.height);
-        p->id=id; p->box=box; p->pitch=row;
+        p->id=id; p->level=level; p->box=box; p->pitch=row;
         const bool ok=send();
         for (uint32_t y=0;ok && y<box.height;y++)
             memcpy(to+LONG(y)*pitch,reinterpret_cast<BYTE *>(p+1)+y*row,box.width*gpu_pixel_bytes(format));

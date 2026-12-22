@@ -4,7 +4,7 @@ CFLAGS = -O2 -Wall -Wextra -Werror
 SSE = -msse2 -mfpmath=sse -mstackrealign
 METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics -framework AppKit
 HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
-HOST = metal/host.mm metal/frame.inc metal/gpu.inc bridge/gpu.h bridge/macdrv.h $(HEADERS)
+HOST = metal/host.mm metal/frame.inc metal/gpu.inc metal/draw.inc bridge/gpu.h bridge/macdrv.h $(HEADERS)
 .PHONY: all test windows hosts
 all: test windows build/wine/x86_64-unix/legacymetal.so
 .PHONY: progress dashboard check-progress verify-hosts verify-native verify-export
@@ -42,7 +42,7 @@ build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adap
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/i386/probe9.exe: MINGW = i686-w64-mingw32-gcc
 build/x86_64/probe9.exe: MINGW = x86_64-w64-mingw32-gcc
-build/%/probe9.exe: tests/windows/d3d9/probe.c
+build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $< -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c bridge/unix.h $(HEADERS)

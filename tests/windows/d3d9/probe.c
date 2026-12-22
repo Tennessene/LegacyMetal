@@ -85,7 +85,11 @@ static DWORD unpack(const BYTE *row,int x,D3DFORMAT format) {
 // Largest difference that storing eight bits in a smaller channel can cause.
 static int close_to(DWORD a,DWORD b,D3DFORMAT format) {
     const int exact=format==D3DFMT_X8R8G8B8 || format==D3DFMT_A8R8G8B8;
-    if (exact) return a==b;
+    if (exact && project) return a==b;
+    if (exact) { // Wine converts some textures itself, with other rounding
+        for (int i=0;i<32;i+=8) if (abs((int)(a>>i&255)-(int)(b>>i&255))>2) return 0;
+        return 1;
+    }
     for (int i=0;i<24;i+=8) if (abs((int)(a>>i&255)-(int)(b>>i&255))>(project ? 5 : 9)) return 0;
     return a>>24==b>>24;
 }
@@ -544,8 +548,16 @@ static int fullscreen(HWND win,IDirect3DDevice9 *dev) {
         CHECK(IDirect3DDevice9_Reset(dev,&p)==D3DERR_DEVICELOST);
         ShowWindow(win,SW_RESTORE);
         SetForegroundWindow(win);
-        pump(500);
-        CHECK(IDirect3DDevice9_TestCooperativeLevel(dev)==D3DERR_DEVICENOTRESET);
+        // Getting the focus back takes as long as the system needs.
+        for (int i=0;i<10 && (i<1 || GetForegroundWindow()!=win);i++) pump(500);
+        HRESULT level=IDirect3DDevice9_TestCooperativeLevel(dev);
+        if (level!=D3DERR_DEVICENOTRESET) {
+            DWORD pid=0;
+            GetWindowThreadProcessId(GetForegroundWindow(),&pid);
+            printf("device state %08lx minimized=%d front window %p of process %lu, ours %p of %lu\n",(DWORD)level,IsIconic(win),
+                   (void *)GetForegroundWindow(),pid,(void *)win,GetCurrentProcessId());
+        }
+        CHECK(level==D3DERR_DEVICENOTRESET);
         HR(IDirect3DDevice9_Reset(dev,&p));
         HR(IDirect3DDevice9_TestCooperativeLevel(dev));
         CHECK(shown(dev,0xffa06020,3));
@@ -586,6 +598,8 @@ static int starts_full(IDirect3D9 *d3d) {
     return 1;
 }
 
+#include "draw.h"
+
 // Without picture checks, so the times are those of a game.
 static int pace(IDirect3DDevice9 *dev) {
     static const DWORD intervals[]={D3DPRESENT_INTERVAL_ONE,D3DPRESENT_INTERVAL_IMMEDIATE};
@@ -602,6 +616,38 @@ static int pace(IDirect3DDevice9 *dev) {
         printf("interval %s 240 pictures in %.1f ms\n",i ? "immediate" : "one",(end.QuadPart-start.QuadPart)*1000./rate.QuadPart);
         pump(100); // The last picture must appear without another call
     }
+    // A busy frame of an older game has one to two thousand draws.
+    IDirect3DVertexBuffer9 *buffer;
+    Vertex *v;
+    HR(IDirect3DDevice9_CreateVertexBuffer(dev,64*4*sizeof *v,0,VERTEX,D3DPOOL_MANAGED,&buffer,NULL));
+    HR(IDirect3DVertexBuffer9_Lock(buffer,0,0,(void **)&v,0));
+    for (int i=0;i<64;i++) quad(v+i*4,AREA(i*4,i*3,i*4+20,i*3+20),0xff000000|i*0x030201,1,1);
+    HR(IDirect3DVertexBuffer9_Unlock(buffer));
+    HR(IDirect3DDevice9_SetFVF(dev,VERTEX));
+    HR(IDirect3DDevice9_SetStreamSource(dev,0,buffer,0,sizeof *v));
+    QueryPerformanceCounter(&start);
+    for (int frame=0;frame<100;frame++) {
+        HR(IDirect3DDevice9_Clear(dev,0,NULL,D3DCLEAR_TARGET,0xff202020,1,0));
+        for (int i=0;i<2000;i++) HR(IDirect3DDevice9_DrawPrimitive(dev,D3DPT_TRIANGLESTRIP,i%64*4,2));
+        HR(IDirect3DDevice9_Present(dev,NULL,NULL,NULL,NULL));
+        presents++;
+        pump(0);
+    }
+    QueryPerformanceCounter(&end);
+    // Reading waits for all of it, and shows whether the draws arrived.
+    IDirect3DSurface9 *back;
+    HR(IDirect3DDevice9_GetBackBuffer(dev,0,0,D3DBACKBUFFER_TYPE_MONO,&back));
+    blank(&want,320,240,0xff202020);
+    for (int i=0;i<2000;i++) paint(&want,AREA(i%64*4,i%64*3,i%64*4+20,i%64*3+20),0xff000000|i%64*0x030201);
+    MATCH(dev,back);
+    CHECK(!IDirect3DSurface9_Release(back));
+    LARGE_INTEGER drawn;
+    QueryPerformanceCounter(&drawn);
+    printf("draws finished after %.0f ms\n",(drawn.QuadPart-start.QuadPart)*1e3/rate.QuadPart);
+    printf("draws 200000 in 100 pictures, %.2f microseconds each\n",(end.QuadPart-start.QuadPart)*1e6/rate.QuadPart/200000);
+    HR(IDirect3DDevice9_SetStreamSource(dev,0,NULL,0,0));
+    CHECK(!IDirect3DVertexBuffer9_Release(buffer));
+    pump(100);
     puts("PASS pace");
     return 1;
 }
@@ -618,7 +664,7 @@ static int run(int pacing) {
     HR(IDirect3D9_CreateDevice(d3d,0,D3DDEVTYPE_HAL,win,D3DCREATE_HARDWARE_VERTEXPROCESSING,&p,&dev));
     if (pacing) CHECK(pace(dev));
     else {
-        CHECK(clears(dev) && copies(dev) && formats(dev) && resets(win,dev));
+        CHECK(clears(dev) && copies(dev) && formats(dev) && draws(dev) && resets(win,dev));
         CHECK(two_devices(d3d,dev));
         // Wine needs a display that has these modes.
         if (project) CHECK(fullscreen(win,dev));
@@ -630,6 +676,14 @@ static int run(int pacing) {
     return 1;
 }
 
+// A test that hangs must end by itself, or it blocks the whole suite.
+static DWORD WINAPI limit(void *unused) {
+    (void)unused;
+    Sleep(90000);
+    puts("FAIL probe took longer than 90 seconds");
+    ExitProcess(3);
+}
+
 int main(int argc,char **argv) {
     int pacing=0;
     for (int i=1;i<argc;i++) {
@@ -639,6 +693,7 @@ int main(int argc,char **argv) {
     }
     setvbuf(stdout,NULL,_IONBF,0);
     SetProcessDPIAware();
+    CloseHandle(CreateThread(NULL,0,limit,NULL,0,NULL));
     SetEnvironmentVariableA("LEGACYMETAL_VERIFY",pacing ? "0" : "1");
     if (!run(pacing)) return 1;
     printf("PASS probe presents=%d\n",presents);

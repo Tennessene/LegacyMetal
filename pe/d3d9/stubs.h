@@ -160,3 +160,54 @@ struct Direct3DSurface9Stubs : IDirect3DSurface9 {
     HRESULT WINAPI GetDC(HDC*) override { missing("Direct3DSurface9::GetDC"); return D3DERR_INVALIDCALL; }
     HRESULT WINAPI ReleaseDC(HDC) override { missing("Direct3DSurface9::ReleaseDC"); return D3DERR_INVALIDCALL; }
 };
+struct Direct3DTexture9Stubs : IDirect3DTexture9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DTexture9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI SetPrivateData(REFGUID,const void *,DWORD,DWORD) override { missing("Direct3DTexture9::SetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetPrivateData(REFGUID,void*,DWORD*) override { missing("Direct3DTexture9::GetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI FreePrivateData(REFGUID) override { missing("Direct3DTexture9::FreePrivateData"); return D3DERR_INVALIDCALL; }
+    DWORD WINAPI SetPriority(DWORD) override { missing("Direct3DTexture9::SetPriority"); return {}; }
+    DWORD WINAPI GetPriority() override { missing("Direct3DTexture9::GetPriority"); return {}; }
+    void WINAPI PreLoad() override { missing("Direct3DTexture9::PreLoad"); return ; }
+    D3DRESOURCETYPE WINAPI GetType() override { missing("Direct3DTexture9::GetType"); return {}; }
+    DWORD WINAPI SetLOD(DWORD) override { missing("Direct3DTexture9::SetLOD"); return {}; }
+    DWORD WINAPI GetLOD() override { missing("Direct3DTexture9::GetLOD"); return {}; }
+    DWORD WINAPI GetLevelCount() override { missing("Direct3DTexture9::GetLevelCount"); return {}; }
+    HRESULT WINAPI SetAutoGenFilterType(D3DTEXTUREFILTERTYPE) override { missing("Direct3DTexture9::SetAutoGenFilterType"); return D3DERR_INVALIDCALL; }
+    D3DTEXTUREFILTERTYPE WINAPI GetAutoGenFilterType() override { missing("Direct3DTexture9::GetAutoGenFilterType"); return {}; }
+    void WINAPI GenerateMipSubLevels() override { missing("Direct3DTexture9::GenerateMipSubLevels"); return ; }
+    HRESULT WINAPI GetLevelDesc(UINT,D3DSURFACE_DESC*) override { missing("Direct3DTexture9::GetLevelDesc"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetSurfaceLevel(UINT,IDirect3DSurface9**) override { missing("Direct3DTexture9::GetSurfaceLevel"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI LockRect(UINT,D3DLOCKED_RECT *,const RECT *,DWORD) override { missing("Direct3DTexture9::LockRect"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI UnlockRect(UINT) override { missing("Direct3DTexture9::UnlockRect"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI AddDirtyRect(const RECT *) override { missing("Direct3DTexture9::AddDirtyRect"); return D3DERR_INVALIDCALL; }
+};
+struct Direct3DVertexBuffer9Stubs : IDirect3DVertexBuffer9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DVertexBuffer9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI SetPrivateData(REFGUID,const void *,DWORD,DWORD) override { missing("Direct3DVertexBuffer9::SetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetPrivateData(REFGUID,void*,DWORD*) override { missing("Direct3DVertexBuffer9::GetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI FreePrivateData(REFGUID) override { missing("Direct3DVertexBuffer9::FreePrivateData"); return D3DERR_INVALIDCALL; }
+    DWORD WINAPI SetPriority(DWORD) override { missing("Direct3DVertexBuffer9::SetPriority"); return {}; }
+    DWORD WINAPI GetPriority() override { missing("Direct3DVertexBuffer9::GetPriority"); return {}; }
+    void WINAPI PreLoad() override { missing("Direct3DVertexBuffer9::PreLoad"); return ; }
+    D3DRESOURCETYPE WINAPI GetType() override { missing("Direct3DVertexBuffer9::GetType"); return {}; }
+    HRESULT WINAPI Lock(UINT,UINT,void**,DWORD) override { missing("Direct3DVertexBuffer9::Lock"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI Unlock() override { missing("Direct3DVertexBuffer9::Unlock"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetDesc(D3DVERTEXBUFFER_DESC*) override { missing("Direct3DVertexBuffer9::GetDesc"); return D3DERR_INVALIDCALL; }
+};
+struct Direct3DIndexBuffer9Stubs : IDirect3DIndexBuffer9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DIndexBuffer9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI SetPrivateData(REFGUID,const void *,DWORD,DWORD) override { missing("Direct3DIndexBuffer9::SetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetPrivateData(REFGUID,void*,DWORD*) override { missing("Direct3DIndexBuffer9::GetPrivateData"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI FreePrivateData(REFGUID) override { missing("Direct3DIndexBuffer9::FreePrivateData"); return D3DERR_INVALIDCALL; }
+    DWORD WINAPI SetPriority(DWORD) override { missing("Direct3DIndexBuffer9::SetPriority"); return {}; }
+    DWORD WINAPI GetPriority() override { missing("Direct3DIndexBuffer9::GetPriority"); return {}; }
+    void WINAPI PreLoad() override { missing("Direct3DIndexBuffer9::PreLoad"); return ; }
+    D3DRESOURCETYPE WINAPI GetType() override { missing("Direct3DIndexBuffer9::GetType"); return {}; }
+    HRESULT WINAPI Lock(UINT,UINT,void**,DWORD) override { missing("Direct3DIndexBuffer9::Lock"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI Unlock() override { missing("Direct3DIndexBuffer9::Unlock"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetDesc(D3DINDEXBUFFER_DESC*) override { missing("Direct3DIndexBuffer9::GetDesc"); return D3DERR_INVALIDCALL; }
+};
+struct Direct3DVertexDeclaration9Stubs : IDirect3DVertexDeclaration9 {
+    HRESULT WINAPI GetDevice(struct IDirect3DDevice9**) override { missing("Direct3DVertexDeclaration9::GetDevice"); return D3DERR_INVALIDCALL; }
+    HRESULT WINAPI GetDeclaration(D3DVERTEXELEMENT9*,UINT*) override { missing("Direct3DVertexDeclaration9::GetDeclaration"); return D3DERR_INVALIDCALL; }
+};

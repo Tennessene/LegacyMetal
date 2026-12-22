@@ -38,24 +38,41 @@ struct Child : Base {
 };
 
 struct SwapChain;
+struct Texture;
 struct Surface final : Child<Surface,Direct3DSurface9Stubs> {
     const Format *const format;
     const D3DSURFACE_DESC desc;
     uint32_t id=0; // Zero for surfaces in system memory
+    Texture *const texture=nullptr; // Set for a level of a texture
+    const uint32_t level=0;
     SwapChain *container=nullptr; // Set for back buffers while their chain exists
     std::vector<BYTE> memory; // System memory pixels, or the copy that a lock hands out
+    const bool kept; // The memory always holds the current pixels
     LONG pitch;
     RECT held{};
     bool locked=false, lockable, write=false;
 
     Surface(Device *,const Format *,const D3DSURFACE_DESC &,bool lockable);
+    Surface(Texture *,const Format *,const D3DSURFACE_DESC &,uint32_t id,uint32_t level);
     ~Surface();
+    ULONG WINAPI AddRef() override;
+    ULONG WINAPI Release() override;
+    void use();
+    void unuse();
     bool blocksReset() const { return id; }
     RECT bounds() const { return {0,0,LONG(desc.Width),LONG(desc.Height)}; }
     bool contains(const RECT &r) const {
         return r.left>=0 && r.top>=0 && r.left<r.right && r.top<r.bottom && r.right<=LONG(desc.Width) && r.bottom<=LONG(desc.Height);
     }
-    BYTE *at(LONG x,LONG y) { return memory.data()+y*pitch+x*gpu_pixel_bytes(format->gpu); }
+    // Compressed formats are stored in blocks of four by four pixels.
+    BYTE *at(LONG x,LONG y) {
+        const LONG n=gpu_blocks(format->gpu) ? 4 : 1;
+        return memory.data()+y/n*pitch+x/n*LONG(gpu_pixel_bytes(format->gpu));
+    }
+    bool aligned(const RECT &r) const {
+        return !gpu_blocks(format->gpu) || (!(r.left%4) && !(r.top%4) && (!(r.right%4) || r.right==LONG(desc.Width)) &&
+                                            (!(r.bottom%4) || r.bottom==LONG(desc.Height)));
+    }
 
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
@@ -185,13 +202,18 @@ struct Direct3D final : Direct3D9Stubs {
         auto d=findFormat(display);
         if (windowed && back==D3DFMT_UNKNOWN) back=display;
         // A window converts to the desktop's format while it is shown.
-        return d && d->display && findFormat(back) && (windowed || fitsDisplay(display,back)) ? D3D_OK : D3DERR_NOTAVAILABLE;
+        auto b=findFormat(back);
+        return d && d->display && b && b->target && (windowed || fitsDisplay(display,back)) ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
     HRESULT WINAPI CheckDeviceFormat(UINT adapter,D3DDEVTYPE type,D3DFORMAT display,DWORD usage,D3DRESOURCETYPE kind,D3DFORMAT format) override {
         if (adapter || !findFormat(display)) return D3DERR_INVALIDCALL;
-        // Textures and depth buffers come with later steps.
-        const bool surface=kind==D3DRTYPE_SURFACE && !(usage & ~D3DUSAGE_RENDERTARGET);
-        return type==D3DDEVTYPE_HAL && surface && findFormat(format) ? D3D_OK : D3DERR_NOTAVAILABLE;
+        // Depth buffers, cubes and volumes come with later steps.
+        auto f=findFormat(format);
+        const DWORD target=D3DUSAGE_RENDERTARGET|D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
+        const bool possible=kind==D3DRTYPE_SURFACE ? !(usage & ~target) :
+            kind==D3DRTYPE_TEXTURE && !(usage & ~(target|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP|D3DUSAGE_QUERY_FILTER));
+        if (type!=D3DDEVTYPE_HAL || !possible || !f || (!f->target && (usage & target))) return D3DERR_NOTAVAILABLE;
+        return usage & D3DUSAGE_AUTOGENMIPMAP ? D3DOK_NOAUTOGEN : D3D_OK;
     }
     HRESULT WINAPI CheckDeviceMultiSampleType(UINT adapter,D3DDEVTYPE,D3DFORMAT format,BOOL,D3DMULTISAMPLE_TYPE samples,DWORD *levels) override {
         if (adapter) return D3DERR_INVALIDCALL;
@@ -215,8 +237,40 @@ struct Direct3D final : Direct3D9Stubs {
         out->Caps2=D3DCAPS2_DYNAMICTEXTURES;
         out->PresentationIntervals=D3DPRESENT_INTERVAL_IMMEDIATE|D3DPRESENT_INTERVAL_ONE|D3DPRESENT_INTERVAL_TWO|
                                    D3DPRESENT_INTERVAL_THREE|D3DPRESENT_INTERVAL_FOUR;
-        out->DevCaps=D3DDEVCAPS_HWRASTERIZATION|D3DDEVCAPS_DRAWPRIMTLVERTEX;
-        out->RasterCaps=D3DPRASTERCAPS_SCISSORTEST;
+        out->DevCaps=D3DDEVCAPS_HWRASTERIZATION|D3DDEVCAPS_DRAWPRIMTLVERTEX|D3DDEVCAPS_DRAWPRIMITIVES2|D3DDEVCAPS_DRAWPRIMITIVES2EX|
+                     D3DDEVCAPS_EXECUTESYSTEMMEMORY|D3DDEVCAPS_EXECUTEVIDEOMEMORY|D3DDEVCAPS_TLVERTEXSYSTEMMEMORY|
+                     D3DDEVCAPS_TLVERTEXVIDEOMEMORY|D3DDEVCAPS_TEXTUREVIDEOMEMORY|D3DDEVCAPS_HWTRANSFORMANDLIGHT;
+        out->DevCaps2=D3DDEVCAPS2_STREAMOFFSET|D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET;
+        out->PrimitiveMiscCaps=D3DPMISCCAPS_CULLNONE|D3DPMISCCAPS_CULLCW|D3DPMISCCAPS_CULLCCW|D3DPMISCCAPS_COLORWRITEENABLE|
+            D3DPMISCCAPS_TSSARGTEMP|D3DPMISCCAPS_BLENDOP|D3DPMISCCAPS_SEPARATEALPHABLEND|D3DPMISCCAPS_PERSTAGECONSTANT;
+        out->RasterCaps=D3DPRASTERCAPS_SCISSORTEST|D3DPRASTERCAPS_MIPMAPLODBIAS|D3DPRASTERCAPS_ANISOTROPY;
+        out->AlphaCmpCaps=255; // All eight comparisons
+        out->SrcBlendCaps=out->DestBlendCaps=0x3fff; // Every classic factor and the blend factor color
+        out->ShadeCaps=D3DPSHADECAPS_COLORGOURAUDRGB|D3DPSHADECAPS_SPECULARGOURAUDRGB|D3DPSHADECAPS_ALPHAGOURAUDBLEND;
+        out->TextureCaps=D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_MIPMAP;
+        out->TextureFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MINFANISOTROPIC|D3DPTFILTERCAPS_MIPFPOINT|
+                               D3DPTFILTERCAPS_MIPFLINEAR|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MAGFLINEAR;
+        out->TextureAddressCaps=D3DPTADDRESSCAPS_WRAP|D3DPTADDRESSCAPS_MIRROR|D3DPTADDRESSCAPS_CLAMP|D3DPTADDRESSCAPS_INDEPENDENTUV|
+                                D3DPTADDRESSCAPS_MIRRORONCE;
+        out->LineCaps=D3DLINECAPS_TEXTURE|D3DLINECAPS_BLEND|D3DLINECAPS_ALPHACMP;
+        out->MaxTextureWidth=out->MaxTextureHeight=LM_MAX_DIM;
+        out->MaxTextureRepeat=8192;
+        out->MaxTextureAspectRatio=LM_MAX_DIM;
+        out->MaxAnisotropy=16;
+        out->MaxVertexW=1e10f;
+        out->GuardBandLeft=out->GuardBandTop=-32768;
+        out->GuardBandRight=out->GuardBandBottom=32768;
+        out->FVFCaps=8|D3DFVFCAPS_PSIZE;
+        out->TextureOpCaps=0x03ffffff & ~(D3DTEXOPCAPS_PREMODULATE|D3DTEXOPCAPS_BUMPENVMAP|D3DTEXOPCAPS_BUMPENVMAPLUMINANCE);
+        out->MaxTextureBlendStages=out->MaxSimultaneousTextures=GPU_STAGES;
+        out->VertexProcessingCaps=0;
+        out->MaxPointSize=64;
+        out->MaxPrimitiveCount=0xfffff;
+        out->MaxVertexIndex=0xffffff;
+        out->MaxStreams=GPU_STREAMS;
+        out->MaxStreamStride=508;
+        out->DeclTypes=D3DDTCAPS_UBYTE4|D3DDTCAPS_UBYTE4N|D3DDTCAPS_SHORT2N|D3DDTCAPS_SHORT4N|D3DDTCAPS_USHORT2N|D3DDTCAPS_USHORT4N|
+                       D3DDTCAPS_DEC3N|D3DDTCAPS_FLOAT16_2|D3DDTCAPS_FLOAT16_4;
         out->StretchRectFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MAGFLINEAR;
         out->NumSimultaneousRTs=1;
         out->NumberOfAdaptersInGroup=1;
@@ -232,6 +286,9 @@ struct Direct3D final : Direct3D9Stubs {
     HRESULT WINAPI CreateDevice(UINT,D3DDEVTYPE,HWND,DWORD,D3DPRESENT_PARAMETERS *,IDirect3DDevice9 **) override;
 };
 
+#include "resources.h"
+#include "draw.h"
+
 struct Device final : Direct3DDevice9Stubs {
     LONG refs=1;
     Direct3D *const parent;
@@ -240,6 +297,7 @@ struct Device final : Direct3DDevice9Stubs {
     FullscreenWindow fullscreen;
     SwapChain *chain=nullptr;
     Surface *target=nullptr;
+    Drawing drawing;
     D3DVIEWPORT9 viewport{};
     RECT scissor{};
     DWORD states[256];
@@ -249,8 +307,10 @@ struct Device final : Direct3DDevice9Stubs {
     Device(Direct3D *owner,const D3DDEVICE_CREATION_PARAMETERS &p) : parent(owner), creation(p) {
         parent->AddRef();
         resetStates(states,false);
+        drawing.defaults();
     }
     ~Device() {
+        drawing.release();
         dropChain();
         fullscreen.restore();
         host.close();
@@ -301,11 +361,13 @@ struct Device final : Direct3DDevice9Stubs {
             if (p.BackBufferFormat==D3DFMT_UNKNOWN) p.BackBufferFormat=D3DFMT_X8R8G8B8;
         }
         auto format=findFormat(p.BackBufferFormat);
-        if (!format || !p.BackBufferWidth || !p.BackBufferHeight || p.BackBufferWidth>LM_MAX_DIM || p.BackBufferHeight>LM_MAX_DIM)
+        if (!format || !format->target || !p.BackBufferWidth || !p.BackBufferHeight || p.BackBufferWidth>LM_MAX_DIM || p.BackBufferHeight>LM_MAX_DIM)
             return D3DERR_INVALIDCALL;
         // Return the values that were filled in, also when a later step fails.
         *given=p;
         p.hDeviceWindow=window;
+        drawing.release();
+        drawing.defaults();
         dropChain();
         if (!p.Windowed && !fullscreen.enter(window)) return D3DERR_INVALIDCALL;
         host.window=window;
@@ -408,7 +470,7 @@ struct Device final : Direct3DDevice9Stubs {
         if (!out) return D3DERR_INVALIDCALL;
         *out=nullptr;
         auto format=findFormat(desc.Format);
-        if (shared || !format || !desc.Width || !desc.Height || desc.Width>LM_MAX_DIM || desc.Height>LM_MAX_DIM) return D3DERR_INVALIDCALL;
+        if (shared || !format || ((desc.Usage & D3DUSAGE_RENDERTARGET) && !format->target) || !desc.Width || !desc.Height || desc.Width>LM_MAX_DIM || desc.Height>LM_MAX_DIM) return D3DERR_INVALIDCALL;
         auto made=new(std::nothrow) Surface(this,format,desc,lockable);
         if (!made) return E_OUTOFMEMORY;
         made->AddRef();
@@ -432,10 +494,10 @@ struct Device final : Direct3DDevice9Stubs {
     }
     HRESULT WINAPI GetRenderTargetData(IDirect3DSurface9 *from,IDirect3DSurface9 *to) override {
         auto a=static_cast<Surface *>(from), b=static_cast<Surface *>(to);
-        if (!a || !b || !a->id || b->desc.Pool!=D3DPOOL_SYSTEMMEM || b->locked || a->format!=b->format ||
+        if (!a || !b || !a->id || !(a->desc.Usage & D3DUSAGE_RENDERTARGET) || b->desc.Pool!=D3DPOOL_SYSTEMMEM || b->locked || a->format!=b->format ||
             a->desc.Width!=b->desc.Width || a->desc.Height!=b->desc.Height) return D3DERR_INVALIDCALL;
         if (lost) return D3DERR_DEVICELOST;
-        return host.read(a->id,a->format->gpu,boxOf(a->bounds()),b->at(0,0),b->pitch) ? D3D_OK : D3DERR_DRIVERINTERNALERROR;
+        return host.read(a->id,a->level,a->format->gpu,boxOf(a->bounds()),b->at(0,0),b->pitch) ? D3D_OK : D3DERR_DRIVERINTERNALERROR;
     }
     HRESULT WINAPI UpdateSurface(IDirect3DSurface9 *from,const RECT *rect,IDirect3DSurface9 *to,const POINT *point) override {
         auto a=static_cast<Surface *>(from), b=static_cast<Surface *>(to);
@@ -443,8 +505,8 @@ struct Device final : Direct3DDevice9Stubs {
         const RECT r=rect ? *rect : a->bounds();
         RECT t={0,0,r.right-r.left,r.bottom-r.top};
         if (point) OffsetRect(&t,point->x,point->y);
-        if (!a->contains(r) || !b->contains(t)) return D3DERR_INVALIDCALL;
-        host.upload(b->id,b->format->gpu,boxOf(t),a->at(r.left,r.top),a->pitch);
+        if (!a->contains(r) || !b->contains(t) || !a->aligned(r) || !b->aligned(t)) return D3DERR_INVALIDCALL;
+        host.upload(b->id,b->level,b->format->gpu,boxOf(t),a->at(r.left,r.top),a->pitch);
         return D3D_OK;
     }
     HRESULT WINAPI StretchRect(IDirect3DSurface9 *from,const RECT *fromRect,IDirect3DSurface9 *to,const RECT *toRect,
@@ -454,12 +516,15 @@ struct Device final : Direct3DDevice9Stubs {
         const RECT r=fromRect ? *fromRect : a->bounds(), t=toRect ? *toRect : b->bounds();
         if (!a->contains(r) || !b->contains(t)) return D3DERR_INVALIDCALL;
         const Box x=boxOf(r), y=boxOf(t);
+        if (!b->format->target || gpu_blocks(a->format->gpu)) return D3DERR_INVALIDCALL;
         // A plain surface only takes an unscaled copy from another plain surface.
         if (!(b->desc.Usage & D3DUSAGE_RENDERTARGET) &&
             ((a->desc.Usage & D3DUSAGE_RENDERTARGET) || x.width!=y.width || x.height!=y.height)) return D3DERR_INVALIDCALL;
         auto c=host.add<GpuCopy>(GPU_COPY);
         c->source=a->id;
+        c->sourceLevel=a->level;
         c->target=b->id;
+        c->targetLevel=b->level;
         c->flags=(filter==D3DTEXF_LINEAR ? GPU_LINEAR : 0)|(a->format->opaque ? GPU_OPAQUE : 0);
         c->from=x;
         c->to=y;
@@ -468,12 +533,13 @@ struct Device final : Direct3DDevice9Stubs {
     void clear(Surface *s,const RECT &r,D3DCOLOR color) {
         auto c=host.add<GpuClear>(GPU_CLEAR);
         c->id=s->id;
+        c->level=s->level;
         c->box=boxOf(r);
-        for (int i=0;i<4;i++) c->color[i]=float(color>>(i==3 ? 24 : 16-8*i)&255)/255;
+        colorOf(color,c->color);
     }
     HRESULT WINAPI ColorFill(IDirect3DSurface9 *surface,const RECT *rect,D3DCOLOR color) override {
         auto s=static_cast<Surface *>(surface);
-        if (!s || !s->id || s->locked || (rect && !s->contains(*rect))) return D3DERR_INVALIDCALL;
+        if (!s || !s->id || !s->format->target || s->locked || (rect && !s->contains(*rect))) return D3DERR_INVALIDCALL;
         clear(s,rect ? *rect : s->bounds(),color);
         return D3D_OK;
     }
@@ -551,6 +617,41 @@ struct Device final : Direct3DDevice9Stubs {
         *out=states[state];
         return D3D_OK;
     }
+
+    // Resources and drawing, at the end of this file
+    HRESULT WINAPI CreateTexture(UINT,UINT,UINT,DWORD,D3DFORMAT,D3DPOOL,IDirect3DTexture9 **,HANDLE *) override;
+    HRESULT WINAPI CreateVertexBuffer(UINT,DWORD,DWORD,D3DPOOL,IDirect3DVertexBuffer9 **,HANDLE *) override;
+    HRESULT WINAPI CreateIndexBuffer(UINT,DWORD,D3DFORMAT,D3DPOOL,IDirect3DIndexBuffer9 **,HANDLE *) override;
+    HRESULT WINAPI UpdateTexture(IDirect3DBaseTexture9 *,IDirect3DBaseTexture9 *) override;
+    HRESULT WINAPI CreateVertexDeclaration(const D3DVERTEXELEMENT9 *,IDirect3DVertexDeclaration9 **) override;
+    HRESULT WINAPI SetVertexDeclaration(IDirect3DVertexDeclaration9 *) override;
+    HRESULT WINAPI GetVertexDeclaration(IDirect3DVertexDeclaration9 **) override;
+    HRESULT WINAPI SetFVF(DWORD) override;
+    HRESULT WINAPI GetFVF(DWORD *) override;
+    HRESULT WINAPI SetStreamSource(UINT,IDirect3DVertexBuffer9 *,UINT,UINT) override;
+    HRESULT WINAPI GetStreamSource(UINT,IDirect3DVertexBuffer9 **,UINT *,UINT *) override;
+    HRESULT WINAPI SetIndices(IDirect3DIndexBuffer9 *) override;
+    HRESULT WINAPI GetIndices(IDirect3DIndexBuffer9 **) override;
+    HRESULT WINAPI SetTexture(DWORD,IDirect3DBaseTexture9 *) override;
+    HRESULT WINAPI GetTexture(DWORD,IDirect3DBaseTexture9 **) override;
+    HRESULT WINAPI SetTextureStageState(DWORD,D3DTEXTURESTAGESTATETYPE,DWORD) override;
+    HRESULT WINAPI GetTextureStageState(DWORD,D3DTEXTURESTAGESTATETYPE,DWORD *) override;
+    HRESULT WINAPI SetSamplerState(DWORD,D3DSAMPLERSTATETYPE,DWORD) override;
+    HRESULT WINAPI GetSamplerState(DWORD,D3DSAMPLERSTATETYPE,DWORD *) override;
+    HRESULT WINAPI SetTransform(D3DTRANSFORMSTATETYPE,const D3DMATRIX *) override;
+    HRESULT WINAPI GetTransform(D3DTRANSFORMSTATETYPE,D3DMATRIX *) override;
+    HRESULT WINAPI MultiplyTransform(D3DTRANSFORMSTATETYPE,const D3DMATRIX *) override;
+    HRESULT WINAPI SetMaterial(const D3DMATERIAL9 *) override;
+    HRESULT WINAPI GetMaterial(D3DMATERIAL9 *) override;
+    HRESULT WINAPI ValidateDevice(DWORD *) override;
+    HRESULT WINAPI DrawPrimitive(D3DPRIMITIVETYPE,UINT,UINT) override;
+    HRESULT WINAPI DrawIndexedPrimitive(D3DPRIMITIVETYPE,INT,UINT,UINT,UINT,UINT) override;
+    HRESULT WINAPI DrawPrimitiveUP(D3DPRIMITIVETYPE,UINT,const void *,UINT) override;
+    HRESULT WINAPI DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE,UINT,UINT,UINT,const void *,D3DFORMAT,const void *,UINT) override;
+    // Vertices or indices that come with the call. Empty ones are taken from the buffers.
+    struct Inline { const void *vertices; UINT vertexBytes, stride; const void *indices; UINT indexBytes; };
+    HRESULT draw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &);
+    bool fill(GpuDraw &,const Inline &);
 };
 
 template<class Derived,class Base> ULONG WINAPI Child<Derived,Base>::AddRef() {
@@ -580,29 +681,39 @@ template<class Derived,class Base> HRESULT WINAPI Child<Derived,Base>::GetDevice
 }
 
 Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool canLock)
-    : Child(owner), format(f), desc(d), pitch(Host::rowBytes(f->gpu,d.Width)), lockable(canLock) {
-    if (desc.Pool==D3DPOOL_DEFAULT) {
+    : Child(owner), format(f), desc(d), kept(d.Pool!=D3DPOOL_DEFAULT), pitch(gpu_row(f->gpu,d.Width)), lockable(canLock) {
+    if (!kept) {
         id=Host::newId();
         device->host.create(id,format->gpu,desc.Width,desc.Height);
         // The program sees new surfaces as black. Metal leaves them undefined.
-        device->clear(this,bounds(),0);
-    } else memory.resize(pitch*desc.Height);
+        if (f->target) device->clear(this,bounds(),0);
+    } else memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
+}
+Surface::Surface(Texture *owner,const Format *f,const D3DSURFACE_DESC &d,uint32_t number,uint32_t which)
+    : Child(owner->device), format(f), desc(d), id(number), texture(owner), level(which),
+      kept(d.Pool!=D3DPOOL_DEFAULT || (d.Usage & D3DUSAGE_DYNAMIC)), pitch(gpu_row(f->gpu,d.Width)), lockable(kept) {
+    if (kept) memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
 }
 Surface::~Surface() {
-    if (id) device->host.destroy(id);
+    if (id && !texture) device->host.destroy(id);
 }
+ULONG WINAPI Surface::AddRef() { return texture ? texture->AddRef() : Child::AddRef(); }
+ULONG WINAPI Surface::Release() { return texture ? texture->Release() : Child::Release(); }
+void Surface::use() { texture ? texture->use() : Child::use(); }
+void Surface::unuse() { texture ? texture->unuse() : Child::unuse(); }
 HRESULT WINAPI Surface::GetContainer(REFIID wanted,void **out) {
     if (!out) return D3DERR_INVALIDCALL;
-    return container ? container->QueryInterface(wanted,out) : device->QueryInterface(wanted,out);
+    return texture ? texture->QueryInterface(wanted,out) : container ? container->QueryInterface(wanted,out) : device->QueryInterface(wanted,out);
 }
 HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flags) {
     if (!out) return D3DERR_INVALIDCALL;
     *out={};
     const RECT r=rect ? *rect : bounds();
-    if (locked || !lockable || !contains(r)) return D3DERR_INVALIDCALL;
-    if (id) {
-        memory.resize(pitch*desc.Height);
-        if (!device->host.read(id,format->gpu,boxOf(r),at(r.left,r.top),pitch)) return D3DERR_DRIVERINTERNALERROR;
+    if (locked || !lockable || !contains(r) || !aligned(r)) return D3DERR_INVALIDCALL;
+    if (!kept) {
+        memory.resize(pitch*gpu_rows(format->gpu,desc.Height));
+        // Plain surfaces in formats that cannot be drawn into are never read by the GPU side.
+        if (format->target && !device->host.read(id,level,format->gpu,boxOf(r),at(r.left,r.top),pitch)) return D3DERR_DRIVERINTERNALERROR;
     }
     held=r;
     write=!(flags & D3DLOCK_READONLY);
@@ -613,10 +724,8 @@ HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flag
 HRESULT WINAPI Surface::UnlockRect() {
     if (!locked) return D3DERR_INVALIDCALL;
     locked=false;
-    if (id) {
-        if (write) device->host.upload(id,format->gpu,boxOf(held),at(held.left,held.top),pitch);
-        std::vector<BYTE>().swap(memory);
-    }
+    if (id && write) device->host.upload(id,level,format->gpu,boxOf(held),at(held.left,held.top),pitch);
+    if (!kept) std::vector<BYTE>().swap(memory);
     return D3D_OK;
 }
 
@@ -695,3 +804,4 @@ extern "C" BOOL WINAPI D3DPERF_QueryRepeatFrame() { return FALSE; }
 extern "C" void WINAPI D3DPERF_SetMarker(D3DCOLOR,LPCWSTR) {}
 extern "C" void WINAPI D3DPERF_SetOptions(DWORD) {}
 extern "C" void WINAPI D3DPERF_SetRegion(D3DCOLOR,LPCWSTR) {}
+#include "drawing.inc"

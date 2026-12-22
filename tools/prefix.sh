@@ -33,6 +33,8 @@ else
 fi
 cd "$base"
 test -d "$bottle/drive_c/windows/syswow64"
+# A crash belongs in the log, not in a dialog that waits for someone.
+wine reg add 'HKCU\Software\Wine\WineDbg' /v ShowCrashDialog /t REG_DWORD /d 0 /f > "$base/reg.log" 2>&1
 # Add LegacyMetal's Unix library to the prefix. Runs before this use Wine's own DLLs.
 install_host() {
     # Ship only the verified host slice for this runner.

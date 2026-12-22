@@ -16,7 +16,7 @@ run() {
     local label=$1
     shift
     wine "$@" > "$base/$label.log" 2>&1 || { tail -25 "$base/$label.log"; return 1; }
-    grep -E '^(PASS|adapter|modes|caps|interval)' "$base/$label.log"
+    grep -E '^(PASS|adapter|modes|caps|interval|draws)' "$base/$label.log"
     grep -q '^PASS probe' "$base/$label.log"
 }
 mode=--visible
@@ -37,8 +37,8 @@ for arch in i386 x86_64; do
     if [[ $offscreen == 1 ]]; then kind=offscreen; fi
     count=$(tr -d '\r' < "$log" | sed -n 's/^PASS probe presents=//p')
     test "$(grep -c "^$kind " "$log")" = "$count"
-    test "$(grep -c '^LegacyMetal Direct3D closed, textures left=0' "$log")" = 3
-    ! grep -Eq 'textures left=[1-9]|command [0-9]+ failed|LegacyMetal unsupported' "$log" || { grep -E 'textures left|failed|unsupported' "$log"; exit 1; }
+    test "$(grep -c '^LegacyMetal Direct3D closed, textures left=0 buffers left=0' "$log")" = 3
+    ! grep -Eq 'left=[1-9]|command [0-9]+ failed|LegacyMetal unsupported' "$log" || { grep -E ' left=[1-9]|failed|unsupported' "$log"; exit 1; }
 done
 if [[ $offscreen == 0 ]]; then
     run pace --dll d3d9=n "$base/i386/probe9.exe" --pace
