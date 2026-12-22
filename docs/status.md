@@ -3,7 +3,7 @@
 - LegacyMetal runs on [Schnitzel's engine](schnitzel.md), and Schnitzel's own launcher code started the StarCraft demo with it. The game reached the map and exited cleanly.
 - `make component` builds a folder that Wine loads directly. Nothing is copied into the game or prefix. ddraw.dll now finds its own Unix library when loaded as a builtin and still uses legacymetal.dll beside a game.
 - Passed `make test`, the three CrossOver suites, `make schnitzel-offscreen` and `make schnitzel` with ENGINE set, and both probes through the launcher.
-- Next, add a per-game option in Schnitzel. That change belongs to the Schnitzel project. Meanwhile, start DirectDraw 4 and 7 for a second game.
+- Schnitzel [reported a per-game option](schnitzel.md#using-the-reported-integration) on its own branch. Next, check the picture through it once Wine is free, then start DirectDraw 4 and 7 for a second game.
 
 # Session 41
 

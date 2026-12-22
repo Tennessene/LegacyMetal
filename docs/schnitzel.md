@@ -27,9 +27,22 @@ Schnitzel's Wine patch 0002 already gives listed programs another builtin folder
 
 ## What the app needs
 
+The Schnitzel project reported a first version of the first two items on its branch legacymetal, commit a708b62. It says it checked the loaded files and not the picture. LegacyMetal has not tested that branch yet.
+
 - A per-game LegacyMetal choice, like usesDXVK. It should use its own pair of variables with the same matching. Schnitzel already uses the pair above for programs that need Wine's own graphics, and one process cannot have both folders.
 - A LegacyMetal component type with a pinned version.
 - A license for LegacyMetal. None is chosen yet.
+
+## Using the reported integration
+
+Use a schnitzel-cli built from that branch and a separate SCHNITZEL_DATA_DIR. Import again after every `make component`, because each build becomes its own version.
+
+    schnitzel-cli import-legacymetal /path/to/LegacyMetal
+    schnitzel-cli set PFANNE legacymetal VERSION
+    schnitzel-cli set PFANNE program Starcraft.exe legacyMetal
+    schnitzel-cli run PFANNE /path/to/Starcraft.exe
+
+The import requires matching DLL and Unix library names and the builtin mark in each DLL. `make component` meets that. Engines through 26.3.0-11 reuse the variables above. Engine 26.3.0-12 gets a separate pair, which a game started by Steam in a D3DMetal Pfanne needs. A game that ships its own ddraw.dll still loads that one.
 
 ## Open points
 
