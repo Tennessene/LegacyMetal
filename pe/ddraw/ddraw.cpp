@@ -271,7 +271,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         module=nullptr;
     }
     void resetPrimary() {
-        // Earlier v5 hosts reject the new opcode. Fall back to full teardown.
+        // A failed reset leaves host state unknown. Fall back to full teardown.
         if (!releaseFrame(LM_RESET_PRIMARY)) detach();
     }
     ~Draw() {
@@ -948,7 +948,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             capacity = bytes;
         }
         auto f = new(staging.get()) Frame{LM_FRAME_VERSION,bytes,LM_READ,0,0,0,box.width,box.height,
-                                          sizeof(Frame),box.width*4,0,0,{},box,{},0,0};
+                                          sizeof(Frame),box.width*4,0,0,{},box,{},0,0,0,0,{}};
         if (!(flags&DDLOCK_WRITEONLY)) {
             hr = submit(f,client);
             if (FAILED(hr)) return hr;
@@ -1020,7 +1020,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
 
         // A solid fill has a single source texel, independent of its output size.
         struct { Frame header; DWORD color; } fill = {
-            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{},0,0},fillColor
+            {LM_FRAME_VERSION,sizeof(fill),LM_BLIT,0,0,0,1,1,sizeof(Frame),4,0,0,{},{},{},0,0,0,0,{}},fillColor
         };
         Frame *f = src ? src->pixels->frame : &fill.header;
         if (src && src->indexed()) {
@@ -1516,7 +1516,7 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
         storage = (Frame *)HeapAlloc(GetProcessHeap(),HEAP_ZERO_MEMORY,bytes);
         if (!storage) return DDERR_OUTOFMEMORY;
         *storage = {LM_FRAME_VERSION,bytes,LM_BLIT,0,0,0,w,h,sizeof(Frame),pitch,0,
-                    format,{},{},{},0,0};
+                    format,{},{},{},0,0,0,0,{}};
         caps |= DDSCAPS_SYSTEMMEMORY;
     }
     auto pixels=new(std::nothrow) SurfacePixels;

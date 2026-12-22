@@ -17,6 +17,7 @@ struct Upload {
     }
 };
 static Upload uploads[3];
+static unsigned uploaded; // Pixel bytes copied by the latest draw
 static unsigned cursor;
 
 static bool createFrameLibrary() {
@@ -212,6 +213,18 @@ static bool readPrimary(Frame *f) {
     return true;
 }
 
+// Copy bytes [first,last) of the source as if its rows had no padding.
+static void packRows(uint8_t *out,const uint8_t *pixels,unsigned pitch,unsigned rowBytes,
+                     unsigned first,unsigned last) {
+    if (rowBytes==pitch) { memcpy(out,pixels+first,last-first); return; }
+    while (first<last) {
+        unsigned x=first%rowBytes, count=std::min(rowBytes-x,last-first);
+        memcpy(out,pixels+first/rowBytes*pitch+x,count);
+        out+=count;
+        first+=count;
+    }
+}
+
 static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> drawable) {
     const bool patch = f->op==LM_PATCH;
     Box src = patch ? f->source : Box{0,0,f->src_width,f->src_height};
@@ -221,22 +234,49 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     auto palette = indexed ? (const uint8_t *)f + f->size - LM_PALETTE_BYTES : nullptr;
     unsigned rowBytes = src.width*bpp, length = rowBytes*src.height;
     // An immutable upload can be read repeatedly on the same queue. Only writers wait.
-    bool reuse = !patch && lastFull && (f->stampLo || f->stampHi) &&
-                 f->stampLo==lastLayout.stampLo && f->stampHi==lastLayout.stampHi &&
-                 f->format==lastLayout.format && f->src_width==lastLayout.src_width &&
-                 f->src_height==lastLayout.src_height;
-    auto &slot = reuse ? *lastFull : uploads[cursor];
-    if (!reuse) {
-        if (!slot.finish()) return false;
-        if (slot.buffer.length < length)
-            slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
-        if (!slot.buffer) return false;
-        auto data = (uint8_t *)slot.buffer.contents;
-        if (rowBytes==f->pitch) memcpy(data,pixels,length);
-        else for (unsigned y=0;y<src.height;y++)
-            memcpy(data+y*rowBytes,pixels+y*f->pitch,rowBytes);
+    bool sameLayout = !patch && lastFull && f->format==lastLayout.format &&
+                      f->src_width==lastLayout.src_width && f->src_height==lastLayout.src_height;
+    auto retained = [&](uint32_t lo,uint32_t hi) {
+        return sameLayout && (lo || hi) && lo==lastLayout.stampLo && hi==lastLayout.stampHi;
+    };
+    bool reuse = retained(f->stampLo,f->stampHi);
+    unsigned first = 0, last = length;
+    if (!reuse && retained(f->baseLo,f->baseHi)) {
+        // One contiguous run keeps the update to a single copy command. Metal
+        // requires four-byte copies on macOS, so round outward. The extra bytes
+        // are current source pixels too.
+        const Box &d = f->dirty;
+        first = (d.y*rowBytes+d.x*bpp) & ~3u;
+        last = std::min(length,((d.y+d.height-1)*rowBytes+(d.x+d.width)*bpp+3) & ~3u);
     }
+    bool bounded = last-first<length;
+    // Bounded updates leave the retained upload in place while the cursor moves on.
+    if (!reuse && lastFull==&uploads[cursor]) cursor = (cursor+1)%3;
+    auto &fresh = uploads[cursor];
+    auto &slot = reuse || bounded ? *lastFull : fresh;
+    if (!reuse) {
+        unsigned bytes = (last-first+3) & ~3u;
+        if (!fresh.finish()) {
+            // A bounded update may have been lost. Force the next draw to replace it.
+            lastLayout.stampLo = lastLayout.stampHi = 0;
+            return false;
+        }
+        if (fresh.buffer.length < bytes)
+            fresh.buffer = [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+        if (!fresh.buffer) return false;
+        packRows((uint8_t *)fresh.buffer.contents,pixels,f->pitch,rowBytes,first,last);
+    }
+    uploaded = reuse ? 0 : last-first;
     auto cmd = [queue commandBuffer];
+    if (bounded) {
+        // Earlier draws may still read the retained upload. The GPU applies the
+        // edit after them, so the CPU neither waits nor copies untouched pixels.
+        auto edit = [cmd blitCommandEncoder];
+        if (!edit) return false;
+        [edit copyFromBuffer:fresh.buffer sourceOffset:0 toBuffer:slot.buffer
+           destinationOffset:first size:(last-first+3) & ~3u];
+        [edit endEncoding];
+    }
     auto renderTarget = patch ? materialize(cmd,*f) : target;
     if (!renderTarget) return false;
     Frame packed = *f;
@@ -256,8 +296,11 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
             if (indexed) memcpy(lastPalette,palette,sizeof lastPalette);
         }
     };
+    // Until this submission is known to be accepted, the retained bytes are uncertain.
+    if (bounded) lastLayout.stampLo = lastLayout.stampHi = 0;
     if (!f->verify) {
         slot.last = cmd;
+        if (bounded) fresh.last = cmd;
         if (drawable) [cmd presentDrawable:drawable];
         [cmd commit];
         submitted();
@@ -339,7 +382,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         memcpy(reference.data()+y*refWidth,actual+y*stride,refWidth*4);
     fprintf(stderr,"%s %.6f %ux%u exact=%u first=%08x upload=%u\n",
             !drawable?"offscreen":patch?"updated":"presented",
-            time,f->width,f->height,f->width*f->height,actual[0],(reuse ? 0 : length)+(indexed ? LM_PALETTE_BYTES : 0));
+            time,f->width,f->height,f->width*f->height,actual[0],uploaded+(indexed ? LM_PALETTE_BYTES : 0));
     return true;
 }
 

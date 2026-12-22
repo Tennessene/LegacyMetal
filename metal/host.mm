@@ -143,6 +143,117 @@ extern "C" {
 }
 
 #ifdef LM_NATIVE
+// Follow the PE protocol. Writes touch the frame and each full draw stamps it once.
+struct Source {
+    enum { W=13, H=7 };
+    Frame header;
+    uint8_t bytes[W*4*H+LM_PALETTE_BYTES+16];
+    static uint32_t serial;
+    explicit Source(uint32_t format) : header{}, bytes{} {
+        unsigned pitch=row_pitch(format,W);
+        header={LM_FRAME_VERSION,uint32_t(sizeof(Frame)+pitch*H+(format==LM_INDEX8 ? LM_PALETTE_BYTES : 0)),
+                LM_BLIT,1,137,91,W,H,sizeof(Frame),pitch,1,format,{},{},{},0,0,0,0,{}};
+        for (unsigned i=0;i<header.size-sizeof(Frame);i++) bytes[i]=uint8_t(i*37+format);
+    }
+    void write(Box b,uint8_t value) {
+        touch_box(&header,b);
+        unsigned bpp=pixel_bytes(header.format);
+        for (unsigned y=b.y;y<b.y+b.height;y++)
+            memset(bytes+y*header.pitch+b.x*bpp,value,b.width*bpp);
+    }
+    bool draw(id<MTLTexture> target,uint32_t verify=1) {
+        if (!header.stampLo) header.stampLo=++serial;
+        header.op=LM_BLIT;
+        header.verify=verify;
+        return valid_frame(&header) && encodeFrame(&header,target,nil);
+    }
+};
+uint32_t Source::serial=1000;
+static_assert(offsetof(Source,bytes)==sizeof(Frame));
+
+static int boundedTests(id<MTLTexture> target) {
+    for (uint32_t format=0;format<LM_FORMAT_COUNT;format++) {
+        Source s(format), other(format);
+        const unsigned bpp=pixel_bytes(format), row=s.W*bpp, full=row*s.H;
+        // Metal copies whole words, so the expected run rounds outward.
+        auto span=[&](unsigned x0,unsigned y0,unsigned x1,unsigned y1) {
+            return std::min(full,((y1*row+(x1+1)*bpp+3)&~3u))-((y0*row+x0*bpp)&~3u);
+        };
+        #define EXPECT(e) do { if (!(e)) { fprintf(stderr,"FAIL bounded format=%u line=%d upload=%u\n",format,__LINE__,uploaded); return 40; } } while (0)
+        EXPECT(s.draw(target) && uploaded==full);
+        EXPECT(s.draw(target) && uploaded==0);
+        s.write({5,3,1,1},91);
+        EXPECT(s.draw(target) && uploaded==span(5,3,5,3));
+        s.write({12,6,1,1},17); // The last pixel exercises the unaligned tail.
+        EXPECT(s.draw(target) && uploaded==span(12,6,12,6));
+        s.write({9,1,2,1},55);
+        s.write({2,4,3,2},56);
+        EXPECT(s.header.dirty.x==2 && s.header.dirty.y==1 && s.header.dirty.width==9 && s.header.dirty.height==5);
+        EXPECT(s.draw(target) && uploaded==span(2,1,10,5));
+        EXPECT(s.draw(target) && uploaded==0);
+        if (format==LM_INDEX8) {
+            s.bytes[s.header.pitch*s.H+5]^=99;
+            EXPECT(s.draw(target) && uploaded==0);
+        }
+        // Rejected frames leave the edit pending.
+        s.write({7,2,1,1},33);
+        s.header.stampLo=++Source::serial;
+        s.header.dirty.x=13;
+        EXPECT(!valid_frame(&s.header));
+        s.header.dirty.x=7;
+        EXPECT(s.draw(target) && uploaded==span(7,2,7,2));
+        // An abandoned version never reached the host. Its successor needs a full copy.
+        s.write({1,1,1,1},34);
+        s.header.stampLo=++Source::serial;
+        s.write({8,5,1,1},35);
+        EXPECT(s.draw(target) && uploaded==full);
+        // Alternating storage, as in a flip chain.
+        EXPECT(other.draw(target) && uploaded==full);
+        s.write({3,3,1,1},36);
+        EXPECT(s.draw(target) && uploaded==full);
+        // A box cannot narrow an earlier write of unknown extent.
+        touch_all(&s.header);
+        s.write({3,3,1,1},37);
+        EXPECT(s.draw(target) && uploaded==full);
+        // A partial client draw ends reuse, and must see the edited upload first.
+        s.write({0,0,1,1},38);
+        EXPECT(s.draw(target,0) && uploaded==span(0,0,0,0));
+        s.header.op=LM_PATCH;
+        s.header.verify=0;
+        s.header.source={1,1,2,2};
+        s.header.dest={20,20,4,4};
+        EXPECT(valid_frame(&s.header) && encodeFrame(&s.header,target,nil));
+        s.write({4,4,1,1},39);
+        EXPECT(s.draw(target) && uploaded==full);
+        Frame reset{};
+        reset.version=LM_FRAME_VERSION;
+        reset.op=LM_RESET_PRIMARY;
+        reset.hwnd=1;
+        reset.size=sizeof reset;
+        EXPECT(!handle(&reset));
+        s.write({4,4,1,1},40);
+        EXPECT(s.draw(target) && uploaded==full);
+        // Most draws stay in flight. Every fifth one waits and checks all pixels.
+        uint32_t seed=format+1;
+        auto next=[&](uint32_t limit) { seed=seed*1664525+1013904223; return (seed>>16)%limit; };
+        unsigned partial=0;
+        for (unsigned step=0;step<200;step++) {
+            for (unsigned n=next(3);n;n--) {
+                uint32_t x=next(s.W),y=next(s.H);
+                s.write({x,y,1+next(s.W-x),1+next(s.H-y)},uint8_t(next(256)));
+            }
+            if (next(17)==0) EXPECT(other.draw(target,0));
+            EXPECT(s.draw(target,step%5==4));
+            partial+=uploaded && uploaded<full;
+        }
+        EXPECT(partial>50);
+        for (auto &slot : uploads) EXPECT(slot.finish());
+        #undef EXPECT
+    }
+    fprintf(stderr,"PASS bounded uploads, fallbacks and in-flight edits in %u formats\n",unsigned(LM_FORMAT_COUNT));
+    return 0;
+}
+
 int main() {
     Request r;
     init_request(&r);
@@ -152,7 +263,7 @@ int main() {
     if (handle(&r) || r.reply != ~r.nonce) return 2;
     @autoreleasepool {
         struct { Frame header; uint32_t pixels[6]; } test = {
-            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{},{},0,0},
+            {LM_FRAME_VERSION,sizeof(test),LM_BLIT,1,137,91,3,2,sizeof(Frame),12,1,0,{},{},{},0,0,0,0,{}},
             {0x123456,0xabcdef,0xff,0x102030,0xabcdef00,0}
         };
         auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -221,7 +332,7 @@ int main() {
         if (valid_frame(&test.header)) return 5;
 
         struct { Frame header; uint8_t indices[8], palette[256][4]; } indexed = {
-            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{},{},0,0},
+            {LM_FRAME_VERSION,sizeof(indexed),LM_BLIT,1,137,91,3,2,sizeof(Frame),4,1,LM_INDEX8,{},{},{},0,0,0,0,{}},
             {0,1,255,239,2,0,1,239}, {{1,2,3,0},{50,60,70,0},{100,110,120,0}}
         };
         indexed.palette[255][0]=237;
@@ -232,7 +343,7 @@ int main() {
         if (!encodeFrame(&f,target,nil) || cursor!=saved) return 31;
         struct { Frame header; uint32_t pixel; } readback = {
             {LM_FRAME_VERSION,sizeof(readback),LM_READ,1,137,91,1,1,sizeof(Frame),4,1,
-             LM_XRGB32,{},{0,0,1,1},{},0,0},0
+             LM_XRGB32,{},{0,0,1,1},{},0,0,0,0,{}},0
         };
         if (!valid_frame(&readback.header) || !readPrimary(&readback.header) ||
             readback.pixel!=0xff010203) return 36;
@@ -268,7 +379,7 @@ int main() {
         if (valid_frame(&f)) return 16;
 
         struct { Frame header; uint16_t pixels[8]; } rgb = {
-            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{},{},0,0},
+            {LM_FRAME_VERSION,sizeof(rgb),LM_BLIT,1,137,91,3,2,sizeof(Frame),8,1,LM_RGB555,{},{},{},0,0,0,0,{}},
             {0x8000,0x7c00,0xffff,0xdead,0x1234,0x07e0,0x001f,0xbeef}
         };
         auto &r16 = rgb.header;
@@ -292,7 +403,7 @@ int main() {
             r16.size+=4;
         }
         struct { Frame header; uint8_t pixels[32]; } bgr = {
-            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{},{},0,0},{}
+            {LM_FRAME_VERSION,sizeof(bgr),LM_BLIT,1,137,91,3,2,sizeof(Frame),16,1,LM_BGR24,{},{},{},0,0,0,0,{}},{}
         };
         for (unsigned i=0;i<sizeof bgr.pixels;i++) bgr.pixels[i]=i*7;
         auto &f24=bgr.header;
@@ -305,6 +416,7 @@ int main() {
         f24.keys.low=f24.keys.high=0x231c15;
         f24.dest={17,3,11,7};
         if (!valid_frame(&f24) || !encodeFrame(&f24,target,nil)) return 26;
+        if (int failed=boundedTests(target)) return failed;
     }
     r.op = LM_CLOSE;
     return handle(&r);

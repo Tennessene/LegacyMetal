@@ -6,7 +6,7 @@
 // Indexed frames end with 256 four-byte RGB and flag entries. All rectangles are half-open.
 // LM_BLIT scales the entire source to the client. LM_PATCH uses clipped boxes.
 // LM_READ returns the requested client box in tightly packed rows.
-enum { LM_FRAME_VERSION=5, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_MAX_DIM=4096 };
+enum { LM_FRAME_VERSION=6, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_MAX_DIM=4096 };
 enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
@@ -23,11 +23,15 @@ typedef struct {
     FrameKeys keys;
     // A zero stamp disables upload reuse. Two words preserve four-byte ABI alignment.
     uint32_t stampLo, stampHi;
+    // Every pixel outside dirty matches the content stamped base. A zero base
+    // means the write extent is unknown. LM_BLIT is the only consumer.
+    uint32_t baseLo, baseHi;
+    Box dirty;
 } Frame;
 #ifdef __cplusplus
-static_assert(sizeof(Frame)==108 && alignof(Frame)==4 && offsetof(Frame, source)==48);
+static_assert(sizeof(Frame)==132 && alignof(Frame)==4 && offsetof(Frame, source)==48);
 #else
-_Static_assert(sizeof(Frame)==108 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
+_Static_assert(sizeof(Frame)==132 && _Alignof(Frame)==4 && offsetof(Frame, source)==48, "frame ABI");
 #endif
 
 static inline uint32_t pixel_bytes(uint32_t format) {
@@ -44,6 +48,31 @@ static inline int inside_box(Box b, uint32_t width, uint32_t height) {
            b.width<=width-b.x && b.height<=height-b.y;
 }
 
+// Record a write of unknown extent.
+static inline void touch_all(Frame *f) {
+    f->stampLo=f->stampHi=f->baseLo=f->baseHi=0;
+}
+
+// Record a write confined to box, which must lie inside the source. Writes since
+// the last stamp accumulate into one bounding box. An unknown write stays unknown
+// until the frame is stamped again.
+static inline void touch_box(Frame *f,Box box) {
+    if (f->stampLo || f->stampHi) {
+        f->baseLo=f->stampLo;
+        f->baseHi=f->stampHi;
+        f->stampLo=f->stampHi=0;
+        f->dirty=box;
+    } else if (f->baseLo || f->baseHi) {
+        uint32_t right=f->dirty.x+f->dirty.width, bottom=f->dirty.y+f->dirty.height;
+        if (box.x+box.width>right) right=box.x+box.width;
+        if (box.y+box.height>bottom) bottom=box.y+box.height;
+        if (box.x<f->dirty.x) f->dirty.x=box.x;
+        if (box.y<f->dirty.y) f->dirty.y=box.y;
+        f->dirty.width=right-f->dirty.x;
+        f->dirty.height=bottom-f->dirty.y;
+    }
+}
+
 static inline int valid_frame(const Frame *f) {
     if (!f || f->version != LM_FRAME_VERSION || !f->hwnd || f->format>=LM_FORMAT_COUNT || f->verify>1) return 0;
     if (f->op!=LM_PATCH && f->keys.flags) return 0;
@@ -55,7 +84,9 @@ static inline int valid_frame(const Frame *f) {
         f->src_width>LM_MAX_DIM || f->src_height>LM_MAX_DIM ||
         f->offset!=sizeof(Frame) || f->pitch!=row_pitch(f->format,f->src_width) ||
         f->size!=f->offset+f->pitch*f->src_height+(indexed ? LM_PALETTE_BYTES : 0)) return 0;
-    if (f->op==LM_BLIT) return 1;
+    if (f->op==LM_BLIT)
+        return !(f->baseLo || f->baseHi) ||
+               ((f->stampLo || f->stampHi) && inside_box(f->dirty,f->src_width,f->src_height));
     if (!inside_box(f->dest,f->width,f->height)) return 0;
     if (f->op==LM_READ)
         return f->format==LM_XRGB32 && f->dest.width==f->src_width && f->dest.height==f->src_height;
