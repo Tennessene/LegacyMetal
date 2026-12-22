@@ -22,9 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen
 
-Session 55 started Direct3D 9: a command stream between Windows and Metal that passes its native test, and a d3d9.dll that builds but has not run in Wine yet.
+Session 56 finished step 1 of Direct3D 9: a device that clears, copies, resets and presents passes its probe on CrossOver, stock Wine and Schnitzel's engine. Triangles, textures and shaders are next.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

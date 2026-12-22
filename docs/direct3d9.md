@@ -27,7 +27,7 @@ Borrowed zlib and MIT code keeps its copyright notice, is marked as changed, and
 
 Each step ends with a probe that fails first, then passes on CrossOver, stock Wine and Schnitzel's engine.
 
-1. d3d9.dll with Direct3DCreate9, adapter queries, capabilities and a device that clears and presents. Reuse the DirectDraw window, fullscreen and picture confirmation code.
+1. d3d9.dll with Direct3DCreate9, adapter queries, capabilities and a device that clears and presents. Reuse the DirectDraw window, fullscreen and picture confirmation code. Done in session 56, see the [results](compatibility.md#direct3d-9-device).
 2. A colored and then a textured triangle with the fixed-function pipeline. This needs vertex buffers, declarations, textures and the first Metal pipelines.
 3. The ported shader translator, checked against the source project's own tests and against pictures.
 4. Render states, depth, render targets, dynamic locks, Reset and lost devices.

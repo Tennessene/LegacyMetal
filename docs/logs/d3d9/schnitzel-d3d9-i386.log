@@ -1,0 +1,54 @@
+0174:err:ole:start_rpcss Failed to start RpcSs service
+loaded Z:\private\tmp\LegacyMetal.dSFaFkyL\i386\d3d9.dll
+PASS game-local d3d9.dll and nine exports
+adapter "LegacyMetal" driver d3d9.dll device \\.\DISPLAY1 vendor 106b
+modes 25, desktop 1470x956 at 60
+caps vs fffe0000 ps ffff0000 textures 0
+PASS adapter, modes, formats and capabilities
+LegacyMetal Direct3D closed, textures left=0
+LegacyMetal pictures shown=0 skipped=0 waiting=0
+PASS device, back buffer and surface references
+PASS clears with rectangles, viewport, scissor and targets
+PASS locks, uploads, fills and scaled copies
+format 22 copied back as ff14a0f0
+format 23 copied back as ff10a2ef
+format 24 copied back as ff109cef
+format 25 copied back as 00109cef
+PASS four formats and conversions
+presented 53091.344866 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 53091.378199 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 53091.411532 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 53091.444866 320x240 exact=0 picture=0,0,320x240 first=ff408020
+presented 53091.478199 320x240 exact=0 picture=0,0,320x240 first=ff408020
+presented 53091.511532 320x240 exact=0 picture=0,0,320x240 first=ff844121
+presented 53091.544866 320x240 exact=0 picture=0,0,320x240 first=ff844121
+presented 53091.578199 320x240 exact=76800 picture=20,30,100x80 first=ff654321
+presented 53091.611532 320x240 exact=0 picture=0,0,320x240 first=ff214365
+PASS presents, reset loops, refused resets and state defaults
+presented 53091.894866 120x90 exact=10800 picture=0,0,120x90 first=ff900000
+presented 53091.928199 120x90 exact=10800 picture=0,0,120x90 first=ff900000
+presented 53092.194865 320x240 exact=76800 picture=0,0,320x240 first=ff009000
+presented 53092.228199 320x240 exact=76800 picture=0,0,320x240 first=ff009000
+PASS a second device leaves the first one intact
+presented 53092.594865 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53092.628199 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53092.661532 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53092.694865 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53092.728199 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53094.744864 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 53094.778198 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 53094.811531 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+PASS exclusive device lost and restored
+window 140,80,468,354 was 140,80,468,354 style 14cf0000 was 14cf0000
+presented 53095.178197 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
+presented 53095.211531 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
+PASS fullscreen 640x480 and window restoration
+LegacyMetal Direct3D closed, textures left=0
+LegacyMetal pictures shown=23 skipped=0 waiting=0
+presented 53095.878197 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+presented 53095.911530 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+presented 53095.944864 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+LegacyMetal Direct3D closed, textures left=0
+LegacyMetal pictures shown=3 skipped=0 waiting=0
+PASS fullscreen start and release
+PASS probe presents=26

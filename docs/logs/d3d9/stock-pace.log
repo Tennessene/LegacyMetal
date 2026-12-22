@@ -1,0 +1,10 @@
+loaded Z:\private\tmp\LegacyMetal.eH9ehY5W\i386\d3d9.dll
+PASS game-local d3d9.dll and nine exports
+LegacyMetal attached its own view
+Metal restored view refresh complete
+interval one 240 pictures in 4000.5 ms
+interval immediate 240 pictures in 41.1 ms
+PASS pace
+LegacyMetal Direct3D closed, textures left=0
+LegacyMetal pictures shown=249 skipped=241 waiting=0
+PASS probe presents=490

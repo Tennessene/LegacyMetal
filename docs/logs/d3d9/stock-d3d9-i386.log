@@ -1,0 +1,62 @@
+loaded Z:\private\tmp\LegacyMetal.eH9ehY5W\i386\d3d9.dll
+PASS game-local d3d9.dll and nine exports
+adapter "LegacyMetal" driver d3d9.dll device \\.\DISPLAY1 vendor 106b
+modes 25, desktop 1470x956 at 60
+caps vs fffe0000 ps ffff0000 textures 0
+PASS adapter, modes, formats and capabilities
+LegacyMetal Direct3D closed, textures left=0
+LegacyMetal pictures shown=0 skipped=0 waiting=0
+PASS device, back buffer and surface references
+PASS clears with rectangles, viewport, scissor and targets
+PASS locks, uploads, fills and scaled copies
+format 22 copied back as ff14a0f0
+format 23 copied back as ff10a2ef
+format 24 copied back as ff109cef
+format 25 copied back as 00109cef
+PASS four formats and conversions
+LegacyMetal attached its own view
+Metal restored view refresh complete
+presented 53064.844874 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 53064.878207 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 53064.911540 320x240 exact=76800 picture=0,0,320x240 first=ff204080
+presented 53064.944874 320x240 exact=0 picture=0,0,320x240 first=ff408020
+presented 53064.978207 320x240 exact=0 picture=0,0,320x240 first=ff408020
+presented 53065.011540 320x240 exact=0 picture=0,0,320x240 first=ff844121
+presented 53065.044874 320x240 exact=0 picture=0,0,320x240 first=ff844121
+presented 53065.078207 320x240 exact=76800 picture=20,30,100x80 first=ff654321
+presented 53065.111540 320x240 exact=0 picture=0,0,320x240 first=ff214365
+PASS presents, reset loops, refused resets and state defaults
+LegacyMetal attached its own view
+Metal restored view refresh complete
+presented 53065.444874 120x90 exact=10800 picture=0,0,120x90 first=ff900000
+presented 53065.478207 120x90 exact=10800 picture=0,0,120x90 first=ff900000
+LegacyMetal attached its own view
+Metal restored view refresh complete
+presented 53065.828207 320x240 exact=76800 picture=0,0,320x240 first=ff009000
+presented 53065.861540 320x240 exact=76800 picture=0,0,320x240 first=ff009000
+PASS a second device leaves the first one intact
+Metal restored view refresh complete
+presented 53066.261540 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53066.294874 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53066.328207 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53066.361540 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53066.394874 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 53068.394874 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 53068.428207 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 53068.461540 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+PASS exclusive device lost and restored
+window 140,80,468,354 was 140,80,468,354 style 14cf0000 was 14cf0000
+Metal restored view refresh complete
+presented 53068.878207 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
+presented 53068.911540 320x240 exact=76800 picture=0,0,320x240 first=ff20a060
+PASS fullscreen 640x480 and window restoration
+LegacyMetal Direct3D closed, textures left=0
+LegacyMetal pictures shown=23 skipped=0 waiting=0
+LegacyMetal attached its own view
+presented 53069.594873 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+presented 53069.628207 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+presented 53069.661540 1470x956 exact=186420 picture=97,0,1275x956 first=ff5030a0
+LegacyMetal Direct3D closed, textures left=0
+LegacyMetal pictures shown=3 skipped=0 waiting=0
+PASS fullscreen start and release
+PASS probe presents=26

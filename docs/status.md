@@ -1,3 +1,11 @@
+# Session 56
+
+- Step 1 of the [Direct3D 9 plan](direct3d9.md) works. The [probe](compatibility.md#direct3d-9-device) passes hidden and visible on CrossOver, stock Wine and Schnitzel's engine, on x86 and x64. It found four bugs, all fixed.
+- d3d9.dll is part of `make windows` and `make component`. Run `make crossover-d3d9`, `make schnitzel-d3d9 ENGINE=...` and `make stock-d3d9 ENGINE=...`, each also with `-offscreen`. `tools/d3d9.sh --control` checks the runner's own Direct3D 9.
+- Passed `make test hosts test-ddraw` and all DirectDraw suites, hidden and visible, on the three engines. The games were not rerun.
+- No game can run yet. The related Stage 2 tasks are partial.
+- Next, step 2: vertex buffers, declarations, textures and a triangle with the fixed-function pipeline.
+
 # Session 55
 
 - Started Direct3D 9. The [command stream](../bridge/gpu.h) and its [Metal side](../metal/gpu.inc) work, checked by the native test. d3d9.dll builds for x86 and x64 with a device, surfaces, clears, copies, Reset and Present.

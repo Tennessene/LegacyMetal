@@ -19,6 +19,7 @@ The launcher was schnitzel-cli, built from a copy of the source. It uses the sam
     i386-windows/ddraw.dll
     x86_64-windows/ddraw.dll
     x86_64-unix/ddraw.so
+    the same three for d3d9, which cannot run a game yet
 
 Schnitzel's Wine patch 0002 already gives listed programs another builtin folder. This is how the test ran.
 

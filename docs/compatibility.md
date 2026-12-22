@@ -444,3 +444,22 @@ Visible runs verified 93 full presentations and 30 partial updates each on [x86]
 After the maximize step the next picture [never reached the display](logs/windows/pause-before.log), in 5 of 5 repeats on stock Wine and also on CrossOver. No window state explained it. Repeating the last picture until macOS confirms one fixed it on both. This adds one or two refreshes to the first picture after half a second without one.
 
 Visible runs verified 93 full presentations and 39 partial updates each on [x86](logs/windows/ddraw-i386.log) and [x64](logs/windows/ddraw-x86_64.log). Hidden, activation, [Schnitzel engine](logs/windows/schnitzel-i386.log) and [stock Wine](logs/windows/stock-i386.log) runs passed. The [games](logs/windows/games.log) matched 9060 pictures. Cave Story missed its quit key once in eight runs and exited in the other seven.
+
+## Direct3D 9 device
+
+The first step of the [Direct3D 9 plan](direct3d9.md) runs. A program can create a device, clear, copy, lock, reset and present. It cannot draw triangles yet, so no game runs.
+
+| Run | Result |
+| --- | --- |
+| CrossOver, stock Wine 11.23, Schnitzel's engine, hidden | Pass on x86 and x64 |
+| The same, visible | Pass on x86 and x64, 26 checked pictures each, with display timestamps. Logs for [CrossOver](logs/d3d9/crossover-d3d9-i386.log), [stock Wine](logs/d3d9/stock-d3d9-i386.log) and [Schnitzel's engine](logs/d3d9/schnitzel-d3d9-i386.log) |
+| Loaded from the component folder on Schnitzel's engine | Pass on [x86](logs/d3d9/builtin-i386.log) and [x64](logs/d3d9/builtin-x86_64.log). Run by hand, not part of a make target |
+| Wine's and CrossOver's own d3d9.dll, x64 | Pass the common checks. They cannot enter 640x480 on this display |
+
+- The [probe](../tests/windows/d3d9/probe.c) compares every pixel it reads back. Scaled and 16-bit pictures are only checked outside the picture area on screen, which is what exact=0 means in the logs.
+- It found four bugs, now fixed. Every Reset was refused. Closing one device deleted the textures of all others. Leaving fullscreen gave the picture the size of the screen. Without vsync, pictures waited for the display.
+- 240 pictures without vsync took 2.0 to 5.5 seconds and now take [about 0.04](logs/d3d9/crossover-pace.log). At most one per refresh is shown, and the last one always appears.
+- With vsync, 240 pictures took 3.1 to 4.0 seconds, so some runs were faster than 60 per second. The cause was not examined.
+- LegacyMetal refuses three copies between memory pools that Wine accepts. The documentation forbids them.
+- Stock Wine searches its own folder first, so the component folder has no effect there. Its own d3d9.dll crashed with the x86 probe in that run.
+- Untested or missing are focus loss to another program, several monitors, calls from several threads, rotation of several back buffers, the x87 precision setting, multisampling and depth buffers.

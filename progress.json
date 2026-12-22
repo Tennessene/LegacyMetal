@@ -1,74 +1,98 @@
 {
   "schema": 1,
-  "session": "Session 55 started Direct3D 9: a command stream between Windows and Metal that passes its native test, and a d3d9.dll that builds but has not run in Wine yet.",
+  "session": "Session 56 finished step 1 of Direct3D 9: a device that clears, copies, resets and presents passes its probe on CrossOver, stock Wine and Schnitzel's engine. Triangles, textures and shaders are next.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T15:23:46+00:00"
+      "recorded": "2026-12-22T15:47:15+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T15:23:45+00:00"
+      "recorded": "2026-12-22T15:39:40+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T15:03:58+00:00"
+      "recorded": "2026-12-22T15:39:40+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:12+00:00"
+      "recorded": "2026-12-22T15:43:14+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:12+00:00"
+      "recorded": "2026-12-22T15:43:14+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:12+00:00"
+      "recorded": "2026-12-22T15:43:14+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:12+00:00"
+      "recorded": "2026-12-22T15:43:14+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:12+00:00"
+      "recorded": "2026-12-22T15:43:14+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:12+00:00"
+      "recorded": "2026-12-22T15:43:14+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:12+00:00"
+      "recorded": "2026-12-22T15:43:14+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T15:24:02+00:00"
+      "recorded": "2026-12-22T15:39:58+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T15:06:14+00:00"
+      "recorded": "2026-12-22T15:42:10+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T15:09:23+00:00"
+      "recorded": "2026-12-22T15:44:12+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T15:23:59+00:00"
+      "recorded": "2026-12-22T15:39:54+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T15:04:08+00:00"
+      "recorded": "2026-12-22T15:39:51+00:00"
     },
     "stock-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T15:04:46+00:00"
+      "recorded": "2026-12-22T15:40:42+00:00"
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-22T15:10:19+00:00"
+      "recorded": "2026-12-22T15:41:34+00:00"
+    },
+    "crossover-d3d9": {
+      "status": "pass",
+      "recorded": "2026-12-22T15:46:52+00:00"
+    },
+    "stock-d3d9": {
+      "status": "pass",
+      "recorded": "2026-12-22T15:47:15+00:00"
+    },
+    "schnitzel-d3d9": {
+      "status": "pass",
+      "recorded": "2026-12-22T15:47:40+00:00"
+    },
+    "stock-d3d9-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-22T15:46:17+00:00"
+    },
+    "schnitzel-d3d9-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-22T15:46:20+00:00"
+    },
+    "crossover-d3d9-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-22T15:46:24+00:00"
     }
   },
   "milestones": [
@@ -791,31 +815,31 @@
       "tasks": [
         {
           "name": "d3d9.dll exports",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Adapters",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Capability reporting",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Swap chains",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Resource pools",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Device loss",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Reset",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Vertex and index buffers",
@@ -863,11 +887,11 @@
         },
         {
           "name": "Draw batching and observable flushes",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Render targets",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Depth and stencil",
@@ -907,7 +931,7 @@
         },
         {
           "name": "Reset loops",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Separate 9Ex tests",
