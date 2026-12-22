@@ -10,7 +10,7 @@ Tested on December 21, 2026 with Schnitzel source d8c818e and engine schnitzel-e
 | Probes started by Schnitzel's launcher, component folder | 100 hidden pictures each, then 79 visible and 26 partial updates each on [x86](logs/schnitzel/launcher-visible-32.log) and [x64](logs/schnitzel/launcher-visible-64.log) |
 | StarCraft demo started by Schnitzel's launcher | Menu to tutorial map, correct pointer, [clean exit with status 0](logs/schnitzel/starcraft-launcher.log) |
 
-The launcher was schnitzel-cli, built from a copy of the source. It uses the same code as the app's Run. Its data folder was moved with SCHNITZEL_DATA_DIR. The Pfanne used the WineD3D layer. The app itself, its other graphics layers and games started by a store launcher are untested.
+The launcher was schnitzel-cli, built from a copy of the source. It uses the same code as the app's Run. Its data folder was moved with SCHNITZEL_DATA_DIR. The Pfanne used the WineD3D layer. The app itself, DXMT and games started by a store launcher are untested.
 
 ## Component folder
 
@@ -27,7 +27,7 @@ Schnitzel's Wine patch 0002 already gives listed programs another builtin folder
 
 ## What the app needs
 
-The Schnitzel project reported a first version of the first two items on its branch legacymetal, commit a708b62. It says it checked the loaded files and not the picture. LegacyMetal has not tested that branch yet.
+The Schnitzel project reported a first version of the first two items on its branch legacymetal, commit a708b62. LegacyMetal then ran StarCraft through that option in a WineD3D and a D3DMetal Pfanne with engine 26.3.0-11. The picture, pointer and exit were correct in both, without any manual variables. A game started by Steam is untested.
 
 - A per-game LegacyMetal choice, like usesDXVK. It should use its own pair of variables with the same matching. Schnitzel already uses the pair above for programs that need Wine's own graphics, and one process cannot have both folders.
 - A LegacyMetal component type with a pinned version.
@@ -48,4 +48,4 @@ The import requires matching DLL and Unix library names and the builtin mark in 
 
 - New Pfannen use High Resolution Mode. Wine then reports 1470×956 windows to programs that are not DPI aware, while display modes stay 2940×1912. GetDisplayMode returns the larger size there. StarCraft was unaffected. The probes now declare DPI awareness and passed at 2940×1912.
 - After a minimize in that mode the probe window reopened one pixel off, before LegacyMetal recorded its place. A plain window did not shift in a separate test. The cause inside Wine is unknown.
-- Test D3DMetal and DXMT Pfannen, quit and relaunch, and a store launcher.
+- Test a DXMT Pfanne, the app itself and a store launcher.

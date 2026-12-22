@@ -200,3 +200,11 @@ A skipped picture can hold the base for a later bounded update. The host then up
 ### Self-contained builtin DLL
 
 ddraw.dll asks Wine for a Unix library paired with its own module. That works when Wine loads it as a builtin from a searched folder. A native copy beside a game has no such pair, so it loads the separate builtin legacymetal.dll as before. Both paths run the same host library.
+
+### DirectDraw 4 and 7
+
+Each device and surface object contains one view per newer COM version. A view shares the object's reference count, converts descriptors and forwards to the version 1 methods, so all versions use the same storage and Metal path. A method accepts another surface only through its own interface version. DirectDrawCreateEx creates version 7 devices.
+
+Flips with DDFLIP_NOVSYNC do not follow the refresh. Lock and blit flags that only describe intent or waiting are accepted, because copies finish before the call returns. MULTITHREADED is accepted because it concerns Direct3D calls. The runtime itself still expects one calling thread.
+
+Private data, uniqueness values, texture priority and level of detail, SetSurfaceDesc, mode tests and overlays are logged as unsupported. A surface holds one lock at a time, while versions 4 and 7 allow several separate rectangles.

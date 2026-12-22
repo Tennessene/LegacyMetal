@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 42 ran LegacyMetal on Schnitzel's engine. Schnitzel's launcher code started the StarCraft demo from a self-contained component folder, with nothing added to the game or prefix. The Schnitzel app still needs a per-game option.",
+  "session": "Session 43 added DirectDraw 4 and 7 with surface versions 2, 3, 4 and 7, verified by probes on CrossOver and Schnitzel's engine. StarCraft now runs through Schnitzel's own per-game option in WineD3D and D3DMetal Pfannen.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T05:13:13+00:00"
+      "recorded": "2026-12-22T05:44:39+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -12,51 +12,51 @@
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T04:48:43+00:00"
+      "recorded": "2026-12-22T05:36:09+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T05:12:40+00:00"
+      "recorded": "2026-12-22T05:45:35+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T05:12:40+00:00"
+      "recorded": "2026-12-22T05:45:35+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T05:12:40+00:00"
+      "recorded": "2026-12-22T05:45:35+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T05:12:40+00:00"
+      "recorded": "2026-12-22T05:45:35+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T05:12:40+00:00"
+      "recorded": "2026-12-22T05:45:35+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T05:12:40+00:00"
+      "recorded": "2026-12-22T05:45:35+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T05:12:40+00:00"
+      "recorded": "2026-12-22T05:45:35+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T05:11:44+00:00"
+      "recorded": "2026-12-22T05:43:49+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T05:13:12+00:00"
+      "recorded": "2026-12-22T05:46:07+00:00"
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T05:14:03+00:00"
+      "recorded": "2026-12-22T05:44:38+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T05:11:41+00:00"
+      "recorded": "2026-12-22T05:43:46+00:00"
     }
   },
   "milestones": [
@@ -289,27 +289,39 @@
         },
         {
           "name": "IDirectDraw 4",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "IDirectDraw 7",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "IDirectDrawSurface 2",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "IDirectDrawSurface 3",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "IDirectDrawSurface 4",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "IDirectDrawSurface 7",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Rectangular locks and lock modes",
@@ -450,7 +462,9 @@
         },
         {
           "name": "CrossOver exit tests",
-          "state": "untested"
+          "state": "partial",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "Schnitzel engine exit tests",
@@ -626,6 +640,12 @@
           "name": "Self-contained builtin component folder",
           "state": "done",
           "evidence": "docs/logs/schnitzel/launcher-visible-32.log"
+        },
+        {
+          "name": "Shared version views and DirectDrawCreateEx",
+          "state": "done",
+          "evidence": "docs/logs/ddraw7/ddraw-i386.log",
+          "check": "ddraw-i386"
         },
         {
           "name": "32-bit SSE2 math with four-byte caller stack alignment",

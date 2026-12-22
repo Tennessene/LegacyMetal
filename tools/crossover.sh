@@ -149,7 +149,7 @@ run() {
             restored=" first=ff352c23 first=ff352c23 first=ff352c23"
             grep -q 'PASS pointer confined to the logical mode' "$base/$label.log"
             grep -q 'PASS exclusive fullscreen flips and window restoration' "$base/$label.log"
-            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=26) exit 1}' "$base/$label.log"
+            awk -v frame="$full" '/^fullscreen client / {size=$3} $1==frame && size {if ($3!=size) exit 1; n++} END {if(n!=23) exit 1}' "$base/$label.log"
             grep -q 'PASS cross-process loss, locked back buffer and foreground restoration' "$base/$label.log"
             grep -q 'PASS focus loss, blocked writes and restored indexed chain' "$base/$label.log"
         fi
@@ -161,8 +161,8 @@ run() {
         test "$edited" = "512 0 0 4 4 312 0 80 4 512 512"
         test "$(grep -c "^$full .*upload=1024$" "$base/$label.log")" = "$edits"
         test "$(grep -c "^$full .*upload=65024$" "$base/$label.log")" = 4
-        # Three version 7 flips: red, green and blue at 16 bits.
-        test "$(awk -v full="$full" '$1==full && $6=="upload=153600" {print $5}' "$base/$label.log" | paste -sd ' ' -)" = "first=ffff0000 first=ff00ff00 first=ff0000ff"
+        # Three version 7 flips: yellow, green and blue at 16 bits.
+        test "$(awk -v full="$full" '$1==full && $6=="upload=153600" {print $5}' "$base/$label.log" | paste -sd ' ' -)" = "first=ffffff00 first=ff00ff00 first=ff0000ff"
         grep -q 'PASS DirectDraw 7 fullscreen flips' "$base/$label.log"
         # Black palette, flip, four fades, one moved sprite, flip back to the GDI surface.
         local fade

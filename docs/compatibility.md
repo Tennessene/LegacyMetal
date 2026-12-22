@@ -297,3 +297,9 @@ The same StarCraft scene ran twice with the host showing at most one direct writ
 The game kept submitting 164 to 260 updates per second. It now uses a full processor core, 20.4 s over 20 s. DirectDraw calls take 0.3% of its time, so that load is the game's own loop. Work on host threads was not separated.
 
 The [native test](logs/skip/native.log) checks the limit, the delayed last picture, and reads, partial draws and flips that follow a waiting picture. The hidden, visible and activation suites passed on [x86](logs/skip/ddraw-i386.log) and [x64](logs/skip/ddraw-x86_64.log). They verify every picture and therefore do not skip. The [asynchronous run](logs/skip/async.log) does.
+
+## DirectDraw 4 and 7
+
+The probes create a version 7 device through DirectDrawCreateEx and check COM identity across five surface versions, version 2 descriptors, locks, keyed copies, DCs, duplicates, enumeration and flip chains. A 320×240 16-bit primary then flips three times through version 7. Visible runs verified 82 full presentations and 26 partial updates each on [x86](logs/ddraw7/ddraw-i386.log) and [x64](logs/ddraw7/ddraw-x86_64.log). Hidden, activation and [Schnitzel engine](logs/ddraw7/schnitzel-i386.log) runs passed. No game has used these versions yet.
+
+The same session found that a late timer could show an extra picture right after another one. The [native test](logs/ddraw7/native.log) failed in 3 of 12 repeats before the fix and in none of 60 after it.

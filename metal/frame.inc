@@ -522,6 +522,21 @@ static bool showWaiting() {
     return ok;
 }
 
+// The game can show a picture itself before a late timer runs. The waiting one is then
+// newer than the time this timer was set for, so wait again for its own refresh.
+static void startTimer(double delay) {
+    timerSet = true;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,int64_t(delay*NSEC_PER_SEC)),
+                   dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE,0),^{
+        std::lock_guard<std::mutex> hold(gate);
+        timerSet = false;
+        if (waiting.empty()) return;
+        double early = lastShown+refreshInterval()-CACurrentMediaTime();
+        if (early>0.0005) startTimer(early);
+        else @autoreleasepool { showWaiting(); }
+    });
+}
+
 // Returns true when the frame was kept for later.
 static bool keepForLater(const Frame *f) {
     if (f->op!=LM_BLIT) {
@@ -542,14 +557,6 @@ static bool keepForLater(const Frame *f) {
     }
     auto bytes = (const uint8_t *)f;
     waiting.assign(bytes,bytes+f->size);
-    if (!timerSet) {
-        timerSet = true;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,int64_t(delay*NSEC_PER_SEC)),
-                       dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE,0),^{
-            std::lock_guard<std::mutex> hold(gate);
-            timerSet = false;
-            @autoreleasepool { showWaiting(); }
-        });
-    }
+    if (!timerSet) startTimer(delay);
     return true;
 }

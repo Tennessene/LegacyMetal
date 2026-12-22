@@ -178,7 +178,7 @@ int test_fullscreen7(IDirectDraw *one) {
     DDSCAPS2 caps={.dwCaps=DDSCAPS_BACKBUFFER};
     OK(IDirectDrawSurface7_GetAttachedSurface(front,&caps,&back));
     OK(IDirectDrawSurface7_GetSurfaceDesc(back,&(DDSURFACEDESC2){.dwSize=sizeof(DDSURFACEDESC2)}));
-    static const WORD colors[]={0xf800,0x07e0,0x001f};
+    static const WORD colors[]={0xffe0,0x07e0,0x001f};
     static const DWORD flags[]={DDFLIP_WAIT,DDFLIP_NOVSYNC,DDFLIP_DONOTWAIT};
     for (int i=0;i<3;i++) {
         DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=colors[i]};

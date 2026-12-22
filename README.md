@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**16.75% weighted** · 63 of 278 required subtasks complete
+**16.85% weighted** · 64 of 279 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 15/28 | 53.6% |
-| 1. DirectDraw | 20% | 48/77 | 62.3% |
+| 1. DirectDraw | 20% | 49/78 | 62.8% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen
 
-Session 42 ran LegacyMetal on Schnitzel's engine. Schnitzel's launcher code started the StarCraft demo from a self-contained component folder, with nothing added to the game or prefix. The Schnitzel app still needs a per-game option.
+Session 43 added DirectDraw 4 and 7 with surface versions 2, 3, 4 and 7, verified by probes on CrossOver and Schnitzel's engine. StarCraft now runs through Schnitzel's own per-game option in WineD3D and D3DMetal Pfannen.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

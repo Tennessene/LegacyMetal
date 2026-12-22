@@ -329,7 +329,7 @@ static int skipTests() {
     unsigned shown=shownFrames-before;
     fprintf(stderr,"direct writes=301 shown=%u refreshes=%.1f\n",shown,refreshes);
     // The timer must have shown the last write without another call from the game.
-    if (!idle() || shown<3 || shown>refreshes+2) return 52;
+    if (!idle() || shown<3 || shown>refreshes+1) return 52;
     if (pixel()!=0xff5a5a5a) return 53;
     // A read, a partial draw and a reset each see the newest write at once.
     if (!send(1) || !send(2) || pixel()!=0xff020202) return 54;
