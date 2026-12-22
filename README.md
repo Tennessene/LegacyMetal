@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock
 
-Session 54 decided how Stage 2 starts: our own Direct3D 9 on the existing bridge, with a shader translator ported from mtld3d under its zlib license. No Direct3D code yet.
+Session 55 started Direct3D 9: a command stream between Windows and Metal that passes its native test, and a d3d9.dll that builds but has not run in Wine yet.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

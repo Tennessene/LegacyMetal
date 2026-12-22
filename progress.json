@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "session": "Session 54 decided how Stage 2 starts: our own Direct3D 9 on the existing bridge, with a shader translator ported from mtld3d under its zlib license. No Direct3D code yet.",
+  "session": "Session 55 started Direct3D 9: a command stream between Windows and Metal that passes its native test, and a d3d9.dll that builds but has not run in Wine yet.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T15:09:24+00:00"
+      "recorded": "2026-12-22T15:23:46+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T15:08:23+00:00"
+      "recorded": "2026-12-22T15:23:45+00:00"
     },
     "export": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T15:04:15+00:00"
+      "recorded": "2026-12-22T15:24:02+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,7 +56,7 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T15:04:12+00:00"
+      "recorded": "2026-12-22T15:23:59+00:00"
     },
     "stock-offscreen": {
       "status": "pass",

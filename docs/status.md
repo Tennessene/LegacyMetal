@@ -1,3 +1,10 @@
+# Session 55
+
+- Started Direct3D 9. The [command stream](../bridge/gpu.h) and its [Metal side](../metal/gpu.inc) work, checked by the native test. d3d9.dll builds for x86 and x64 with a device, surfaces, clears, copies, Reset and Present.
+- d3d9.dll has never been loaded in Wine. It has no probe yet, and no Stage 2 task is done.
+- `make test hosts`, `make crossover-offscreen` and `make schnitzel-offscreen` pass, so DirectDraw still works with the shared changes. The visible suites and stock Wine were not rerun.
+- Next, write the Direct3D 9 probe and its test script, then run it on the three engines.
+
 # Session 54
 
 - Decided to write our own Direct3D 9 and borrow from zlib and MIT projects. The [plan](direct3d9.md) names the sources and the first steps. No code yet.
