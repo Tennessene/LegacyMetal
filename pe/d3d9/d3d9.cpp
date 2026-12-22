@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <map>
+#include <memory>
 #include <new>
 #include <vector>
 extern "C" IMAGE_DOS_HEADER __ImageBase;
@@ -106,6 +108,12 @@ struct Child : Base {
     HRESULT WINAPI GetDevice(IDirect3DDevice9 **out) override;
 };
 
+// Where a resource comes from: new, one that another device made, or memory of the program.
+struct Origin {
+    uint32_t id=0;
+    void *memory=nullptr;
+    std::shared_ptr<std::vector<BYTE>> bytes;
+};
 struct SwapChain;
 struct Sampled;
 struct Surface : Child<Surface,Direct3DSurface9Stubs> {
@@ -118,11 +126,17 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     std::vector<BYTE> memory; // System memory pixels, or the copy that a lock hands out
     const bool kept; // The memory always holds the current pixels
     LONG pitch;
+    BYTE *const given=nullptr; // Memory of the program in place of our own
+    BYTE *base() { return given ? given : memory.data(); }
     RECT held{};
     bool locked=false, lockable, write=false;
+    void send(const RECT &); // From the memory here to the texture
+    bool fetch(const RECT &);
+    void dye(const PALETTEENTRY *);
+    void take(Surface *from); // All pixels of one like this
 
-    Surface(Device *,const Format *,const D3DSURFACE_DESC &,bool lockable);
-    Surface(Device *,Sampled *,const Format *,const D3DSURFACE_DESC &,uint32_t id,uint32_t level);
+    Surface(Device *,const Format *,const D3DSURFACE_DESC &,bool lockable,const Origin &from={});
+    Surface(Device *,Sampled *,const Format *,const D3DSURFACE_DESC &,uint32_t id,uint32_t level,void *memory);
     ~Surface();
     ULONG WINAPI AddRef() override;
     ULONG WINAPI Release() override;
@@ -136,7 +150,7 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     // Compressed formats are stored in blocks of four by four pixels.
     BYTE *at(LONG x,LONG y) {
         const LONG n=gpu_blocks(format->gpu) ? 4 : 1;
-        return memory.data()+y/n*pitch+x/n*LONG(gpu_pixel_bytes(format->gpu));
+        return base()+y/n*pitch+x/n*LONG(gpu_pixel_bytes(format->memory()));
     }
     bool aligned(const RECT &r) const {
         return !gpu_blocks(format->gpu) || (!(r.left%4) && !(r.top%4) && (!(r.right%4) || r.right==LONG(desc.Width)) &&
@@ -400,7 +414,7 @@ struct Direct3D : Direct3D9ExStubs {
         out->AlphaCmpCaps=255; // All eight comparisons
         out->SrcBlendCaps=out->DestBlendCaps=0x3fff; // Every classic factor and the blend factor color
         out->ShadeCaps=D3DPSHADECAPS_COLORGOURAUDRGB|D3DPSHADECAPS_SPECULARGOURAUDRGB|D3DPSHADECAPS_ALPHAGOURAUDBLEND;
-        out->TextureCaps=D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_PROJECTED|D3DPTEXTURECAPS_MIPMAP|D3DPTEXTURECAPS_CUBEMAP|
+        out->TextureCaps=D3DPTEXTURECAPS_ALPHAPALETTE|D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_PROJECTED|D3DPTEXTURECAPS_MIPMAP|D3DPTEXTURECAPS_CUBEMAP|
                          D3DPTEXTURECAPS_VOLUMEMAP|D3DPTEXTURECAPS_MIPCUBEMAP|D3DPTEXTURECAPS_MIPVOLUMEMAP;
         out->TextureFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MINFANISOTROPIC|D3DPTFILTERCAPS_MIPFPOINT|
                                D3DPTFILTERCAPS_MIPFLINEAR|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MAGFLINEAR;
@@ -747,14 +761,49 @@ struct Device : Direct3DDevice9ExStubs {
     }
 
     // Surfaces
+    // Settles where a resource comes from. New ones that are shared are noted by share() afterwards.
+    HRESULT origin(HANDLE *shared,D3DPOOL pool,bool single,const Shared &like,Origin &out) {
+        if (!shared) return D3D_OK;
+        if (!extended) return D3DERR_INVALIDCALL;
+        if (pool==D3DPOOL_SYSTEMMEM) {
+            if (!*shared || !single) return D3DERR_INVALIDCALL;
+            out.memory=*shared;
+            return D3D_OK;
+        }
+        if (pool!=D3DPOOL_DEFAULT || (like.usage & D3DUSAGE_DYNAMIC)) return D3DERR_INVALIDCALL;
+        if (!*shared) return D3D_OK;
+        for (auto &s : Shared::all) if (s.handle()==*shared) {
+            if (!s.like(like)) return D3DERR_INVALIDCALL;
+            s.uses++;
+            out.id=s.id;
+            out.bytes=s.bytes;
+            return D3D_OK;
+        }
+        missing("a shared handle of another program");
+        return D3DERR_INVALIDCALL;
+    }
+    void share(HANDLE *shared,D3DPOOL pool,Shared made,uint32_t id,std::shared_ptr<std::vector<BYTE>> bytes=nullptr) {
+        if (!shared || *shared || pool!=D3DPOOL_DEFAULT) return;
+        made.id=id;
+        made.uses=1;
+        made.bytes=std::move(bytes);
+        Shared::all.push_back(made);
+        *shared=made.handle();
+        host.flush(); // Another device may use it at once
+    }
     HRESULT make(D3DSURFACE_DESC desc,bool lockable,IDirect3DSurface9 **out,HANDLE *shared) {
         if (!out) return D3DERR_INVALIDCALL;
         *out=nullptr;
         auto format=findFormat(desc.Format);
         if (!format) missingFormat("surface",desc.Format);
-        if (shared || !format || ((desc.Usage & D3DUSAGE_RENDERTARGET) && !format->target) || !desc.Width || !desc.Height || desc.Width>LM_MAX_DIM || desc.Height>LM_MAX_DIM) return D3DERR_INVALIDCALL;
-        auto made=BORN(this,Surface,this,format,desc,lockable);
+        if (!format || (format->palette() && desc.Pool==D3DPOOL_DEFAULT) || ((desc.Usage & D3DUSAGE_RENDERTARGET) && !format->target) || !desc.Width || !desc.Height || desc.Width>LM_MAX_DIM || desc.Height>LM_MAX_DIM) return D3DERR_INVALIDCALL;
+        const Shared like{0,uint32_t(desc.Format),desc.Usage,desc.Width,desc.Height,1,1,uint32_t(desc.Type)|uint32_t(desc.MultiSampleType)<<8,0,nullptr};
+        Origin from;
+        const HRESULT hr=origin(shared,desc.Pool,true,like,from);
+        if (FAILED(hr)) return hr;
+        auto made=BORN(this,Surface,this,format,desc,lockable,from);
         if (!made) return E_OUTOFMEMORY;
+        share(shared,desc.Pool,like,made->id);
         made->AddRef();
         *out=made;
         return D3D_OK;
@@ -784,12 +833,15 @@ struct Device : Direct3DDevice9ExStubs {
     }
     HRESULT WINAPI UpdateSurface(IDirect3DSurface9 *from,const RECT *rect,IDirect3DSurface9 *to,const POINT *point) override {
         auto a=static_cast<Surface *>(from), b=static_cast<Surface *>(to);
-        if (!a || !b || a->desc.Pool!=D3DPOOL_SYSTEMMEM || !b->id || b->desc.MultiSampleType || a->format!=b->format || a->locked || b->locked) return D3DERR_INVALIDCALL;
+        if (!a || !b || a->desc.Pool!=D3DPOOL_SYSTEMMEM || !b->id || b->desc.MultiSampleType || b->format->depth || a->format!=b->format || a->locked || b->locked) return D3DERR_INVALIDCALL;
         const RECT r=rect ? *rect : a->bounds();
         RECT t={0,0,r.right-r.left,r.bottom-r.top};
         if (point) OffsetRect(&t,point->x,point->y);
         if (!a->contains(r) || !b->contains(t) || !a->aligned(r) || !b->aligned(t)) return D3DERR_INVALIDCALL;
-        host.upload(b->id,b->level,b->format->gpu,boxOf(t),a->at(r.left,r.top),a->pitch);
+        if (b->format->palette()) {
+            for (LONG y=0;y<t.bottom-t.top;y++) memcpy(b->at(t.left,t.top+y),a->at(r.left,r.top+y),(r.right-r.left)*gpu_pixel_bytes(b->format->memory()));
+            b->send(t);
+        } else host.upload(b->id,b->level,b->format->gpu,boxOf(t),a->at(r.left,r.top),a->pitch);
         return D3D_OK;
     }
     HRESULT WINAPI StretchRect(IDirect3DSurface9 *from,const RECT *fromRect,IDirect3DSurface9 *to,const RECT *toRect,
@@ -886,7 +938,7 @@ struct Device : Direct3DDevice9ExStubs {
         if (samples && quality) return D3DERR_INVALIDCALL;
         auto f=findFormat(format);
         if (!f || !f->depth) return D3DERR_INVALIDCALL;
-        return make({format,D3DRTYPE_SURFACE,D3DUSAGE_DEPTHSTENCIL,D3DPOOL_DEFAULT,samples,0,w,h},false,out,shared);
+        return make({format,D3DRTYPE_SURFACE,D3DUSAGE_DEPTHSTENCIL,D3DPOOL_DEFAULT,samples,0,w,h},f->locks && !samples,out,shared);
     }
     HRESULT WINAPI GetDepthStencilSurface(IDirect3DSurface9 **out) override {
         if (!out) return D3DERR_INVALIDCALL;
@@ -1013,17 +1065,25 @@ struct Device : Direct3DDevice9ExStubs {
     D3DCLIPSTATUS9 clipped{0,0xffffffff};
     HRESULT WINAPI SetClipStatus(const D3DCLIPSTATUS9 *s) override { if (!s) return D3DERR_INVALIDCALL; clipped=*s; return D3D_OK; }
     HRESULT WINAPI GetClipStatus(D3DCLIPSTATUS9 *out) override { if (!out) return D3DERR_INVALIDCALL; *out=clipped; return D3D_OK; }
-    // Palettes are kept, but no texture format here uses one.
-    std::vector<std::pair<UINT,std::vector<PALETTEENTRY>>> palettes;
+    struct Palette { std::vector<PALETTEENTRY> second; uint32_t version; };
+    std::map<UINT,Palette> palettes;
     UINT palette=0;
+    uint32_t paletteVersions=0;
+    void dye(Sampled *t) {
+        static const std::vector<PALETTEENTRY> white(256,PALETTEENTRY{255,255,255,255});
+        auto found=palettes.find(palette);
+        const uint32_t version=found==palettes.end() ? 0 : found->second.version;
+        if (t->dyed==version) return;
+        t->dye(found==palettes.end() ? white.data() : found->second.second.data());
+        t->dyed=version;
+    }
     HRESULT WINAPI SetPaletteEntries(UINT number,const PALETTEENTRY *from) override {
         if (!from || number>65535) return D3DERR_INVALIDCALL;
-        for (auto &p : palettes) if (p.first==number) { p.second.assign(from,from+256); return D3D_OK; }
-        palettes.push_back({number,std::vector<PALETTEENTRY>(from,from+256)});
+        palettes[number]={std::vector<PALETTEENTRY>(from,from+256),++paletteVersions};
         return D3D_OK;
     }
     HRESULT WINAPI GetPaletteEntries(UINT number,PALETTEENTRY *out) override {
-        if (out) for (auto &p : palettes) if (p.first==number) { std::copy(p.second.begin(),p.second.end(),out); return D3D_OK; }
+        if (out) for (auto &p : palettes) if (p.first==number) { std::copy(p.second.second.begin(),p.second.second.end(),out); return D3D_OK; }
         return D3DERR_INVALIDCALL;
     }
     HRESULT WINAPI SetCurrentTexturePalette(UINT number) override { if (number>65535) return D3DERR_INVALIDCALL; palette=number; return D3D_OK; }
@@ -1124,8 +1184,13 @@ template<class Derived,class Base> HRESULT WINAPI Child<Derived,Base>::GetDevice
     return D3D_OK;
 }
 
-Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool canLock)
-    : Child(owner), format(f), desc(d), kept(d.Pool!=D3DPOOL_DEFAULT), pitch(gpu_row(f->gpu,d.Width)), lockable(canLock) {
+// Memory of the program has no padding after its rows.
+static LONG tightRow(const Format *f,UINT width) { return LONG((gpu_blocks(f->gpu) ? (width+3)/4 : width)*gpu_pixel_bytes(f->memory())); }
+Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool canLock,const Origin &from)
+    : Child(owner), format(f), desc(d), kept(d.Pool!=D3DPOOL_DEFAULT), pitch(from.memory ? tightRow(f,d.Width) : gpu_row(f->memory(),d.Width)),
+      given(static_cast<BYTE *>(from.memory)), lockable(canLock) {
+    if (given) return;
+    if ((id=from.id)) return;
     if (!kept) {
         id=Host::newId();
         device->host.create(id,format->gpu,desc.Width,desc.Height,1,std::max(samplesOf(desc.MultiSampleType),1u));
@@ -1134,13 +1199,14 @@ Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool can
         if (f->depth) device->clearDepth(this,bounds(),f->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
     } else memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
 }
-Surface::Surface(Device *owner,Sampled *whole,const Format *f,const D3DSURFACE_DESC &d,uint32_t number,uint32_t which)
+Surface::Surface(Device *owner,Sampled *whole,const Format *f,const D3DSURFACE_DESC &d,uint32_t number,uint32_t which,void *memoryOfProgram)
     : Child(owner), format(f), desc(d), id(number), texture(whole), level(which),
-      kept(d.Pool!=D3DPOOL_DEFAULT || (d.Usage & D3DUSAGE_DYNAMIC)), pitch(gpu_row(f->gpu,d.Width)), lockable(kept) {
-    if (kept) memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
+      kept(d.Pool!=D3DPOOL_DEFAULT || (d.Usage & D3DUSAGE_DYNAMIC) || f->palette()), pitch(memoryOfProgram ? tightRow(f,d.Width) : gpu_row(f->memory(),d.Width)),
+      given(static_cast<BYTE *>(memoryOfProgram)), lockable(d.Pool!=D3DPOOL_DEFAULT || (d.Usage & D3DUSAGE_DYNAMIC)) {
+    if (kept && !given) memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
 }
 Surface::~Surface() {
-    if (id && !texture) device->host.destroy(id);
+    if (id && !texture && Shared::drop(id)) device->host.destroy(id);
 }
 ULONG WINAPI Surface::AddRef() { return texture ? texture->com()->AddRef() : Child::AddRef(); }
 ULONG WINAPI Surface::Release() { return texture ? texture->com()->Release() : Child::Release(); }
@@ -1150,6 +1216,53 @@ HRESULT WINAPI Surface::GetContainer(REFIID wanted,void **out) {
     if (!out) return D3DERR_INVALIDCALL;
     return texture ? texture->com()->QueryInterface(wanted,out) : container ? container->QueryInterface(wanted,out) : device->QueryInterface(wanted,out);
 }
+// Depth is a float on the Metal side. Programs see the numbers of their format.
+void Surface::send(const RECT &r) {
+    if (format->palette()) { texture->dyed=~0u; return; } // The next draw converts it
+    if (!format->depth || !format->stored) return device->host.upload(id,level,format->gpu,boxOf(r),at(r.left,r.top),pitch);
+    const LONG w=r.right-r.left, h=r.bottom-r.top;
+    std::vector<float> rows(size_t(w)*h);
+    for (LONG y=0;y<h;y++) for (LONG x=0;x<w;x++) {
+        const BYTE *p=at(r.left+x,r.top+y);
+        rows[y*w+x]=format->stored==GPU_D16 ? float(*reinterpret_cast<const WORD *>(p))/65535 : float(*reinterpret_cast<const DWORD *>(p)/4294967295.0);
+    }
+    device->host.upload(id,level,GPU_DEPTH,boxOf(r),reinterpret_cast<BYTE *>(rows.data()),w*4);
+}
+bool Surface::fetch(const RECT &r) {
+    if (!format->depth || !format->stored) return device->host.read(id,level,format->gpu,boxOf(r),at(r.left,r.top),pitch);
+    const LONG w=r.right-r.left, h=r.bottom-r.top;
+    std::vector<float> rows(size_t(w)*h);
+    if (!device->host.read(id,level,GPU_DEPTH,boxOf(r),reinterpret_cast<BYTE *>(rows.data()),w*4)) return false;
+    for (LONG y=0;y<h;y++) for (LONG x=0;x<w;x++) {
+        BYTE *p=at(r.left+x,r.top+y);
+        const double z=std::min(std::max(rows[y*w+x],0.f),1.f);
+        if (format->stored==GPU_D16) *reinterpret_cast<WORD *>(p)=WORD(z*65535+0.5);
+        else *reinterpret_cast<DWORD *>(p)=DWORD(z*4294967295.0+0.5);
+    }
+    return true;
+}
+static void dyeRows(const Format *format,const PALETTEENTRY *colors,const BYTE *from,LONG pitch,UINT w,UINT h,std::vector<DWORD> &out) {
+    out.resize(size_t(w)*h);
+    const bool alpha=format->stored==GPU_A8P8;
+    for (UINT y=0;y<h;y++) for (UINT x=0;x<w;x++) {
+        const BYTE *p=from+LONG(y)*pitch+x*(alpha ? 2 : 1);
+        const PALETTEENTRY &c=colors[p[0]];
+        out[size_t(y)*w+x]=DWORD(alpha ? p[1] : c.peFlags)<<24|DWORD(c.peRed)<<16|DWORD(c.peGreen)<<8|c.peBlue;
+    }
+}
+void Surface::dye(const PALETTEENTRY *colors) {
+    std::vector<DWORD> out;
+    dyeRows(format,colors,base(),pitch,desc.Width,desc.Height,out);
+    device->host.upload(id,level,GPU_BGRA8,boxOf(bounds()),reinterpret_cast<BYTE *>(out.data()),desc.Width*4);
+}
+void Surface::take(Surface *s) {
+    if (kept) {
+        const LONG size=std::min(pitch,s->pitch);
+        for (UINT y=0;y<gpu_rows(format->gpu,desc.Height);y++) memcpy(base()+LONG(y)*pitch,s->base()+LONG(y)*s->pitch,size);
+    }
+    if (format->palette()) send(bounds());
+    else device->host.upload(id,level,format->gpu,boxOf(bounds()),s->at(0,0),s->pitch);
+}
 HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flags) {
     if (!out) return D3DERR_INVALIDCALL;
     *out={};
@@ -1158,7 +1271,7 @@ HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flag
     if (!kept) {
         memory.resize(pitch*gpu_rows(format->gpu,desc.Height));
         // Plain surfaces in formats that cannot be drawn into are never read by the GPU side.
-        if (format->target && !device->host.read(id,level,format->gpu,boxOf(r),at(r.left,r.top),pitch)) return D3DERR_DRIVERINTERNALERROR;
+        if ((format->target || format->depth) && !fetch(r)) return D3DERR_DRIVERINTERNALERROR;
     }
     held=r;
     write=!(flags & D3DLOCK_READONLY);
@@ -1170,7 +1283,7 @@ HRESULT WINAPI Surface::UnlockRect() {
     if (!locked) return D3DERR_INVALIDCALL;
     locked=false;
     if (texture && write) texture->stale=texture->automatic();
-    if (id && write) device->host.upload(id,level,format->gpu,boxOf(held),at(held.left,held.top),pitch);
+    if (id && write) send(held);
     if (!kept) std::vector<BYTE>().swap(memory);
     return D3D_OK;
 }

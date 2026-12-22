@@ -5,47 +5,50 @@ static UINT allLevels(UINT size) {
     while (size>>n) n++;
     return n;
 }
-static uint32_t startTexture(Host &host,D3DPOOL pool,const Format *format,UINT w,UINT h,UINT levels,uint32_t kind,UINT depth) {
+static uint32_t startTexture(Host &host,D3DPOOL pool,const Format *format,UINT w,UINT h,UINT levels,uint32_t kind,UINT depth,const Origin &from) {
+    if (from.id) return from.id;
     if (pool==D3DPOOL_SYSTEMMEM || pool==D3DPOOL_SCRATCH) return 0;
     const uint32_t id=Host::newId();
     auto c=host.add<GpuCreate>(GPU_CREATE);
     c->id=id; c->format=format->gpu; c->width=w; c->height=h; c->levels=levels; c->kind=kind; c->depth=depth; c->samples=1;
     return id;
 }
-template<class T> static void fillTexture(T *t,Host &host,const Format *format,const D3DSURFACE_DESC &top,UINT count) {
+template<class T> static void fillTexture(T *t,Host &host,const Format *format,const D3DSURFACE_DESC &top,UINT count,const Origin &from) {
     t->levels=count;
+    t->palette=format->palette();
     const UINT real=t->automatic() ? allLevels(std::max(top.Width,top.Height)) : count;
-    t->id=startTexture(host,top.Pool,format,top.Width,top.Height,real,format->depth && !format->raw ? uint32_t(GPU_SHADOW) : T::kind,1);
+    t->id=startTexture(host,top.Pool,format,top.Width,top.Height,real,format->depth && !format->raw ? uint32_t(GPU_SHADOW) : T::kind,1,from);
     for (uint32_t face=0;face<T::faces;face++) for (UINT i=0;i<count;i++) {
         D3DSURFACE_DESC d=top;
         d.Width=std::max(top.Width>>i,1u);
         d.Height=std::max(top.Height>>i,1u);
-        t->surfaces.push_back(BORN(t->device,Surface,t->device,t,format,d,t->id,face<<8|i));
+        t->surfaces.push_back(BORN(t->device,Surface,t->device,t,format,d,t->id,face<<8|i,from.memory));
     }
 }
-Texture::Texture(Device *owner,const Format *format,const D3DSURFACE_DESC &top,UINT count) : TextureOf(owner,top) {
-    fillTexture(this,owner->host,format,top,count);
+Texture::Texture(Device *owner,const Format *format,const D3DSURFACE_DESC &top,UINT count,const Origin &from) : TextureOf(owner,top) {
+    fillTexture(this,owner->host,format,top,count,from);
 }
 Texture::~Texture() {
     for (auto s : surfaces) delete s;
-    if (id) device->host.destroy(id);
+    if (id && Shared::drop(id)) device->host.destroy(id);
 }
-CubeTexture::CubeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &top,UINT count) : TextureOf(owner,top) {
-    fillTexture(this,owner->host,format,top,count);
+CubeTexture::CubeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &top,UINT count,const Origin &from) : TextureOf(owner,top) {
+    fillTexture(this,owner->host,format,top,count,from);
 }
 CubeTexture::~CubeTexture() {
     for (auto s : surfaces) delete s;
-    if (id) device->host.destroy(id);
+    if (id && Shared::drop(id)) device->host.destroy(id);
 }
-VolumeTexture::VolumeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &top,UINT depth,UINT count) : TextureOf(owner,top) {
+VolumeTexture::VolumeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &top,UINT depth,UINT count,const Origin &from) : TextureOf(owner,top) {
     levels=count;
-    id=startTexture(owner->host,pool,format,top.Width,top.Height,count,GPU_VOLUME,depth);
+    palette=format->palette();
+    id=startTexture(owner->host,pool,format,top.Width,top.Height,count,GPU_VOLUME,depth,from);
     for (UINT i=0;i<count;i++)
         volumes.push_back(BORN(device,Volume,this,format,{top.Format,D3DRTYPE_VOLUME,top.Usage,pool,std::max(top.Width>>i,1u),std::max(top.Height>>i,1u),std::max(depth>>i,1u)},i));
 }
 VolumeTexture::~VolumeTexture() {
     for (auto v : volumes) delete v;
-    if (id) device->host.destroy(id);
+    if (id && Shared::drop(id)) device->host.destroy(id);
 }
 ULONG WINAPI Volume::AddRef() { return texture->AddRef(); }
 ULONG WINAPI Volume::Release() { return texture->Release(); }
@@ -61,7 +64,7 @@ HRESULT WINAPI Volume::LockBox(D3DLOCKED_BOX *out,const D3DBOX *box,DWORD flags)
     held=b;
     locked=true;
     write=!(flags & D3DLOCK_READONLY);
-    *out={INT(row),INT(slice),memory.data()+b.Front*slice+b.Top/n*row+b.Left/n*gpu_pixel_bytes(format->gpu)};
+    *out={INT(row),INT(slice),memory.data()+b.Front*slice+b.Top/n*row+b.Left/n*gpu_pixel_bytes(format->memory())};
     return D3D_OK;
 }
 HRESULT WINAPI Volume::UnlockBox() {
@@ -70,20 +73,29 @@ HRESULT WINAPI Volume::UnlockBox() {
     if (write) send(held);
     return D3D_OK;
 }
+void Volume::dye(const PALETTEENTRY *colors) {
+    std::vector<DWORD> out;
+    for (UINT z=0;z<desc.Depth;z++) {
+        dyeRows(format,colors,memory.data()+z*slice,row,desc.Width,desc.Height,out);
+        texture->device->host.upload(texture->id,z<<8|level,GPU_BGRA8,{0,0,desc.Width,desc.Height},reinterpret_cast<BYTE *>(out.data()),desc.Width*4);
+    }
+}
 void Volume::send(const D3DBOX &b) {
     if (!texture->id) return;
+    if (format->palette()) { texture->dyed=~0u; return; }
     const UINT n=gpu_blocks(format->gpu) ? 4 : 1;
     for (UINT z=b.Front;z<b.Back;z++)
         texture->device->host.upload(texture->id,z<<8|level,format->gpu,{b.Left,b.Top,b.Right-b.Left,b.Bottom-b.Top},
                                      memory.data()+z*slice+b.Top/n*row+b.Left/n*gpu_pixel_bytes(format->gpu),row);
 }
-template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::Memory(Device *owner,const Desc &d)
-    : Child<Derived,Base>(owner), desc(d), id(Host::newId()), bytes(d.Size) {
+template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::Memory(Device *owner,const Desc &d,const Origin &from)
+    : Child<Derived,Base>(owner), desc(d), id(from.id ? from.id : Host::newId()), store(from.bytes ? from.bytes : std::make_shared<std::vector<BYTE>>(d.Size)), bytes(*store) {
+    if (from.id) return;
     auto made=owner->host.template add<GpuBuffer>(GPU_BUFFER);
     made->id=id;
     made->size=d.Size;
 }
-template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::~Memory() { this->device->host.destroy(id); }
+template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::~Memory() { if (Shared::drop(id)) this->device->host.destroy(id); }
 template<class Derived,class Base,class Desc> HRESULT WINAPI Memory<Derived,Base,Desc>::Unlock() {
     if (!locks) return D3D_OK; // Windows allows it for buffers
     if (!--locks && from<to) {
@@ -221,12 +233,12 @@ static bool goodPool(D3DPOOL pool,DWORD usage) {
     return DWORD(pool)<=D3DPOOL_SCRATCH && !(pool==D3DPOOL_MANAGED && (usage & (D3DUSAGE_DYNAMIC|D3DUSAGE_RENDERTARGET)));
 }
 // Checks what all kinds share and settles the number of levels.
-static const Format *textureFormat(UINT size,UINT least,UINT &count,DWORD usage,D3DFORMAT name,D3DPOOL pool,HANDLE *shared) {
+static const Format *textureFormat(UINT size,UINT least,UINT &count,DWORD usage,D3DFORMAT name,D3DPOOL pool) {
     auto format=findFormat(name);
     if (!format) missingFormat("texture",name);
     if (!format || !least || size>LM_MAX_DIM) return nullptr;
     // A depth texture has one level and only the graphics card writes it.
-    if (format->depth) return usage==D3DUSAGE_DEPTHSTENCIL && pool==D3DPOOL_DEFAULT && !shared && (count=count ? count : 1)==1 ? format : nullptr;
+    if (format->depth) return usage==D3DUSAGE_DEPTHSTENCIL && pool==D3DPOOL_DEFAULT && (count=count ? count : 1)==1 ? format : nullptr;
     const UINT full=allLevels(size);
     if (usage & D3DUSAGE_AUTOGENMIPMAP) {
         // The program sees one level. Formats that cannot be drawn into really have only one.
@@ -235,7 +247,7 @@ static const Format *textureFormat(UINT size,UINT least,UINT &count,DWORD usage,
     }
     if (!count) count=full;
     const bool target=usage & D3DUSAGE_RENDERTARGET;
-    if (shared || count>full || !goodPool(pool,usage) || (target && (!format->target || pool!=D3DPOOL_DEFAULT)) ||
+    if (count>full || !goodPool(pool,usage) || (target && (!format->target || pool!=D3DPOOL_DEFAULT)) ||
         (usage & ~(D3DUSAGE_RENDERTARGET|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP))) return nullptr;
     return format;
 }
@@ -244,12 +256,17 @@ HRESULT WINAPI Device::CreateTexture(UINT w,UINT h,UINT count,DWORD usage,D3DFOR
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
     if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
-    auto format=textureFormat(std::max(w,h),std::min(w,h),count,usage,name,pool,shared);
+    auto format=textureFormat(std::max(w,h),std::min(w,h),count,usage,name,pool);
     if (!format || (gpu_blocks(format->gpu) && (w%4 || h%4))) return D3DERR_INVALIDCALL;
-    auto made=BORN(this,Texture,this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,w,h},count);
+    const Shared like{0,uint32_t(name),usage,w,h,1,count,D3DRTYPE_TEXTURE,0,nullptr};
+    Origin from;
+    const HRESULT hr=origin(shared,pool,count==1 && true,like,from);
+    if (FAILED(hr)) return hr;
+    auto made=BORN(this,Texture,this,format,D3DSURFACE_DESC{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,w,h},count,from);
     if (!made) return E_OUTOFMEMORY;
-    if (usage & D3DUSAGE_RENDERTARGET) for (auto s : made->surfaces) clear(s,s->bounds(),0);
-    if (format->depth) clearDepth(made->surfaces[0],made->surfaces[0]->bounds(),format->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
+    share(shared,pool,like,made->id);
+    if ((usage & D3DUSAGE_RENDERTARGET) && !from.id) for (auto s : made->surfaces) clear(s,s->bounds(),0);
+    if (format->depth && !from.id) clearDepth(made->surfaces[0],made->surfaces[0]->bounds(),format->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
     made->AddRef();
     *out=made;
     return D3D_OK;
@@ -258,12 +275,17 @@ HRESULT WINAPI Device::CreateCubeTexture(UINT size,UINT count,DWORD usage,D3DFOR
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
     if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
-    auto format=textureFormat(size,size,count,usage,name,pool,shared);
+    auto format=textureFormat(size,size,count,usage,name,pool);
     if (!format || (gpu_blocks(format->gpu) && size%4)) return D3DERR_INVALIDCALL;
     if (format->depth) return D3DERR_INVALIDCALL;
-    auto made=BORN(this,CubeTexture,this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,size,size},count);
+    const Shared like{0,uint32_t(name),usage,size,size,1,count,D3DRTYPE_CUBETEXTURE,0,nullptr};
+    Origin from;
+    const HRESULT hr=origin(shared,pool,count==1 && false,like,from);
+    if (FAILED(hr)) return hr;
+    auto made=BORN(this,CubeTexture,this,format,D3DSURFACE_DESC{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,size,size},count,from);
     if (!made) return E_OUTOFMEMORY;
-    if (usage & D3DUSAGE_RENDERTARGET) for (auto s : made->surfaces) clear(s,s->bounds(),0);
+    share(shared,pool,like,made->id);
+    if ((usage & D3DUSAGE_RENDERTARGET) && !from.id) for (auto s : made->surfaces) clear(s,s->bounds(),0);
     made->AddRef();
     *out=made;
     return D3D_OK;
@@ -272,24 +294,28 @@ HRESULT WINAPI Device::CreateVolumeTexture(UINT w,UINT h,UINT depth,UINT count,D
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
     if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
-    auto format=textureFormat(std::max({w,h,depth}),std::min({w,h,depth}),count,usage,name,pool,shared);
+    auto format=textureFormat(std::max({w,h,depth}),std::min({w,h,depth}),count,usage,name,pool);
     if (!format || format->depth || depth>2048 || w>2048 || h>2048 || (usage & ~D3DUSAGE_DYNAMIC) || (gpu_blocks(format->gpu) && (w%4 || h%4))) return D3DERR_INVALIDCALL;
-    auto made=BORN(this,VolumeTexture,this,format,{name,D3DRTYPE_SURFACE,usage,pool,D3DMULTISAMPLE_NONE,0,w,h},depth,count);
+    const Shared like{0,uint32_t(name),usage,w,h,depth,count,D3DRTYPE_VOLUMETEXTURE,0,nullptr};
+    Origin from;
+    const HRESULT hr=origin(shared,pool,count==1 && false,like,from);
+    if (FAILED(hr)) return hr;
+    auto made=BORN(this,VolumeTexture,this,format,D3DSURFACE_DESC{name,D3DRTYPE_SURFACE,usage,pool,D3DMULTISAMPLE_NONE,0,w,h},depth,count,from);
     if (!made) return E_OUTOFMEMORY;
+    share(shared,pool,like,made->id);
     made->AddRef();
     *out=made;
     return D3D_OK;
 }
 // The source may have larger levels that the target leaves out.
-template<class T> static HRESULT updateSurfaces(Host &host,T *a,T *b) {
+template<class T> static HRESULT updateSurfaces(T *a,T *b) {
     size_t skip=0;
     auto &first=b->surfaces[0]->desc;
     while (skip<a->levels && (a->surfaces[skip]->desc.Width!=first.Width || a->surfaces[skip]->desc.Height!=first.Height)) skip++;
     if (a->surfaces[0]->format!=b->surfaces[0]->format || a->levels<skip+b->levels) return D3DERR_INVALIDCALL;
     for (size_t face=0;face<T::faces;face++) for (size_t i=0;i<b->levels;i++) {
         auto s=a->surfaces[face*a->levels+skip+i], t=b->surfaces[face*b->levels+i];
-        host.upload(b->id,t->level,s->format->gpu,boxOf(s->bounds()),s->at(0,0),s->pitch);
-        if (t->kept) t->memory=s->memory;
+        t->take(s);
     }
     b->stale=b->automatic();
     return D3D_OK;
@@ -297,8 +323,8 @@ template<class T> static HRESULT updateSurfaces(Host &host,T *a,T *b) {
 HRESULT WINAPI Device::UpdateTexture(IDirect3DBaseTexture9 *from,IDirect3DBaseTexture9 *to) {
     auto a=sampledOf(from), b=sampledOf(to);
     if (!a || !b || a->pool!=D3DPOOL_SYSTEMMEM || b->pool!=D3DPOOL_DEFAULT || from->GetType()!=to->GetType()) return D3DERR_INVALIDCALL;
-    if (from->GetType()==D3DRTYPE_TEXTURE) return updateSurfaces(host,static_cast<Texture *>(from),static_cast<Texture *>(to));
-    if (from->GetType()==D3DRTYPE_CUBETEXTURE) return updateSurfaces(host,static_cast<CubeTexture *>(from),static_cast<CubeTexture *>(to));
+    if (from->GetType()==D3DRTYPE_TEXTURE) return updateSurfaces(static_cast<Texture *>(from),static_cast<Texture *>(to));
+    if (from->GetType()==D3DRTYPE_CUBETEXTURE) return updateSurfaces(static_cast<CubeTexture *>(from),static_cast<CubeTexture *>(to));
     auto v=static_cast<VolumeTexture *>(from), w=static_cast<VolumeTexture *>(to);
     if (v->levels!=w->levels || v->volumes[0]->memory.size()!=w->volumes[0]->memory.size() || v->volumes[0]->format!=w->volumes[0]->format)
         return D3DERR_INVALIDCALL;
@@ -313,9 +339,14 @@ HRESULT WINAPI Device::CreateVertexBuffer(UINT size,DWORD usage,DWORD fvf,D3DPOO
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
     if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
-    if (shared || !size || size>LM_GPU_MAX_BATCH/2 || !goodPool(pool,usage) || pool==D3DPOOL_SCRATCH) return D3DERR_INVALIDCALL;
-    auto made=BORN(this,VertexBuffer,this,{D3DFMT_VERTEXDATA,D3DRTYPE_VERTEXBUFFER,usage,pool,size,fvf});
+    if (!size || size>LM_GPU_MAX_BATCH/2 || !goodPool(pool,usage) || pool==D3DPOOL_SCRATCH) return D3DERR_INVALIDCALL;
+    const Shared like{0,fvf,usage,size,1,1,1,D3DRTYPE_VERTEXBUFFER,0,nullptr};
+    Origin from;
+    const HRESULT hr=shared && pool!=D3DPOOL_DEFAULT ? D3DERR_INVALIDCALL : origin(shared,pool,true,like,from);
+    if (FAILED(hr)) return hr;
+    auto made=BORN(this,VertexBuffer,this,D3DVERTEXBUFFER_DESC{D3DFMT_VERTEXDATA,D3DRTYPE_VERTEXBUFFER,usage,pool,size,fvf},from);
     if (!made) return E_OUTOFMEMORY;
+    share(shared,pool,like,made->id,made->store);
     made->AddRef();
     *out=made;
     return D3D_OK;
@@ -324,10 +355,15 @@ HRESULT WINAPI Device::CreateIndexBuffer(UINT size,DWORD usage,D3DFORMAT format,
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
     if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
-    if (shared || !size || size>LM_GPU_MAX_BATCH/2 || !goodPool(pool,usage) || pool==D3DPOOL_SCRATCH ||
+    if (!size || size>LM_GPU_MAX_BATCH/2 || !goodPool(pool,usage) || pool==D3DPOOL_SCRATCH ||
         (format!=D3DFMT_INDEX16 && format!=D3DFMT_INDEX32)) return D3DERR_INVALIDCALL;
-    auto made=BORN(this,IndexBuffer,this,{format,D3DRTYPE_INDEXBUFFER,usage,pool,size});
+    const Shared like{0,uint32_t(format),usage,size,1,1,1,D3DRTYPE_INDEXBUFFER,0,nullptr};
+    Origin from;
+    const HRESULT hr=shared && pool!=D3DPOOL_DEFAULT ? D3DERR_INVALIDCALL : origin(shared,pool,true,like,from);
+    if (FAILED(hr)) return hr;
+    auto made=BORN(this,IndexBuffer,this,D3DINDEXBUFFER_DESC{format,D3DRTYPE_INDEXBUFFER,usage,pool,size},from);
     if (!made) return E_OUTOFMEMORY;
+    share(shared,pool,like,made->id,made->store);
     made->AddRef();
     *out=made;
     return D3D_OK;
@@ -773,6 +809,7 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
             host.add<GpuMips>(GPU_MIPS)->id=t->id;
             t->stale=false;
         }
+        if (t && t->palette) dye(t);
         const auto &p=drawing.samplers[i];
         const DWORD border=p[D3DSAMP_BORDERCOLOR];
         auto filter=[](DWORD f) { return f>D3DTEXF_ANISOTROPIC ? DWORD(D3DTEXF_LINEAR) : f; };

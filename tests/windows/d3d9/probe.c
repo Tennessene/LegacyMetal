@@ -611,6 +611,7 @@ static IDirect3D9 *device_parent;
 #include "shadow.h"
 #include "rest.h"
 #include "rare.h"
+#include "keep.h"
 #include "more.h"
 #include "ex.h"
 

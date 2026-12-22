@@ -14,6 +14,7 @@ enum { GPU_BGRA8=1, GPU_BGRX8, GPU_B5G6R5, GPU_BGR5A1, GPU_BGR5X1, GPU_BGR10A2,
        GPU_RGBA8, GPU_RGBX8, GPU_RG16, GPU_RGBA16, GPU_R16F, GPU_RG16F, GPU_RGBA16F, GPU_R32F, GPU_RG32F, GPU_RGBA32F, // The last color to draw into
        GPU_DEPTH, GPU_DEPTH_STENCIL,
        GPU_BGRA4, GPU_BGRX4, GPU_A8, GPU_L8, GPU_LA8, GPU_L16, GPU_RG8S, GPU_RGBA8S, GPU_RG16S, GPU_RGB10A2,
+       GPU_P8, GPU_A8P8, GPU_D16, GPU_D32, // Only in the memory of the program. They are converted on the way.
        GPU_BC1, GPU_BC2, GPU_BC3, GPU_BC4, GPU_BC5, GPU_FORMAT_END };
 enum { GPU_DISCARD=1, GPU_APPEND=2 }; // GpuWrite. Nothing is needed any more, or nothing in use is touched.
 enum { GPU_LINEAR=1, GPU_OPAQUE=2 }; // GpuCopy flags. Opaque sources read as alpha one.
@@ -144,10 +145,10 @@ static inline int gpu_blocks(uint32_t format) { return format>=GPU_BC1; }
 static inline uint32_t gpu_pixel_bytes(uint32_t format) {
     switch (format) {
         case GPU_BGRA8: case GPU_BGRX8: case GPU_BGR10A2: case GPU_RGBA8: case GPU_RGBX8: case GPU_RG16: case GPU_RG16F: case GPU_R32F:
-        case GPU_DEPTH: case GPU_DEPTH_STENCIL: case GPU_RGBA8S: case GPU_RG16S: case GPU_RGB10A2: return 4;
+        case GPU_DEPTH: case GPU_DEPTH_STENCIL: case GPU_RGBA8S: case GPU_RG16S: case GPU_RGB10A2: case GPU_D32: return 4;
         case GPU_RGBA16: case GPU_RGBA16F: case GPU_RG32F: return 8;
         case GPU_RGBA32F: return 16;
-        case GPU_A8: case GPU_L8: return 1;
+        case GPU_A8: case GPU_L8: case GPU_P8: return 1;
         case GPU_BC1: case GPU_BC4: return 8;
         case GPU_BC2: case GPU_BC3: case GPU_BC5: return 16;
         default: return 2;

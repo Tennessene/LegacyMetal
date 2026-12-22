@@ -6,6 +6,10 @@ struct Format {
     uint32_t gpu;
     bool opaque, display, target, depth=false; // Usable for the display mode, for drawing into and as a depth buffer
     bool raw=false; // A depth texture that gives its values instead of comparing them
+    uint32_t stored=0; // How the program sees it, when that differs
+    bool locks=false; // A depth buffer that can be locked
+    constexpr uint32_t memory() const { return stored ? stored : gpu; }
+    constexpr bool palette() const { return stored==GPU_P8 || stored==GPU_A8P8; }
 };
 static constexpr Format formats[]={
     {D3DFMT_X8R8G8B8,GPU_BGRX8,true,true,true},
@@ -31,6 +35,12 @@ static constexpr Format formats[]={
     {D3DFMT_D24S8,GPU_DEPTH_STENCIL,false,false,false,true},
     {D3DFMT_D24X4S4,GPU_DEPTH_STENCIL,false,false,false,true},
     {D3DFMT_D24FS8,GPU_DEPTH_STENCIL,false,false,false,true},
+    {D3DFMT_D16_LOCKABLE,GPU_DEPTH,false,false,false,true,false,GPU_D16,true},
+    {D3DFMT_D32F_LOCKABLE,GPU_DEPTH,false,false,false,true,false,0,true},
+    {D3DFMT_D32_LOCKABLE,GPU_DEPTH,false,false,false,true,false,GPU_D32,true},
+    // Metal has no palettes. A draw gets the colors of the palette that is chosen then.
+    {D3DFMT_P8,GPU_BGRA8,false,false,false,false,false,GPU_P8},
+    {D3DFMT_A8P8,GPU_BGRA8,false,false,false,false,false,GPU_A8P8},
     // Names that card makers added, which games ask for by their four letters.
     {D3DFORMAT(MAKEFOURCC('I','N','T','Z')),GPU_DEPTH_STENCIL,false,false,false,true,true},
     {D3DFORMAT(MAKEFOURCC('D','F','2','4')),GPU_DEPTH,false,false,false,true,true},

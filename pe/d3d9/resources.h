@@ -1,5 +1,26 @@
 #pragma once
 
+// Resources that several devices of this program use at once, by the handle that the first one got. Other
+// programs cannot open them.
+struct Shared {
+    uint32_t id, format, usage, width, height, depth, levels, kind;
+    LONG uses;
+    std::shared_ptr<std::vector<BYTE>> bytes; // For buffers
+    HANDLE handle() const { return HANDLE(uintptr_t(0x40000002u|id<<2)); }
+    bool like(const Shared &o) const {
+        return format==o.format && usage==o.usage && width==o.width && height==o.height && depth==o.depth && levels==o.levels && kind==o.kind;
+    }
+    inline static std::vector<Shared> all;
+    static Shared *find(uint32_t id) { for (auto &s : all) if (s.id==id) return &s; return nullptr; }
+    // True when the last user is gone.
+    static bool drop(uint32_t id) {
+        auto s=find(id);
+        if (!s) return true;
+        if (--s->uses) return false;
+        all.erase(all.begin()+(s-all.data()));
+        return true;
+    }
+};
 // What draws need to know of a texture, whatever its kind.
 struct Sampled {
     uint32_t id=0;
@@ -7,6 +28,9 @@ struct Sampled {
     const DWORD usage;
     const D3DPOOL pool;
     bool stale=false; // Automatic levels have to be made again
+    bool palette=false; // Its pixels are numbers of colors
+    uint32_t dyed=~0u; // The version of the palette that the texture was made with
+    virtual void dye(const PALETTEENTRY *)=0;
     Sampled(const D3DSURFACE_DESC &d) : usage(d.Usage), pool(d.Pool) {}
     virtual ~Sampled() {}
     virtual void use()=0;
@@ -52,7 +76,8 @@ struct Texture : TextureOf<Texture,Direct3DTexture9Stubs,IDirect3DTexture9,D3DRT
     static constexpr uint32_t kind=GPU_FLAT_TEXTURE, faces=1;
     static REFIID iid() { return IID_IDirect3DTexture9; }
     std::vector<Surface *> surfaces;
-    Texture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT count);
+    void dye(const PALETTEENTRY *p) override { for (auto s : surfaces) s->dye(p); }
+    Texture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT count,const Origin &);
     ~Texture();
     Surface *at(UINT level) { return level<levels ? surfaces[level] : nullptr; }
     HRESULT WINAPI GetLevelDesc(UINT level,D3DSURFACE_DESC *out) override { return at(level) ? at(level)->GetDesc(out) : D3DERR_INVALIDCALL; }
@@ -71,7 +96,8 @@ struct CubeTexture : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDirect3DCu
     static constexpr uint32_t kind=GPU_CUBE, faces=6;
     static REFIID iid() { return IID_IDirect3DCubeTexture9; }
     std::vector<Surface *> surfaces;
-    CubeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT count);
+    void dye(const PALETTEENTRY *p) override { for (auto s : surfaces) s->dye(p); }
+    CubeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT count,const Origin &);
     ~CubeTexture();
     Surface *at(DWORD face,UINT level) { return face<6 && level<levels ? surfaces[face*levels+level] : nullptr; }
     HRESULT WINAPI GetLevelDesc(UINT level,D3DSURFACE_DESC *out) override { return at(0,level) ? at(0,level)->GetDesc(out) : D3DERR_INVALIDCALL; }
@@ -99,7 +125,7 @@ struct Volume : Direct3DVolume9Stubs {
     D3DBOX held{};
     bool locked=false, write=false;
     Volume(VolumeTexture *owner,const Format *f,const D3DVOLUME_DESC &d,uint32_t n)
-        : texture(owner), format(f), desc(d), level(n), row(gpu_row(f->gpu,d.Width)), slice(row*gpu_rows(f->gpu,d.Height)), memory(slice*d.Depth) {}
+        : texture(owner), format(f), desc(d), level(n), row(gpu_row(f->memory(),d.Width)), slice(row*gpu_rows(f->gpu,d.Height)), memory(slice*d.Depth) {}
     ULONG WINAPI AddRef() override;
     ULONG WINAPI Release() override;
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
@@ -119,12 +145,14 @@ struct Volume : Direct3DVolume9Stubs {
     }
     HRESULT WINAPI LockBox(D3DLOCKED_BOX *out,const D3DBOX *box,DWORD flags) override;
     HRESULT WINAPI UnlockBox() override;
+    void dye(const PALETTEENTRY *);
     void send(const D3DBOX &); // From the memory here to the texture
 };
 struct VolumeTexture : TextureOf<VolumeTexture,Direct3DVolumeTexture9Stubs,IDirect3DVolumeTexture9,D3DRTYPE_VOLUMETEXTURE> {
     static REFIID iid() { return IID_IDirect3DVolumeTexture9; }
     std::vector<Volume *> volumes;
-    VolumeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT depth,UINT count);
+    void dye(const PALETTEENTRY *p) override { for (auto v : volumes) v->dye(p); }
+    VolumeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT depth,UINT count,const Origin &);
     ~VolumeTexture();
     Volume *at(UINT level) { return level<levels ? volumes[level] : nullptr; }
     HRESULT WINAPI GetLevelDesc(UINT level,D3DVOLUME_DESC *out) override { return at(level) ? at(level)->GetDesc(out) : D3DERR_INVALIDCALL; }
@@ -154,12 +182,13 @@ template<class Derived,class Base,class Desc>
 struct Memory : Child<Derived,Base> {
     Desc desc;
     uint32_t id;
-    std::vector<BYTE> bytes;
+    const std::shared_ptr<std::vector<BYTE>> store; // Several devices can share it
+    std::vector<BYTE> &bytes;
     UINT from=0, to=0;
     DWORD mode=0;
     LONG locks=0;
 
-    Memory(Device *owner,const Desc &d);
+    Memory(Device *owner,const Desc &d,const Origin &);
     ~Memory();
     bool blocksReset() const { return desc.Pool==D3DPOOL_DEFAULT; }
     DWORD WINAPI SetPriority(DWORD) override { return 0; }

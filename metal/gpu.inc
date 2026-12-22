@@ -303,6 +303,7 @@ static bool gpuUpload(const GpuPixels &p) {
     const NSUInteger length = p.head.size-sizeof p;
     const bool volume = target.textureType==MTLTextureType3D;
     const bool blocks = target.pixelFormat>=MTLPixelFormatBC1_RGBA && target.pixelFormat<=MTLPixelFormatBC5_RGSnorm;
+    if (target.pixelFormat==MTLPixelFormatDepth32Float) textures[p.id].writes++;
     if (length!=p.pitch*(blocks ? (p.box.height+3)/4 : p.box.height)) return false;
     endPass();
     auto buffer = [device newBufferWithBytes:&p+1 length:length options:MTLResourceStorageModeShared];
