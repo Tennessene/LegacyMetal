@@ -5,13 +5,13 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**24.20% weighted** · 106 of 293 required subtasks complete
+**24.76% weighted** · 107 of 293 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 17/28 | 60.7% |
 | 1. DirectDraw | 20% | 89/92 | 96.7% |
-| 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
+| 2. D3D9 and 9Ex | 21% | 1/38 | 2.6% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
 | 5. Glide | 12% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen
 
-Session 56 finished step 1 of Direct3D 9: a device that clears, copies, resets and presents passes its probe on CrossOver, stock Wine and Schnitzel's engine. Triangles, textures and shaders are next.
+Session 57 finished step 2 of Direct3D 9: vertex buffers, textures and fixed-function triangles pass pixel checks on CrossOver, stock Wine and Schnitzel's engine. Shaders and depth are next.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

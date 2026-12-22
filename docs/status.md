@@ -1,3 +1,12 @@
+# Session 57
+
+- Step 2 of the [Direct3D 9 plan](direct3d9.md) works. Buffers, vertex declarations, 2D textures and fixed-function draws [pass on the three engines](compatibility.md#direct3d-9-triangles-and-textures).
+- Passed `make test hosts test-ddraw` and all DirectDraw and Direct3D 9 suites, hidden and visible, on the three engines. The games were not rerun.
+- Two visible runs failed once first. A 64-bit Direct3D 9 run from the component folder did not get its foreground back after minimizing, and the DirectDraw suite on Schnitzel's engine missed one presentation timestamp. Four repeats of the first and three of the second passed. Lost focus is the likely cause but was not shown. The probe now waits up to five seconds for the foreground and logs who has it.
+- The Direct3D 9 probe now ends itself after 90 seconds, and test prefixes write crashes to the log instead of showing a dialog.
+- No game can run yet. Missing for a first simple one are depth buffers, automatic depth stencils, state blocks and lighting. Most later games also need shaders.
+- Next, step 3: port the shader translator from mtld3d. Its source has to be downloaded, which needs approval.
+
 # Session 56
 
 - Step 1 of the [Direct3D 9 plan](direct3d9.md) works. The [probe](compatibility.md#direct3d-9-device) passes hidden and visible on CrossOver, stock Wine and Schnitzel's engine, on x86 and x64. It found four bugs, all fixed.

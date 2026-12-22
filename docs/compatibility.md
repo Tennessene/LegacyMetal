@@ -447,12 +447,12 @@ Visible runs verified 93 full presentations and 39 partial updates each on [x86]
 
 ## Direct3D 9 device
 
-The first step of the [Direct3D 9 plan](direct3d9.md) runs. A program can create a device, clear, copy, lock, reset and present. It cannot draw triangles yet, so no game runs.
+The first step of the [Direct3D 9 plan](direct3d9.md) runs. A program can create a device, clear, copy, lock, reset and present. The logs linked here also contain the [later draw tests](#direct3d-9-triangles-and-textures).
 
 | Run | Result |
 | --- | --- |
 | CrossOver, stock Wine 11.23, Schnitzel's engine, hidden | Pass on x86 and x64 |
-| The same, visible | Pass on x86 and x64, 26 checked pictures each, with display timestamps. Logs for [CrossOver](logs/d3d9/crossover-d3d9-i386.log), [stock Wine](logs/d3d9/stock-d3d9-i386.log) and [Schnitzel's engine](logs/d3d9/schnitzel-d3d9-i386.log) |
+| The same, visible | Pass on x86 and x64, 36 checked pictures each, with display timestamps. Logs for [CrossOver](logs/d3d9/crossover-d3d9-i386.log), [stock Wine](logs/d3d9/stock-d3d9-i386.log) and [Schnitzel's engine](logs/d3d9/schnitzel-d3d9-i386.log) |
 | Loaded from the component folder on Schnitzel's engine | Pass on [x86](logs/d3d9/builtin-i386.log) and [x64](logs/d3d9/builtin-x86_64.log). Run by hand, not part of a make target |
 | Wine's and CrossOver's own d3d9.dll, x64 | Pass the common checks. They cannot enter 640x480 on this display |
 
@@ -463,3 +463,14 @@ The first step of the [Direct3D 9 plan](direct3d9.md) runs. A program can create
 - LegacyMetal refuses three copies between memory pools that Wine accepts. The documentation forbids them.
 - Stock Wine searches its own folder first, so the component folder has no effect there. Its own d3d9.dll crashed with the x86 probe in that run.
 - Untested or missing are focus loss to another program, several monitors, calls from several threads, rotation of several back buffers, the x87 precision setting, multisampling and depth buffers.
+
+## Direct3D 9 triangles and textures
+
+Step 2 of the [plan](direct3d9.md) runs on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visible, on x86 and x64. No game has run yet. There are no shaders, depth buffers, lights or fog.
+
+- The [draw probe](../tests/windows/d3d9/draw.h) checks every pixel of strips, lists, fans, indices, culling, transforms, viewports, two vertex streams, thirteen texture formats, mip levels, three address modes, alpha test, color mask, scissor, dynamic buffers and drawing into a texture. Sixteen texture operations and seven blends are checked at one pixel, within 2 of 255.
+- A smooth triangle differs from the calculated colors by at most 1 of 255.
+- Wine's and CrossOver's own d3d9.dll pass the same draw checks on x64, with small rounding differences allowed.
+- 200,000 draws in 100 pictures cost about 0.7 microseconds each on [CrossOver](logs/d3d9/crossover-pace.log), including sending them to Metal. All of them used the same state, so this is a best case.
+- Draws with lighting, fog, sRGB, generated or transformed texture coordinates, bump mapping or colored borders are drawn without those and logged once. Lighting is on by default in Direct3D, so 3D scenes of fixed-function games will look wrong.
+- Untested are point sprites and point sizes, wireframe, lines, linear and anisotropic filtering, border and mirror-once addressing, specular, the TEMP register, separate alpha blending, half-float and packed vertex types, and shared vertex use from several threads.
