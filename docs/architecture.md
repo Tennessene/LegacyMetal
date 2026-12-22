@@ -190,3 +190,9 @@ The pointer stays confined to the mode's area as before, so its mapping does not
 Version 8 marks frames that come from Flip. Those follow the display refresh. Locks, blits, fills and palette edits on a visible surface never waited for it on period hardware, so the host turns display sync off for them and a newer picture may replace one that was not shown yet. Verification keeps sync on because it needs a timestamp for every frame. Its passing runs therefore cover pixels, not this pacing. Games that want the refresh call WaitForVerticalBlank.
 
 `tools/timing` holds a DLL that sits between a game and any DirectDraw implementation and logs the duration of each call. It is a test tool and is not part of the runtime.
+
+### Skipping pictures the display cannot show
+
+The host shows at most one direct write per display refresh. A full draw that arrives sooner is copied and kept, replacing any older one still waiting. A timer shows the last one if the game goes quiet, so a final picture is delayed by at most about one refresh. A lock serializes that timer with the submitting thread. Reads, partial draws, view suspension, primary resets and teardown first show the waiting picture, because they build on it. Flips and verification runs are never delayed, and a flip replaces a waiting picture.
+
+A skipped picture can hold the base for a later bounded update. The host then uploads the full source, at most once per refresh. The refresh rate is read once from the main display, so a game on a second display with another rate is paced by the first.

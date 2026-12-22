@@ -283,3 +283,17 @@ Before the change every unlock waited for the display refresh. That also slowed 
 CrossOver's builtin DirectDraw loaded WineD3D and the macOS OpenGL engine. Its locks also waited about 16.6 ms and the game used 20.7 s of processor time over 20 s. Its window was black in the virtual desktop used to protect the real display mode, so those numbers do not support a performance claim. A second builtin run did not exit and was closed.
 
 Hidden, visible and activation probes passed on [x86](logs/pacing/ddraw-i386.log) and [x64](logs/pacing/ddraw-x86_64.log). The [first visible attempt](logs/pacing/first-visible-attempt.log) lost its first Stage 0 timestamp while the leftover builtin game was still running. The rerun passed after closing it.
+
+## Skipped pictures
+
+The same StarCraft scene ran twice with the host showing at most one direct write per refresh. See the [full tables](logs/skip/starcraft-timing.log).
+
+| Both runs | Display wait removed only | With skipping |
+| --- | ---: | ---: |
+| Longest unlock in any phase | 29.2 ms | 0.12 ms |
+| Share of time in unlock while scrolling | 9% and 40% | 0.3% |
+| Pictures shown and skipped over the whole run | not counted | 2,803 and 6,955, 2,842 and 6,967 |
+
+The game kept submitting 164 to 260 updates per second. It now uses a full processor core, 20.4 s over 20 s. DirectDraw calls take 0.3% of its time, so that load is the game's own loop. Work on host threads was not separated.
+
+The [native test](logs/skip/native.log) checks the limit, the delayed last picture, and reads, partial draws and flips that follow a waiting picture. The hidden, visible and activation suites passed on [x86](logs/skip/ddraw-i386.log) and [x64](logs/skip/ddraw-x86_64.log). They verify every picture and therefore do not skip. The [asynchronous run](logs/skip/async.log) does.

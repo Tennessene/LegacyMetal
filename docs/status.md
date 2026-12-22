@@ -1,3 +1,9 @@
+# Session 41
+
+- The host shows at most [one direct write per refresh](compatibility.md#skipped-pictures) and keeps only the newest. StarCraft's longest screen write fell from 29.2 ms to 0.12 ms. All suites passed.
+- StarCraft uses a full processor core in its own loop. DirectDraw calls take 0.3% of its time. No further speed work is planned for this game.
+- Next, launch the demo through Schnitzel in a disposable Pfanne. Agree on a time first, because another session tests Schnitzel.
+
 # Session 40
 
 - 32-bit DLLs build with SSE2 math and stack realignment. The hidden, visible and activation suites passed with that build on x86 and x64. DirectDraw's own code had no x87 math, so this prepares for Direct3D and changes no speed today.
@@ -16,7 +22,6 @@ Direct screen writes skip the display refresh through bridge v8. The notes below
 - The game exposed wrong pointer positions in logical modes. The pointer is now confined to the mode's area.
 - The first [visible x64 run](logs/shape/first-visible-attempt.log) failed once while waiting for a window to minimize. An immediate rerun passed, as did the same step on x86 and in the activation suite. The cause is unknown.
 - [StarCraft call timing](compatibility.md#starcraft-call-timing) showed every screen write waiting for the display and slowing the game. Direct writes no longer wait. Flips still do.
-- The game now submits 150 to 260 updates per second, more than the display can show, and uses most of a processor core. Its own loop accounts for most of that. LegacyMetal's remaining cost is long calls that take up to 40% of the time while scrolling. Skipping pictures that cannot be shown should remove them.
 - There is still no valid WineD3D comparison. The builtin window was black in a virtual desktop.
 - The visible system cursor does not line up with a scaled logical mode. StarCraft draws its own.
 - Vertical blank timing is simulated. It has the right rate and no fixed phase to the display. DDSCL_MULTITHREADED remains unsupported.

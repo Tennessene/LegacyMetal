@@ -1,0 +1,31 @@
+# Run 1. Game CPU 20.35 s over 20 s.
+idle    Lock                   164.1/s  median   0.001 ms  p99   0.001  max   0.006  busy   0.0%
+idle    SetEntries              12.5/s  median   0.010 ms  p99   0.051  max   0.051  busy   0.0%
+idle    Unlock                 164.1/s  median   0.009 ms  p99   0.040  max   0.086  busy   0.2%
+idle    time between updates   median   8.016 ms  p99  11.219  max  28.993
+pointer Lock                   189.4/s  median   0.001 ms  p99   0.002  max   0.013  busy   0.0%
+pointer SetEntries              11.8/s  median   0.010 ms  p99   0.049  max   0.061  busy   0.0%
+pointer Unlock                 189.4/s  median   0.009 ms  p99   0.050  max   0.098  busy   0.2%
+pointer time between updates   median   2.965 ms  p99  15.465  max  17.843
+scroll  Lock                   259.6/s  median   0.001 ms  p99   0.002  max   0.003  busy   0.0%
+scroll  SetEntries              12.5/s  median   0.009 ms  p99   0.061  max   0.061  busy   0.0%
+scroll  Unlock                 259.6/s  median   0.009 ms  p99   0.046  max   0.104  busy   0.3%
+scroll  time between updates   median   0.089 ms  p99  17.654  max  20.123
+LegacyMetal pictures shown=2803 skipped=6955
+LegacyMetal drained=1
+
+# Run 2. Game CPU 20.39 s over 20 s.
+idle    Lock                   165.1/s  median   0.001 ms  p99   0.003  max   0.011  busy   0.0%
+idle    SetEntries              12.5/s  median   0.009 ms  p99   0.047  max   0.047  busy   0.0%
+idle    Unlock                 165.1/s  median   0.010 ms  p99   0.046  max   0.124  busy   0.2%
+idle    time between updates   median   8.004 ms  p99  11.229  max  24.328
+pointer Lock                   183.4/s  median   0.001 ms  p99   0.001  max   0.005  busy   0.0%
+pointer SetEntries              11.9/s  median   0.010 ms  p99   0.043  max   0.048  busy   0.0%
+pointer Unlock                 183.4/s  median   0.009 ms  p99   0.048  max   0.066  busy   0.2%
+pointer time between updates   median   3.826 ms  p99  15.655  max  18.619
+scroll  Lock                   260.3/s  median   0.001 ms  p99   0.001  max   0.006  busy   0.0%
+scroll  SetEntries              12.5/s  median   0.010 ms  p99   0.113  max   0.113  busy   0.0%
+scroll  Unlock                 260.3/s  median   0.009 ms  p99   0.046  max   0.100  busy   0.3%
+scroll  time between updates   median   0.087 ms  p99  17.796  max  20.760
+LegacyMetal pictures shown=2842 skipped=6967
+LegacyMetal drained=1

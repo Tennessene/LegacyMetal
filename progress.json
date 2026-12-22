@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "session": "Session 40 builds the 32-bit DLLs with SSE2 math and stack realignment, verified on CrossOver x86 and x64. The alignment probe passes, but Rosetta does not fault on misaligned SSE access, so it cannot prove the safeguard on this host.",
+  "session": "Session 41 shows at most one direct screen write per display refresh. StarCraft no longer waits on the graphics, with its longest screen write down from 29.2 ms to 0.12 ms. Launching the demo through Schnitzel comes next.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T04:50:18+00:00"
+      "recorded": "2026-12-22T04:56:43+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T03:26:55+00:00"
+      "recorded": "2026-12-22T04:54:07+00:00"
     },
     "export": {
       "status": "pass",
@@ -16,39 +16,39 @@
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:16+00:00"
+      "recorded": "2026-12-22T04:57:40+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:16+00:00"
+      "recorded": "2026-12-22T04:57:40+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:16+00:00"
+      "recorded": "2026-12-22T04:57:40+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:16+00:00"
+      "recorded": "2026-12-22T04:57:40+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:16+00:00"
+      "recorded": "2026-12-22T04:57:40+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:16+00:00"
+      "recorded": "2026-12-22T04:57:40+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:16+00:00"
+      "recorded": "2026-12-22T04:57:40+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T04:50:04+00:00"
+      "recorded": "2026-12-22T04:54:37+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T04:51:47+00:00"
+      "recorded": "2026-12-22T04:58:12+00:00"
     }
   },
   "milestones": [
@@ -606,7 +606,8 @@
         },
         {
           "name": "Skip pictures the display cannot show",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/skip/starcraft-timing.log"
         },
         {
           "name": "32-bit SSE2 math with four-byte caller stack alignment",
