@@ -20,6 +20,8 @@ Searched on December 21, 2026. The descriptions come from each project's own pag
 | --- | --- | --- | --- |
 | [mtld3d](https://github.com/athei/mtld3d) | zlib | Direct3D 9, and 8 for 32-bit games | Release 0.19.1 on December 16, 2026. Needs an ARM64 Wine and macOS 26.4. It states that x86_64 Wine cannot load it. |
 | [dx9mt](https://github.com/theodorechapman/dx9mt) | None found | Direct3D 9, 32-bit | Experimental, aimed at one game |
+| [d9mt, jdrly fork](https://github.com/jdrly/d9mt) | zlib, LGPL 2.1 for its bridge | Direct3D 9, 32 and 64-bit | Found on December 22. Runs on CrossOver 26.3 with Metal 4 and macOS 26. Based on DXVK's front end. Three games by its own account |
+| [d9mt](https://github.com/neo773/d9mt) and [d9mt-v2](https://github.com/neo773/d9mt-v2) | None found | Direct3D 9 | The originals that the fork continues |
 | [dxmt9](https://github.com/dfdgsdfg/dxmt9) | LGPL 2.1 | Direct3D 9 | Repository created December 20, 2026 |
 | [d7vk in DXVK-MacOS](https://github.com/metalsharp/DXVK-MacOS) | Not checked | Direct3D 3 to 7 | Goes through Vulkan and MoltenVK |
 

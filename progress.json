@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 53 made controls inside a game window visible, allowed several desktop locks and maximized windows, and fixed pictures that macOS dropped after a pause. All suites pass on three engines.",
+  "session": "Session 54 decided how Stage 2 starts: our own Direct3D 9 on the existing bridge, with a shader translator ported from mtld3d under its zlib license. No Direct3D code yet.",
   "tests": {
     "native": {
       "status": "pass",

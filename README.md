@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock
 
-Session 53 made controls inside a game window visible, allowed several desktop locks and maximized windows, and fixed pictures that macOS dropped after a pause. All suites pass on three engines.
+Session 54 decided how Stage 2 starts: our own Direct3D 9 on the existing bridge, with a shader translator ported from mtld3d under its zlib license. No Direct3D code yet.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

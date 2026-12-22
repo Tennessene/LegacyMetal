@@ -1,3 +1,8 @@
+# Session 54
+
+- Decided to write our own Direct3D 9 and borrow from zlib and MIT projects. The [plan](direct3d9.md) names the sources and the first steps. No code yet.
+- Next, a d3d9.dll that creates a device, clears and presents.
+
 # Session 53
 
 - [Controls inside a game window](compatibility.md#windows-over-the-picture) are visible now, several desktop locks work, and programs can start fullscreen from a maximized window.
