@@ -512,6 +512,7 @@ The first real Direct3D 9 game. On December 22, 2026 it started on CrossOver wit
 
 - The menu, the level and the display in the game were drawn by LegacyMetal. The process had only the project's d3d9.dll loaded. Wine's wined3d was loaded as well. Halo also names DirectDraw, which would explain it.
 - One [call was unsupported](logs/halo/first-start.log), SetSoftwareVertexProcessing. It is supported now, but Halo has not been started with that build.
+- Reported fault, not confirmed or explained yet: the muzzle flash of the assault rifle is missing, and alien blood may be too.
 - Not checked yet are the exact pictures, a comparison with another Direct3D 9, speed, fullscreen, other missions, long play, and stock Wine and Schnitzel's engine.
 - The retail disc uses SafeDisc, which is not worked around here. The official patch 1.0.10 is needed. Bungie's download is gone. The copy on archive.org has a valid signature of Bungie Inc. from May 2014 and SHA-256 88979f960a2c4e37218c2b1f3ed9a25773d7da487459fc1956a7142689d1d5a7.
 - The installer needs mfc42.dll from Microsoft's Visual C++ 6 runtime in the bottle.

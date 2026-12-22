@@ -2,6 +2,8 @@
 
 - [Halo: Combat Evolved](compatibility.md#halo-combat-evolved) runs. It is the first Direct3D 9 game on LegacyMetal, and it reached the first mission at the first start.
 - Added the one call that it missed. The hidden Direct3D 9 suites pass on the three engines, and so does `make test`. The visible suites were not rerun for this small change.
+- The owner sees no muzzle flash from the assault rifle, and alien blood may be missing. This is open. A first scripted comparison was not conclusive, because the rifle never fired in it.
+- LEGACYMETAL_TRACE=1 now logs every new kind of draw once. Refused formats, point sprites and clip planes are logged as unsupported. Halo logs none of them up to the checkpoint in the first mission.
 - Next, compare Halo's pictures with another Direct3D 9, measure its speed, and try fullscreen and the other two engines.
 
 # Session 60
