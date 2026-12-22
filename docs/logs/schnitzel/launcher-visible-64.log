@@ -1,0 +1,394 @@
+PE=64 wow64=0
+loaded C:\windows\system32\ddraw.dll
+PASS builtin export
+PASS adapter enumeration ordinals 9-12 and callback device creation
+create(NULL, &dd, NULL) = 00000000
+PASS COM identity and references
+IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL) = 00000000
+modes 2940x1912 60Hz count=42 matches=1 invalid=0
+PASS explicit current XRGB32 offscreen format
+PASS current mode, frequency, filters and callback cancellation
+PASS DirectDraw caps, legacy sizes, FourCC count and system memory status
+PASS DirectDraw 2 identity, video memory query and cross-version blit
+duplicate pixel 00112233
+duplicate pixel 00112233
+PASS duplicate shared pixels, GDI, overlap and both release orders
+PASS surface enumeration filters, cancellation and callback releases
+PASS visible and moved HWND clip filters
+PASS explicit and hidden HWND clip change polling
+PASS standalone clipper ordinal 7 and hidden HWND list
+IDirectDraw_CreateSurface(dd,&d,&a,NULL) = 00000000
+IDirectDraw_CreateSurface(dd,&d,&b,NULL) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(a,&dst,a,&src,DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(a,&dst,a,&src,DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+PASS horizontal and vertical overlap
+IDirectDrawSurface_Lock(a,&part,&l,DDLOCK_WAIT|DDLOCK_WRITEONLY,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,NULL,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx) = 00000000
+IDirectDrawSurface_Blt(b,&fill,NULL,NULL,DDBLT_COLORFILL,&fx) = 00000000
+IDirectDrawSurface_BltFast(b,1,0,a,&part,DDBLTFAST_WAIT) = 00000000
+IDirectDrawSurface_Lock(b,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL) = 00000000
+IDirectDrawSurface_Unlock(b,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(a,NULL,&l,0,NULL) = 00000000
+IDirectDrawSurface_Unlock(a,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT,&key) = 00000000
+IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result) = 00000000
+IDirectDrawSurface_GetSurfaceDesc(a,&d) = 00000000
+IDirectDrawSurface_SetColorKey(b,DDCKEY_DESTBLT,&key) = 00000000
+IDirectDrawSurface_GetColorKey(b,DDCKEY_DESTBLT,&result) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRC|DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000003 00000004 00000005 00000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYDEST|DDBLT_WAIT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 ff000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,&key) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRC|DDBLT_KEYDEST,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 00000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_SRCCOLORKEY|DDBLTFAST_WAIT) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000003 00000004 00000005 00000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_DESTCOLORKEY|DDBLTFAST_WAIT) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 ff000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,&key) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_BltFast(b,0,0,a,&line,DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 00000002 00000004
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_DESTBLT,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYSRCOVERRIDE,&fx) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000005 00000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_Blt(b,&line,a,&line,DDBLT_KEYDESTOVERRIDE,&fx) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000009 00000008 00000007 00000001 ff000002 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_GetColorKey(a,DDCKEY_SRCBLT,&result) = 00000000
+IDirectDrawSurface_Blt(a,&to,a,&from,DDBLT_KEYSRC,NULL) = 00000000
+IDirectDrawSurface_Lock(surface,&line,&l,DDLOCK_WAIT|mode,NULL) = 00000000
+sprite 00000001 00000001 00000003 00000003 00000004 00000005 00000006
+IDirectDrawSurface_Unlock(surface,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(a,DDCKEY_SRCBLT,NULL) = 00000000
+IDirectDrawSurface_SetColorKey(b,DDCKEY_DESTBLT,NULL) = 00000000
+PASS sprite keys, overrides and removal
+PASS rectangular lock, color fill and BltFast
+PASS uneven stretch 63 pixels
+PASS offset stretch 63 pixels
+PASS triple stretch 63 pixels
+PASS shrink 63 pixels
+PASS keyed stretch 63 pixels
+PASS clipped fill 63 pixels
+PASS split clip 63 pixels
+PASS negative origin 63 pixels
+PASS clipped copy 63 pixels
+PASS clipped self-copy 63 pixels
+PASS nine clip rectangles 63 pixels
+PASS overlapping self-stretch 63 pixels
+IDirectDraw_CreateSurface(dd,&desc,&primary,NULL) = 00000000
+PASS COM identity and references
+IDirectDraw_CreateClipper(dd,0,&clipper,NULL) = 00000000
+PASS COM identity and references
+IDirectDrawClipper_SetHWnd(clipper,0,win) = 00000000
+IDirectDrawSurface_SetClipper(primary,clipper) = 00000000
+IDirectDraw_CreateSurface(dd,&desc,&source,NULL) = 00000000
+IDirectDrawSurface_Lock(source,NULL,&lock,DDLOCK_WAIT,NULL) = 00000000
+pitch=640 bits=32 masks=00ff0000/0000ff00/000000ff
+corner[0]=00ff0000
+corner[1]=0000ff00
+corner[2]=000000ff
+corner[3]=00ffff00
+IDirectDrawSurface_Unlock(source,lock.lpSurface) = 00000000
+IDirectDraw_CreateSurface(dd,&d,&sprite,NULL) = 00000000
+IDirectDrawSurface_Lock(sprite,NULL,&l,DDLOCK_WAIT,NULL) = 00000000
+IDirectDrawSurface_Unlock(sprite,l.lpSurface) = 00000000
+IDirectDrawSurface_SetColorKey(sprite,DDCKEY_SRCBLT,&transparent) = 00000000
+IDirectDrawSurface_BltFast(source,X,Y,sprite,NULL,DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY) = 00000000
+IDirectDrawSurface_Lock(source,NULL,&l,DDLOCK_WAIT|DDLOCK_READONLY,NULL) = 00000000
+IDirectDrawSurface_Unlock(source,l.lpSurface) = 00000000
+PASS composited sprite 19200 pixels
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 490x329 at 105,176
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+client 650x449 at 235,236
+IDirectDrawSurface_Blt(primary,&rect,source,NULL,DDBLT_WAIT,NULL) = 00000000
+PASS primary edges 650x449
+PASS primary offset stretch 650x449
+PASS primary fill 650x449
+PASS primary source key stretch 650x449
+PASS primary source override crop 650x449
+PASS primary destination key 650x449
+PASS primary combined key overrides 650x449
+PASS primary write-only lock 650x449
+PASS primary read-modify-write lock 650x449
+PASS primary sublock and busy state
+PASS primary resize 682x473
+PASS primary shrink 650x449
+PASS palette initial indices pitch=16
+PASS palette index key and fill
+PASS palette index stretch
+PASS palette RGB 65 pixels entries=021d1e,031d1e
+PASS palette RGB 65 pixels entries=f8630c,109ae8
+PASS palette unchanged indices pitch=16
+PASS indexed to XRGB32 keyed BltFast
+PASS palette snapshot after full stretch
+PASS indexed duplicate independent palettes, alternating DC writes and XRGB32 conversion
+indexed DC 0 0 table=7,119,212 pixel=d47707
+indexed DC 0 1 table=7,119,212 pixel=d47707
+indexed DC 1 0 table=8,119,212 pixel=d47708
+indexed DC 1 1 table=8,119,212 pixel=d47708
+PASS palette unchanged indices pitch=16
+PASS shared palette, indexed DC refresh and native index writes
+PASS palette attachment and updates
+RGB555 pitch=40 bits=16 masks=7c00/03e0/001f
+RGB555 mismatches=0
+PASS 15-bit source key before conversion
+PASS 15-bit to XRGB32 conversion 85 pixels
+PASS RGB555 fill, key and stretch
+PASS 15-bit DC colors and last padded pixel
+RGB565 pitch=40 bits=16 masks=f800/07e0/001f
+RGB565 mismatches=0
+PASS 16-bit source key before conversion
+PASS 16-bit to XRGB32 conversion 85 pixels
+PASS RGB565 fill, key and stretch
+PASS 16-bit DC colors and last padded pixel
+BGR24 pitch=56 bits=24
+PASS 24-bit source key before conversion
+PASS 24-bit to XRGB32 conversion 85 pixels
+PASS BGR24 padded stretch and self-overlap
+PASS 24-bit DC colors and last padded pixel
+PASS BGR24 fill, keyed crop and 85 primary pixels
+PASS GDI offscreen DC, lock, fill and 18 primary pixels
+PASS primary DC screen coordinates, reacquisition and untouched pixels
+PASS chain 2 buffers, rotation, target and window pixels
+PASS chain 3 buffers, rotation, target and window pixels
+PASS repeated full draws and invalidation after fill, GDI, BltFast and Lock
+PASS primary disjoint source edits 650x449
+PASS primary source fill 650x449
+PASS primary edit after readback 650x449
+PASS primary edit without base 650x449
+PASS bounded source edits, duplicate, disjoint, readback and fallbacks
+LegacyMetal unsupported SetCooperativeLevel flags 00000408
+fullscreen client 2940x1912 at 0,0
+PASS pointer confined to the logical mode
+vertical blank pairs=10 periods=10.02 hz=60
+scan samples visible=57 blank=3
+LegacyMetal unsupported WaitForVerticalBlank flags 00000002
+PASS game startup, palette fade, vertical blank and GDI surface
+fullscreen client 2940x1912 at 0,0
+PASS focus loss, blocked writes and restored indexed chain
+foreground acquisition ms=166
+process focus parent=344 helper=352 active=1 front=887601c2 back=887601c2 restore=887600e1
+helper exit=0 returned=1
+PASS cross-process loss, locked back buffer and foreground restoration
+fullscreen client 2940x1912 at 0,0
+PASS minimized indexed chain and retained front
+PASS virtual indexed primary, palette-only redraw and flip
+PASS DirectDraw 2 shared logical mode, refresh and flags
+fullscreen client 2940x1912 at 0,0
+PASS minimized startup, deferred fullscreen and immediate RGB fill
+window 230,180-890,690 became 229,180-889,691
+NOTE one pixel shift after minimizing
+fullscreen client 2940x1912 at 0,0
+PASS exclusive fullscreen flips and window restoration
+PASS virtual RGB modes and desktop query restoration
+fullscreen client 2940x1912 at 0,0
+PASS delayed fullscreen and device release restoration
+PASS probe
+
+# Metal host
+LegacyMetal Apple M5 host=x86_64 verify=1
+presented 35109.233130 490x329 exact=161210 first=ffff0000 upload=76800
+presented 35109.366463 490x329 exact=161210 first=ffff0000 upload=0
+presented 35109.499796 490x329 exact=161210 first=ffff0000 upload=0
+presented 35109.633129 490x329 exact=161210 first=ffff0000 upload=0
+presented 35109.766463 490x329 exact=161210 first=ffff0000 upload=0
+presented 35109.899796 490x329 exact=161210 first=ffff0000 upload=0
+presented 35110.033129 490x329 exact=161210 first=ffff0000 upload=0
+presented 35110.166462 490x329 exact=161210 first=ffff0000 upload=0
+presented 35110.299795 490x329 exact=161210 first=ffff0000 upload=0
+presented 35110.433129 490x329 exact=161210 first=ffff0000 upload=0
+presented 35110.583128 650x449 exact=291850 first=ffff0000 upload=0
+presented 35110.716462 650x449 exact=291850 first=ffff0000 upload=0
+presented 35110.849795 650x449 exact=291850 first=ffff0000 upload=0
+presented 35110.983128 650x449 exact=291850 first=ffff0000 upload=0
+presented 35111.116461 650x449 exact=291850 first=ffff0000 upload=0
+presented 35111.249794 650x449 exact=291850 first=ff123456 upload=76800
+presented 35111.383128 650x449 exact=291850 first=ff123456 upload=0
+presented 35111.516461 650x449 exact=291850 first=ff123456 upload=0
+presented 35111.649794 650x449 exact=291850 first=ff123456 upload=0
+presented 35111.783127 650x449 exact=291850 first=ff123456 upload=0
+presented 35111.916461 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.049794 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.183127 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.316460 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.449793 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.583126 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.716460 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.849793 650x449 exact=291850 first=ff123456 upload=0
+presented 35112.983126 650x449 exact=291850 first=ff123456 upload=0
+presented 35113.116459 650x449 exact=291850 first=ff123456 upload=0
+presented 35113.249793 650x449 exact=291850 first=ff173b58 upload=76800
+updated 35113.283126 650x449 exact=291850 first=ff173b58 upload=100
+updated 35113.316459 650x449 exact=291850 first=ff173b58 upload=60
+updated 35113.349792 650x449 exact=291850 first=ff173b58 upload=112
+updated 35113.383126 650x449 exact=291850 first=ff173b58 upload=56
+updated 35113.416459 650x449 exact=291850 first=ff000022 upload=24
+updated 35113.449792 650x449 exact=291850 first=ff000022 upload=4
+updated 35113.483126 650x449 exact=291850 first=ff000022 upload=32
+updated 35113.516459 650x449 exact=291850 first=ff000022 upload=24
+updated 35113.549792 650x449 exact=291850 first=ff000022 upload=4
+updated 35113.583126 650x449 exact=291850 first=ff000022 upload=32
+updated 35113.616459 650x449 exact=291850 first=ff000022 upload=32
+updated 35113.649792 650x449 exact=291850 first=ff000022 upload=132
+updated 35113.683125 650x449 exact=291850 first=ff000022 upload=132
+updated 35113.733125 682x473 exact=322586 first=ff000022 upload=24
+updated 35113.766459 650x449 exact=291850 first=ff000022 upload=4
+updated 35113.799792 650x449 exact=291850 first=ff001d1e upload=1089
+updated 35113.833125 650x449 exact=291850 first=ff001d1e upload=1089
+presented 35113.866458 650x449 exact=291850 first=ff001d1e upload=1089
+presented 35113.899792 650x449 exact=291850 first=ff291346 upload=1024
+presented 35113.933125 650x449 exact=291850 first=fff8630c upload=1089
+presented 35113.966458 650x449 exact=291850 first=ff291646 upload=1089
+updated 35113.999792 650x449 exact=291850 first=ff0000ff upload=170
+updated 35114.033125 650x449 exact=291850 first=ff0000ff upload=170
+updated 35114.066458 650x449 exact=291850 first=ff123456 upload=255
+updated 35114.099792 650x449 exact=291850 first=ff115dcd upload=72
+presented 35114.133125 650x449 exact=291850 first=ff115dcd upload=1167400
+presented 35114.166458 650x449 exact=291850 first=ff115dcd upload=1167400
+updated 35114.199792 650x449 exact=291850 first=ff115dcd upload=60
+updated 35114.233125 650x449 exact=291850 first=ff115dcd upload=60
+updated 35114.266458 650x449 exact=291850 first=ff115dcd upload=60
+updated 35114.299791 650x449 exact=291850 first=ff115dcd upload=60
+updated 35114.333125 650x449 exact=291850 first=ff115dcd upload=60
+presented 35114.366458 650x449 exact=291850 first=ff593102 upload=24
+presented 35114.399791 650x449 exact=291850 first=ff593102 upload=0
+presented 35114.433125 650x449 exact=291850 first=ff593104 upload=24
+presented 35114.466458 650x449 exact=291850 first=ffea784e upload=24
+presented 35114.499791 650x449 exact=291850 first=ff115dcd upload=24
+presented 35114.533124 650x449 exact=291850 first=ff123457 upload=24
+presented 35114.566458 650x449 exact=291850 first=ff123457 upload=0
+presented 35114.599791 650x449 exact=291850 first=ff6b1d00 upload=512
+presented 35114.633124 650x449 exact=291850 first=ff6b1d00 upload=0
+presented 35114.666458 650x449 exact=291850 first=ff6b1d00 upload=0
+presented 35114.699791 650x449 exact=291850 first=ff6b1d00 upload=4
+presented 35114.733124 650x449 exact=291850 first=ff6b1d00 upload=4
+presented 35114.766458 650x449 exact=291850 first=ff6b1d00 upload=312
+presented 35114.799791 650x449 exact=291850 first=ff6b1d00 upload=0
+presented 35114.833124 650x449 exact=291850 first=ff6b1d00 upload=80
+presented 35114.866457 650x449 exact=291850 first=ff6b1d00 upload=4
+presented 35114.899791 650x449 exact=291850 first=ff99ee12 upload=512
+presented 35114.933124 650x449 exact=291850 first=ff6b1d00 upload=512
+presented 35114.966457 650x449 exact=291850 first=ff6b1d00 upload=512
+picture 2549x1912 at 195,0 in 2940x1912
+presented 35115.033124 2940x1912 exact=5621280 first=ff000000 upload=308224
+presented 35115.083124 2940x1912 exact=5621280 first=ff000000 upload=308224
+presented 35115.166457 2940x1912 exact=5621280 first=ff2900fe upload=1024
+presented 35115.233124 2940x1912 exact=5621280 first=ff5100fe upload=1024
+presented 35115.316457 2940x1912 exact=5621280 first=ff7900fe upload=1024
+presented 35115.383123 2940x1912 exact=5621280 first=ffa101fe upload=1024
+presented 35115.433123 2940x1912 exact=5621280 first=ffa101fe upload=1024
+presented 35115.483123 2940x1912 exact=5621280 first=ffa101fe upload=20896
+presented 35115.533123 2940x1912 exact=5621280 first=ffa100ff upload=308224
+presented 35115.866456 2940x1912 exact=5621280 first=ff08111a upload=65024
+presented 35115.933123 2940x1912 exact=5621280 first=ff153d78 upload=65024
+presented 35115.983123 2940x1912 exact=5621280 first=ff974d1c upload=1024
+presented 35116.033123 2940x1912 exact=5621280 first=ffc94184 upload=1024
+presented 35116.083123 2940x1912 exact=5621280 first=ff352c23 upload=65024
+presented 35116.133123 2940x1912 exact=5621280 first=ff352c23 upload=1024
+presented 35116.449789 2940x1912 exact=5621280 first=ff352c23 upload=1024
+presented 35118.583120 2940x1912 exact=5621280 first=ff352c23 upload=1024
+presented 35118.649787 2940x1912 exact=5621280 first=ff08111a upload=65024
+presented 35118.699786 2940x1912 exact=5621280 first=ff00ff00 upload=614400
+presented 35118.749786 2940x1912 exact=5621280 first=ff563412 upload=921600
+presented 35118.799786 2940x1912 exact=5621280 first=ff563412 upload=1228800
+presented 35121.749783 2940x1912 exact=5621280 first=ff2478ac upload=256000
+presented 35121.849783 2940x1912 exact=5621280 first=ff215783 upload=256000
+LegacyMetal drained=1

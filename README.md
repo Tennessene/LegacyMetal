@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**15.80% weighted** · 59 of 277 required subtasks complete
+**16.75% weighted** · 63 of 278 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
-| 0. Host | 8% | 12/28 | 42.9% |
-| 1. DirectDraw | 20% | 47/76 | 61.8% |
+| 0. Host | 8% | 15/28 | 53.6% |
+| 1. DirectDraw | 20% | 48/77 | 62.3% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -22,9 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen
 
-Session 41 shows at most one direct screen write per display refresh. StarCraft no longer waits on the graphics, with its longest screen write down from 29.2 ms to 0.12 ms. Launching the demo through Schnitzel comes next.
+Session 42 ran LegacyMetal on Schnitzel's engine. Schnitzel's launcher code started the StarCraft demo from a self-contained component folder, with nothing added to the game or prefix. The Schnitzel app still needs a per-game option.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -55,6 +55,15 @@ static int local_dll(HMODULE dll) {
     char path[MAX_PATH], exe[MAX_PATH];
     DWORD a = GetModuleFileNameA(dll,path,MAX_PATH), b = GetModuleFileNameA(NULL,exe,MAX_PATH);
     CHECK(a && b && a<MAX_PATH && b<MAX_PATH);
+    if (GetEnvironmentVariableA("LEGACYMETAL_BUILTIN",NULL,0)) {
+        // Wine reports a builtin at its place in the system folder.
+        DWORD n = GetSystemDirectoryA(exe,MAX_PATH);
+        CHECK(n && n+sizeof("\\ddraw.dll")<=MAX_PATH);
+        strcat(exe,"\\ddraw.dll");
+        CHECK(!_stricmp(exe,path));
+        puts("PASS builtin export");
+        return 1;
+    }
     char *file = strrchr(exe,'\\');
     CHECK(file && (file-exe)+sizeof("\\ddraw.dll")<=MAX_PATH);
     strcpy(file,"\\ddraw.dll");
@@ -362,6 +371,9 @@ int activation_helper(void);
 int main(int argc, char **argv) {
     if (argc==2 && !strcmp(argv[1],"--activation-helper")) return activation_helper();
     setvbuf(stdout,NULL,_IONBF,0);
+    // In a high-resolution prefix Wine scales window sizes for unaware programs but not
+    // display modes. Test with real pixels so both agree.
+    SetProcessDPIAware();
     BOOL wow = FALSE;
     IsWow64Process(GetCurrentProcess(), &wow);
     printf("PE=%u wow64=%d\n",(unsigned)(8*sizeof(void *)),wow);

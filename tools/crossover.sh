@@ -13,11 +13,34 @@ cx=/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin
 base=$(mktemp -d /private/tmp/LegacyMetal.XXXXXXXX)
 export CX_BOTTLE_PATH="$base/bottles"
 name=LegacyMetal-stage0
-bottle="$CX_BOTTLE_PATH/$name"
-mkdir -p "$CX_BOTTLE_PATH"
 echo "Test directory $base"
+if [[ -n ${LM_ENGINE:-} ]]; then
+    # A Schnitzel engine folder, used read only with a new prefix. The variables follow
+    # Schnitzel's WineRuntime.environment. It sets WINEDLLPATH to the engine alone, so
+    # the second entry is what an integration has to add.
+    bottle="$base/prefix"
+    host="$LM_ENGINE/lib/wine/x86_64-unix/ntdll.so"
+    wine() {
+        local overrides=
+        if [[ $1 == --dll ]]; then overrides=$2; shift 2; fi
+        ( unset "${!WINE@}" "${!CX_@}" "${!DYLD_@}"
+          export WINEPREFIX="$bottle" WINEDEBUG=fixme-all WINEDLLOVERRIDES="$overrides"
+          export WINEDLLPATH="$LM_ENGINE/lib/wine:$bottle/lm"
+          export DYLD_FALLBACK_LIBRARY_PATH="$LM_ENGINE/lib:$LM_ENGINE/lib/external:/usr/lib"
+          exec "$LM_ENGINE/bin/wine" "$@" )
+    }
+    mkdir "$bottle"
+    wine --dll 'mscoree=;mshtml=' wineboot --init > "$base/wineboot.log" 2>&1
+    echo "Schnitzel engine $(basename "$LM_ENGINE")"
+else
+    bottle="$CX_BOTTLE_PATH/$name"
+    host="$cx/../lib/wine/x86_64-unix/wine"
+    wine() { "$cx/wine" --bottle "$name" "$@"; }
+    mkdir -p "$CX_BOTTLE_PATH"
+    cd "$base"
+    "$cx/cxbottle" --bottle "$name" --create --template win10_64
+fi
 cd "$base"
-"$cx/cxbottle" --bottle "$name" --create --template win10_64
 test -d "$bottle/drive_c/windows/syswow64"
 cp "$root"/build/i386/probe.exe probe32.exe
 cp "$root"/build/x86_64/probe.exe probe64.exe
@@ -25,7 +48,7 @@ run() {
     local label=$1
     shift
     if [[ -n ${LM_RESULTS:-} ]]; then echo "$label fail" >>"$LM_RESULTS"; fi
-    "$cx/wine" --bottle "$name" "$@" > "$base/$label.log" 2>&1 || { tail -25 "$base/$label.log"; return 1; }
+    wine "$@" > "$base/$label.log" 2>&1 || { tail -25 "$base/$label.log"; return 1; }
     head -8 "$base/$label.log"
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
@@ -187,7 +210,6 @@ run() {
 }
 if [[ $offscreen == 0 ]]; then run control --dll ddraw=b "$base/probe32.exe"; fi
 # Ship only the verified host slice for this runner.
-host="$cx/../lib/wine/x86_64-unix/wine"
 test "$(lipo -archs "$host")" = x86_64
 mkdir "$bottle/lm"
 cp -R "$root/build/wine/"{i386-windows,x86_64-windows} "$bottle/lm/"
@@ -197,11 +219,12 @@ if [[ $offscreen == 1 ]]; then
 else
     cp -R "$root/build/wine/x86_64-unix" "$bottle/lm/"
 fi
-cat >> "$bottle/cxbottle.conf" <<'CONF'
+if [[ -z ${LM_ENGINE:-} ]]; then cat >> "$bottle/cxbottle.conf" <<'CONF'
 
 [Wine]
 "DllPath" = "${CX_ROOT}/lib/wine/x86_64-windows:${CX_ROOT}/lib/wine/i386-windows:${CX_ROOT}/lib/wine:${WINEPREFIX}/lm"
 CONF
+fi
 marker() {
     local file="$bottle/drive_c/windows/$2/legacymetal.dll"
     cp "$bottle/lm/$1-windows/legacymetal.dll" "$file"

@@ -1,7 +1,38 @@
 # Schnitzel status
 
-Untested. The [reviewed revision](references.md) reports 0.1.0 in VERSION. The installed engine directory identifies 26.3.0-7. No launcher revision, selected renderer or successful launch has been established.
+Tested on December 21, 2026 with Schnitzel source d8c818e and engine schnitzel-engine-26.3.0-11 on macOS 27.2.1 and Apple M5. All runs used new prefixes under /private/tmp. The installed engine was only read or cloned. No existing Pfanne was opened.
 
-RegistryPlan manages d3d9, d3d10, d3d10_1, d3d10core, d3d11, d3d12 and dxgi. It omits ddraw, d3d8 and Glide. WineRuntime sets WINEDLLPATH to the engine's lib/wine directory. The CrossOver bottle DllPath procedure therefore needs an independent launcher test. A game-local PE alone cannot establish discovery of its Unix partner.
+## What works
 
-Next, use a disposable Pfanne through the launcher. Log the resolved search path, loaded module and host reply. Verify quit, relaunch, graphics changes and removal before publishing setup instructions. Leave existing assemblies, overrides and Pfannen untouched.
+| Check | Result |
+| --- | --- |
+| Probe suite on the engine, game-local DLL | Hidden and visible passed on [x86](logs/schnitzel/ddraw-i386.log) and [x64](logs/schnitzel/ddraw-x86_64.log), Stage 0 on [x86](logs/schnitzel/metal32.log) and [x64](logs/schnitzel/metal64.log) |
+| Probes started by Schnitzel's launcher, component folder | 100 hidden pictures each, then 79 visible and 26 partial updates each on [x86](logs/schnitzel/launcher-visible-32.log) and [x64](logs/schnitzel/launcher-visible-64.log) |
+| StarCraft demo started by Schnitzel's launcher | Menu to tutorial map, correct pointer, [clean exit with status 0](logs/schnitzel/starcraft-launcher.log) |
+
+The launcher was schnitzel-cli, built from a copy of the source. It uses the same code as the app's Run. Its data folder was moved with SCHNITZEL_DATA_DIR. The Pfanne used the WineD3D layer. The app itself, its other graphics layers and games started by a store launcher are untested.
+
+## Component folder
+
+`make component` writes build/component. Wine loads it as a set of builtin DLLs when it searches that folder first. Nothing goes into the game or the prefix, and no DLL override is needed. Removing the setting removes LegacyMetal.
+
+    i386-windows/ddraw.dll
+    x86_64-windows/ddraw.dll
+    x86_64-unix/ddraw.so
+
+Schnitzel's Wine patch 0002 already gives listed programs another builtin folder. This is how the test ran.
+
+    schnitzel-cli run --env SCHNITZEL_WINE_GRAPHICS_DLLPATH=/path/to/component \
+        --env SCHNITZEL_WINE_GRAPHICS_PROGRAMS=starcraft.exe PFANNE /path/to/Starcraft.exe
+
+## What the app needs
+
+- A per-game LegacyMetal choice, like usesDXVK. It should use its own pair of variables with the same matching. Schnitzel already uses the pair above for programs that need Wine's own graphics, and one process cannot have both folders.
+- A LegacyMetal component type with a pinned version.
+- A license for LegacyMetal. None is chosen yet.
+
+## Open points
+
+- New Pfannen use High Resolution Mode. Wine then reports 1470×956 windows to programs that are not DPI aware, while display modes stay 2940×1912. GetDisplayMode returns the larger size there. StarCraft was unaffected. The probes now declare DPI awareness and passed at 2940×1912.
+- After a minimize in that mode the probe window reopened one pixel off, before LegacyMetal recorded its place. A plain window did not shift in a separate test. The cause inside Wine is unknown.
+- Test D3DMetal and DXMT Pfannen, quit and relaunch, and a store launcher.

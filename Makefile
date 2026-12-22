@@ -40,7 +40,7 @@ build/x86_64/probe.exe build/wine/x86_64-windows/legacymetal.dll: MINGW = x86_64
 build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adapters.c tests/windows/ddraw_flip/activation.c tests/windows/ddraw_flip/stretch.c tests/windows/ddraw_flip/primary.c tests/windows/ddraw_flip/palette.c tests/windows/ddraw_flip/packed.c tests/windows/ddraw_flip/gdi.c tests/windows/ddraw_flip/chain.c tests/windows/ddraw_flip/modes.c tests/windows/ddraw_flip/clipper.c tests/windows/ddraw_flip/enumerate.c tests/windows/ddraw_flip/duplicate.c tests/windows/ddraw_flip/device2.c tests/windows/ddraw_flip/caps.c tests/windows/ddraw_flip/stack.c tests/windows/ddraw_flip/virtual.c $(HEADERS)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
-build/wine/%-windows/legacymetal.dll: bridge/pe.c $(HEADERS)
+build/wine/%-windows/legacymetal.dll: bridge/pe.c bridge/unix.h $(HEADERS)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) -shared -Wl,--kill-at $< -o $@
 	printf 'Wine builtin DLL\0' | dd of=$@ bs=1 seek=64 conv=notrunc 2>/dev/null
@@ -58,13 +58,31 @@ crossover-activation: windows build/offscreen/legacymetal.so
 crossover: all
 	python3 tools/progress.py record crossover tools/crossover.sh
 
+# A folder Wine can search for builtin DLLs. Nothing goes into the game or the prefix.
+.PHONY: component
+component: windows build/wine/x86_64-unix/legacymetal.so
+	rm -rf build/component
+	mkdir -p build/component/i386-windows build/component/x86_64-windows build/component/x86_64-unix
+	for arch in i386 x86_64; do \
+	    cp build/$$arch/ddraw.dll build/component/$$arch-windows/ddraw.dll && \
+	    printf 'Wine builtin DLL\0' | dd of=build/component/$$arch-windows/ddraw.dll bs=1 seek=64 conv=notrunc 2>/dev/null || exit 1; \
+	done
+	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/ddraw.so
+
+# Hidden and visible probes on a Schnitzel engine. Pass ENGINE=/path/to/engine.
+.PHONY: schnitzel-offscreen schnitzel
+schnitzel-offscreen: windows build/offscreen/legacymetal.so
+	LM_ENGINE="$(ENGINE)" python3 tools/progress.py record schnitzel-offscreen tools/crossover.sh --offscreen
+schnitzel: all
+	LM_ENGINE="$(ENGINE)" python3 tools/progress.py record schnitzel tools/crossover.sh
+
 build/wine/aarch64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
 	$(METAL) -arch arm64 -dynamiclib $< -o $@
 
 build/i386/ddraw.dll: CXXPE = i686-w64-mingw32-g++ $(SSE) -Wl,--enable-stdcall-fixup
 build/x86_64/ddraw.dll: CXXPE = x86_64-w64-mingw32-g++
-build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h bridge/frame.h
+build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h bridge/frame.h bridge/unix.h
 	mkdir -p $(@D)
 	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid -lgdi32
 

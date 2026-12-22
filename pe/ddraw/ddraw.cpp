@@ -5,8 +5,15 @@
 #include <algorithm>
 #include <cstdio>
 #include "../../bridge/frame.h"
+#include "../../bridge/unix.h"
 #include "modes.h"
 #include "fullscreen.h"
+
+// As a Wine builtin this DLL reaches Metal through its own Unix library. As a native
+// game-local DLL it needs the separate builtin legacymetal.dll.
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+static UnixLibrary ownLibrary;
+static LONG WINAPI ownCall(Frame *f) { return (*ownLibrary.dispatch)(ownLibrary.handle,0,f); }
 
 // Each class has one COM identity. No extra virtual methods in SDK vtables.
 template<class Derived, class Interface, const IID *iid>
@@ -246,16 +253,20 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     inline static void *exclusiveOwner = nullptr;
     HMODULE module = nullptr;
     LONG (WINAPI *call)(Frame *) = nullptr;
-    bool verify = false;
+    bool verify = false, configured = false;
 
     HRESULT submit(Frame *f, const RECT &client) {
+        if (!call && (ownLibrary.handle || findUnixLibrary(&__ImageBase,&ownLibrary))) call=ownCall;
         if (!call) {
             if (!module) module = LoadLibraryA("legacymetal.dll");
             if (!module) return DDERR_GENERIC;
             call = (decltype(call))(void *)GetProcAddress(module,"LegacyMetalCall");
             if (!call) return DDERR_GENERIC;
+        }
+        if (!configured) {
             char value[2];
             verify = GetEnvironmentVariableA("LEGACYMETAL_VERIFY",value,2)==1 && value[0]=='1';
+            configured = true;
         }
         f->hwnd = (uint32_t)(uintptr_t)hwnd;
         f->width = client.right-client.left;

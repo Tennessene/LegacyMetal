@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 41 shows at most one direct screen write per display refresh. StarCraft no longer waits on the graphics, with its longest screen write down from 29.2 ms to 0.12 ms. Launching the demo through Schnitzel comes next.",
+  "session": "Session 42 ran LegacyMetal on Schnitzel's engine. Schnitzel's launcher code started the StarCraft demo from a self-contained component folder, with nothing added to the game or prefix. The Schnitzel app still needs a per-game option.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T04:56:43+00:00"
+      "recorded": "2026-12-22T05:13:13+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -16,39 +16,47 @@
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T04:57:40+00:00"
+      "recorded": "2026-12-22T05:12:40+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T04:57:40+00:00"
+      "recorded": "2026-12-22T05:12:40+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T04:57:40+00:00"
+      "recorded": "2026-12-22T05:12:40+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T04:57:40+00:00"
+      "recorded": "2026-12-22T05:12:40+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T04:57:40+00:00"
+      "recorded": "2026-12-22T05:12:40+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T04:57:40+00:00"
+      "recorded": "2026-12-22T05:12:40+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T04:57:40+00:00"
+      "recorded": "2026-12-22T05:12:40+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T04:54:37+00:00"
+      "recorded": "2026-12-22T05:11:44+00:00"
     },
     "crossover-activation": {
       "status": "pass",
-      "recorded": "2026-12-22T04:58:12+00:00"
+      "recorded": "2026-12-22T05:13:12+00:00"
+    },
+    "schnitzel": {
+      "status": "pass",
+      "recorded": "2026-12-22T05:14:03+00:00"
+    },
+    "schnitzel-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-22T05:11:41+00:00"
     }
   },
   "milestones": [
@@ -138,19 +146,24 @@
         },
         {
           "name": "Launch disposable Schnitzel Pfanne and record revision, engine and renderer",
-          "state": "untested"
+          "state": "done",
+          "evidence": "docs/schnitzel.md"
         },
         {
           "name": "Review registry and runtime code at the tested Schnitzel revision",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "Schnitzel x86 host discovery and presentation",
-          "state": "untested"
+          "state": "done",
+          "evidence": "docs/logs/schnitzel/metal32.log",
+          "check": "schnitzel"
         },
         {
           "name": "Schnitzel x64 presentation and teardown",
-          "state": "untested"
+          "state": "done",
+          "evidence": "docs/logs/schnitzel/metal64.log",
+          "check": "schnitzel"
         },
         {
           "name": "Compare runner disparities and verify thread ownership and drawable sizing",
@@ -441,7 +454,7 @@
         },
         {
           "name": "Schnitzel engine exit tests",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "XRGB32 offscreen rectangular locks",
@@ -608,6 +621,11 @@
           "name": "Skip pictures the display cannot show",
           "state": "done",
           "evidence": "docs/logs/skip/starcraft-timing.log"
+        },
+        {
+          "name": "Self-contained builtin component folder",
+          "state": "done",
+          "evidence": "docs/logs/schnitzel/launcher-visible-32.log"
         },
         {
           "name": "32-bit SSE2 math with four-byte caller stack alignment",

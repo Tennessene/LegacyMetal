@@ -196,3 +196,7 @@ Version 8 marks frames that come from Flip. Those follow the display refresh. Lo
 The host shows at most one direct write per display refresh. A full draw that arrives sooner is copied and kept, replacing any older one still waiting. A timer shows the last one if the game goes quiet, so a final picture is delayed by at most about one refresh. A lock serializes that timer with the submitting thread. Reads, partial draws, view suspension, primary resets and teardown first show the waiting picture, because they build on it. Flips and verification runs are never delayed, and a flip replaces a waiting picture.
 
 A skipped picture can hold the base for a later bounded update. The host then uploads the full source, at most once per refresh. The refresh rate is read once from the main display, so a game on a second display with another rate is paced by the first.
+
+### Self-contained builtin DLL
+
+ddraw.dll asks Wine for a Unix library paired with its own module. That works when Wine loads it as a builtin from a searched folder. A native copy beside a game has no such pair, so it loads the separate builtin legacymetal.dll as before. Both paths run the same host library.
