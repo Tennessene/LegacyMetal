@@ -587,3 +587,13 @@ The first real Direct3D 9 game. On December 22, 2026 it started on CrossOver wit
 - The retail disc uses SafeDisc, which is not worked around here. The official patch 1.0.10 is needed. Bungie's download is gone. The copy on archive.org has a valid signature of Bungie Inc. from May 2014 and SHA-256 88979f960a2c4e37218c2b1f3ed9a25773d7da487459fc1956a7142689d1d5a7.
 - The installer needs mfc42.dll from Microsoft's Visual C++ 6 runtime in the bottle.
 - The owner has to enter the product key and accept the license.
+
+## TrackMania Nations Forever
+
+Version 2.11.16, the free Steam edition, copied from the owner's Schnitzel Pfanne into a throwaway bottle without network. On December 22, 2026 it [started on LegacyMetal](logs/trackmania/first-start.log) on CrossOver at the first try.
+
+- It goes from a window of 640x480 to fullscreen at 1470x956 and shows its menu with a lit globe, text and transparent buttons. LegacyMetal logged nothing as unsupported.
+- Up to the menu, 8 of 12 kinds of draws use the old pipeline for both vertices and pixels, among them lighting and three textures at once. That is with the settings the game chose itself.
+- It asks for queries of types 4 and 13 to 18, which are optional and refused.
+- Its first dialog checks the network. "Ok" goes on, "Cancel" quits the game.
+- Not checked yet are the pictures against another Direct3D 9, a race, other quality settings, speed, sound, leaving fullscreen and the other engines.

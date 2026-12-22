@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo runs in its normal mode and in its old one, which became faster. Stage 2 still needs a game on the fixed-function pipeline and the choice in Schnitzel.",
+  "session": "Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo runs in its normal mode and in its old one, which became faster. TrackMania Nations Forever reaches its menu on the old pipeline. Stage 2 still needs a race in it and the choice in Schnitzel.",
   "tests": {
     "native": {
       "status": "pass",

@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen
 
-Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo runs in its normal mode and in its old one, which became faster. Stage 2 still needs a game on the fixed-function pipeline and the choice in Schnitzel.
+Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo runs in its normal mode and in its old one, which became faster. TrackMania Nations Forever reaches its menu on the old pipeline. Stage 2 still needs a race in it and the choice in Schnitzel.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

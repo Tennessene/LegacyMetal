@@ -8,7 +8,8 @@
 - Low power mode was on and [halves Halo's speed](compatibility.md#direct3d-9-the-remaining-calls), with the old build as well. Repeat the benchmark without it. Halo's old mode went from 15 to 23 frames per second, both in low power mode, since ProcessVertices writes its result on the Metal side and no longer waits. After that change only the Direct3D 9 suites were rerun, hidden on the three engines and visible on CrossOver.
 - Schnitzel's engine waits about 40 seconds for a service of Wine (RpcSs) before the first program of a new prefix starts. That is the engine and not LegacyMetal. It makes its test runs the slowest.
 - Stage 2 is not finished. Halo counts as its game with shaders. It still needs a game that really uses the [fixed-function pipeline](compatibility.md#direct3d-9-the-remaining-calls), and the choice of LegacyMetal in Schnitzel.
-- Next, TrackMania Nations Forever, if the owner agrees. It lists a card from before shaders as its minimum, so its lowest settings may use the old pipeline. That is not checked yet.
+- [TrackMania Nations Forever](compatibility.md#trackmania-nations-forever) started at the first try and shows its menu. Most of its draws there use the old pipeline, so it fits as the fixed-function game.
+- Next, drive it into a race, compare its pictures with CrossOver's own Direct3D 9, and try its quality settings and speed.
 
 # Session 62
 
