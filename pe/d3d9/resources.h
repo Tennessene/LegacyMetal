@@ -47,7 +47,7 @@ struct TextureOf : Child<Derived,Stubs>, Sampled {
     D3DTEXTUREFILTERTYPE WINAPI GetAutoGenFilterType() override { return D3DTEXF_LINEAR; }
     void WINAPI GenerateMipSubLevels() override { stale=this->automatic(); }
 };
-struct Texture final : TextureOf<Texture,Direct3DTexture9Stubs,IDirect3DTexture9,D3DRTYPE_TEXTURE> {
+struct Texture : TextureOf<Texture,Direct3DTexture9Stubs,IDirect3DTexture9,D3DRTYPE_TEXTURE> {
     static constexpr uint32_t kind=GPU_FLAT_TEXTURE, faces=1;
     static REFIID iid() { return IID_IDirect3DTexture9; }
     std::vector<Surface *> surfaces;
@@ -66,7 +66,7 @@ struct Texture final : TextureOf<Texture,Direct3DTexture9Stubs,IDirect3DTexture9
     HRESULT WINAPI UnlockRect(UINT level) override { return at(level) ? at(level)->UnlockRect() : D3DERR_INVALIDCALL; }
     HRESULT WINAPI AddDirtyRect(const RECT *) override { return D3D_OK; } // Every write reaches Metal at once
 };
-struct CubeTexture final : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDirect3DCubeTexture9,D3DRTYPE_CUBETEXTURE> {
+struct CubeTexture : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDirect3DCubeTexture9,D3DRTYPE_CUBETEXTURE> {
     static constexpr uint32_t kind=GPU_CUBE, faces=6;
     static REFIID iid() { return IID_IDirect3DCubeTexture9; }
     std::vector<Surface *> surfaces;
@@ -86,7 +86,8 @@ struct CubeTexture final : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDire
     HRESULT WINAPI AddDirtyRect(D3DCUBEMAP_FACES,const RECT *) override { return D3D_OK; }
 };
 struct VolumeTexture;
-struct Volume final : Direct3DVolume9Stubs {
+struct Volume : Direct3DVolume9Stubs {
+    virtual ~Volume() {}
     VolumeTexture *const texture;
     const Format *const format;
     const D3DVOLUME_DESC desc;
@@ -118,7 +119,7 @@ struct Volume final : Direct3DVolume9Stubs {
     HRESULT WINAPI UnlockBox() override;
     void send(const D3DBOX &); // From the memory here to the texture
 };
-struct VolumeTexture final : TextureOf<VolumeTexture,Direct3DVolumeTexture9Stubs,IDirect3DVolumeTexture9,D3DRTYPE_VOLUMETEXTURE> {
+struct VolumeTexture : TextureOf<VolumeTexture,Direct3DVolumeTexture9Stubs,IDirect3DVolumeTexture9,D3DRTYPE_VOLUMETEXTURE> {
     static REFIID iid() { return IID_IDirect3DVolumeTexture9; }
     std::vector<Volume *> volumes;
     VolumeTexture(Device *owner,const Format *format,const D3DSURFACE_DESC &desc,UINT depth,UINT count);
@@ -186,7 +187,7 @@ struct Memory : Child<Derived,Base> {
     }
     HRESULT WINAPI Unlock() override;
 };
-struct VertexBuffer final : Memory<VertexBuffer,Direct3DVertexBuffer9Stubs,D3DVERTEXBUFFER_DESC> {
+struct VertexBuffer : Memory<VertexBuffer,Direct3DVertexBuffer9Stubs,D3DVERTEXBUFFER_DESC> {
     using Memory::Memory;
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
@@ -197,7 +198,7 @@ struct VertexBuffer final : Memory<VertexBuffer,Direct3DVertexBuffer9Stubs,D3DVE
         return S_OK;
     }
 };
-struct IndexBuffer final : Memory<IndexBuffer,Direct3DIndexBuffer9Stubs,D3DINDEXBUFFER_DESC> {
+struct IndexBuffer : Memory<IndexBuffer,Direct3DIndexBuffer9Stubs,D3DINDEXBUFFER_DESC> {
     using Memory::Memory;
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
@@ -209,7 +210,7 @@ struct IndexBuffer final : Memory<IndexBuffer,Direct3DIndexBuffer9Stubs,D3DINDEX
     }
 };
 
-struct Declaration final : Child<Declaration,Direct3DVertexDeclaration9Stubs> {
+struct Declaration : Child<Declaration,Direct3DVertexDeclaration9Stubs> {
     std::vector<D3DVERTEXELEMENT9> elements; // Without the end marker
     Declaration(Device *owner,std::vector<D3DVERTEXELEMENT9> list) : Child(owner), elements(std::move(list)) {}
     bool blocksReset() const { return false; }
@@ -257,11 +258,11 @@ struct Shader : Child<Derived,Base> {
         return D3D_OK;
     }
 };
-struct VertexShader final : Shader<VertexShader,Direct3DVertexShader9Stubs> {
+struct VertexShader : Shader<VertexShader,Direct3DVertexShader9Stubs> {
     using Shader::Shader;
     static REFIID iid() { return IID_IDirect3DVertexShader9; }
 };
-struct PixelShader final : Shader<PixelShader,Direct3DPixelShader9Stubs> {
+struct PixelShader : Shader<PixelShader,Direct3DPixelShader9Stubs> {
     using Shader::Shader;
     static REFIID iid() { return IID_IDirect3DPixelShader9; }
 };

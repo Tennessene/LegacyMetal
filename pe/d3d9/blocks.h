@@ -5,7 +5,7 @@
 // goes into the block and the device stays as it is.
 enum class Kept : BYTE { Render, Stage, Sampler, Transform, Texture, Stream, Indices, Layout, Vertex, Pixel, Floats, Integers, Flags,
                          Viewport, Scissor, Material, Light, LightOn, Plane };
-struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
+struct StateBlock : Child<StateBlock,Direct3DStateBlock9Stubs> {
     struct Item {
         Kept kind;
         WORD a, b; // Stage or register, then the state
@@ -98,7 +98,7 @@ struct StateBlock final : Child<StateBlock,Direct3DStateBlock9Stubs> {
 // Programs wait for an event query to keep the graphics card from falling behind. Batches
 // are already limited to three pictures, so the answer is immediate. An occlusion query counts
 // the pixels that pass between its begin and its end.
-struct Query final : Child<Query,Direct3DQuery9Stubs> {
+struct Query : Child<Query,Direct3DQuery9Stubs> {
     const D3DQUERYTYPE type;
     uint32_t id=0; // Known to the Metal side from the first begin
     DWORD pixels=0;

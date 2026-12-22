@@ -20,7 +20,7 @@ template<class T> static void fillTexture(T *t,Host &host,const Format *format,c
         D3DSURFACE_DESC d=top;
         d.Width=std::max(top.Width>>i,1u);
         d.Height=std::max(top.Height>>i,1u);
-        t->surfaces.push_back(new Surface(t->device,t,format,d,t->id,face<<8|i));
+        t->surfaces.push_back(BORN(t->device,Surface,t->device,t,format,d,t->id,face<<8|i));
     }
 }
 Texture::Texture(Device *owner,const Format *format,const D3DSURFACE_DESC &top,UINT count) : TextureOf(owner,top) {
@@ -41,7 +41,7 @@ VolumeTexture::VolumeTexture(Device *owner,const Format *format,const D3DSURFACE
     levels=count;
     id=startTexture(owner->host,pool,format,top.Width,top.Height,count,GPU_VOLUME,depth);
     for (UINT i=0;i<count;i++)
-        volumes.push_back(new Volume(this,format,{top.Format,D3DRTYPE_VOLUME,top.Usage,pool,std::max(top.Width>>i,1u),std::max(top.Height>>i,1u),std::max(depth>>i,1u)},i));
+        volumes.push_back(BORN(device,Volume,this,format,{top.Format,D3DRTYPE_VOLUME,top.Usage,pool,std::max(top.Width>>i,1u),std::max(top.Height>>i,1u),std::max(depth>>i,1u)},i));
 }
 VolumeTexture::~VolumeTexture() {
     for (auto v : volumes) delete v;
@@ -114,7 +114,7 @@ template<class Kind,class Interface> static HRESULT createShader(Device *device,
         return D3DERR_INVALIDCALL;
     }
     std::vector<DWORD> tokens(code,code+p.length);
-    auto made=new(std::nothrow) Kind(device,std::move(tokens),std::move(p));
+    auto made=BORN(device,Kind,device,std::move(tokens),std::move(p));
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
     *out=made;
@@ -237,9 +237,10 @@ static DWORD realUsage(const Format *format,DWORD usage) { return format->target
 HRESULT WINAPI Device::CreateTexture(UINT w,UINT h,UINT count,DWORD usage,D3DFORMAT name,D3DPOOL pool,IDirect3DTexture9 **out,HANDLE *shared) {
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
+    if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
     auto format=textureFormat(std::max(w,h),std::min(w,h),count,usage,name,pool,shared);
     if (!format || (gpu_blocks(format->gpu) && (w%4 || h%4))) return D3DERR_INVALIDCALL;
-    auto made=new(std::nothrow) Texture(this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,w,h},count);
+    auto made=BORN(this,Texture,this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,w,h},count);
     if (!made) return E_OUTOFMEMORY;
     if (usage & D3DUSAGE_RENDERTARGET) for (auto s : made->surfaces) clear(s,s->bounds(),0);
     if (format->depth) clearDepth(made->surfaces[0],made->surfaces[0]->bounds(),format->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
@@ -250,10 +251,11 @@ HRESULT WINAPI Device::CreateTexture(UINT w,UINT h,UINT count,DWORD usage,D3DFOR
 HRESULT WINAPI Device::CreateCubeTexture(UINT size,UINT count,DWORD usage,D3DFORMAT name,D3DPOOL pool,IDirect3DCubeTexture9 **out,HANDLE *shared) {
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
+    if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
     auto format=textureFormat(size,size,count,usage,name,pool,shared);
     if (!format || (gpu_blocks(format->gpu) && size%4)) return D3DERR_INVALIDCALL;
     if (format->depth) return D3DERR_INVALIDCALL;
-    auto made=new(std::nothrow) CubeTexture(this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,size,size},count);
+    auto made=BORN(this,CubeTexture,this,format,{name,D3DRTYPE_SURFACE,realUsage(format,usage),pool,D3DMULTISAMPLE_NONE,0,size,size},count);
     if (!made) return E_OUTOFMEMORY;
     if (usage & D3DUSAGE_RENDERTARGET) for (auto s : made->surfaces) clear(s,s->bounds(),0);
     made->AddRef();
@@ -263,9 +265,10 @@ HRESULT WINAPI Device::CreateCubeTexture(UINT size,UINT count,DWORD usage,D3DFOR
 HRESULT WINAPI Device::CreateVolumeTexture(UINT w,UINT h,UINT depth,UINT count,DWORD usage,D3DFORMAT name,D3DPOOL pool,IDirect3DVolumeTexture9 **out,HANDLE *shared) {
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
+    if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
     auto format=textureFormat(std::max({w,h,depth}),std::min({w,h,depth}),count,usage,name,pool,shared);
     if (!format || format->depth || depth>2048 || w>2048 || h>2048 || (usage & ~D3DUSAGE_DYNAMIC) || (gpu_blocks(format->gpu) && (w%4 || h%4))) return D3DERR_INVALIDCALL;
-    auto made=new(std::nothrow) VolumeTexture(this,format,{name,D3DRTYPE_SURFACE,usage,pool,D3DMULTISAMPLE_NONE,0,w,h},depth,count);
+    auto made=BORN(this,VolumeTexture,this,format,{name,D3DRTYPE_SURFACE,usage,pool,D3DMULTISAMPLE_NONE,0,w,h},depth,count);
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
     *out=made;
@@ -303,8 +306,9 @@ HRESULT WINAPI Device::UpdateTexture(IDirect3DBaseTexture9 *from,IDirect3DBaseTe
 HRESULT WINAPI Device::CreateVertexBuffer(UINT size,DWORD usage,DWORD fvf,D3DPOOL pool,IDirect3DVertexBuffer9 **out,HANDLE *shared) {
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
+    if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
     if (shared || !size || size>LM_GPU_MAX_BATCH/2 || !goodPool(pool,usage) || pool==D3DPOOL_SCRATCH) return D3DERR_INVALIDCALL;
-    auto made=new(std::nothrow) VertexBuffer(this,{D3DFMT_VERTEXDATA,D3DRTYPE_VERTEXBUFFER,usage,pool,size,fvf});
+    auto made=BORN(this,VertexBuffer,this,{D3DFMT_VERTEXDATA,D3DRTYPE_VERTEXBUFFER,usage,pool,size,fvf});
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
     *out=made;
@@ -313,9 +317,10 @@ HRESULT WINAPI Device::CreateVertexBuffer(UINT size,DWORD usage,DWORD fvf,D3DPOO
 HRESULT WINAPI Device::CreateIndexBuffer(UINT size,DWORD usage,D3DFORMAT format,D3DPOOL pool,IDirect3DIndexBuffer9 **out,HANDLE *shared) {
     if (!out) return D3DERR_INVALIDCALL;
     *out=nullptr;
+    if (extended && pool==D3DPOOL_MANAGED) return D3DERR_INVALIDCALL;
     if (shared || !size || size>LM_GPU_MAX_BATCH/2 || !goodPool(pool,usage) || pool==D3DPOOL_SCRATCH ||
         (format!=D3DFMT_INDEX16 && format!=D3DFMT_INDEX32)) return D3DERR_INVALIDCALL;
-    auto made=new(std::nothrow) IndexBuffer(this,{format,D3DRTYPE_INDEXBUFFER,usage,pool,size});
+    auto made=BORN(this,IndexBuffer,this,{format,D3DRTYPE_INDEXBUFFER,usage,pool,size});
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
     *out=made;
@@ -331,7 +336,7 @@ HRESULT WINAPI Device::CreateVertexDeclaration(const D3DVERTEXELEMENT9 *from,IDi
         if (from->Offset%4) return E_FAIL;
         list.push_back(*from);
     }
-    auto made=new(std::nothrow) Declaration(this,std::move(list));
+    auto made=BORN(this,Declaration,this,std::move(list));
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
     *out=made;
@@ -354,7 +359,7 @@ HRESULT WINAPI Device::SetFVF(DWORD fvf) {
     Declaration *made=nullptr;
     for (auto &k : drawing.known) if (k.first==fvf) made=k.second;
     if (!made) {
-        made=new(std::nothrow) Declaration(this,elementsOf(fvf));
+        made=BORN(this,Declaration,this,elementsOf(fvf));
         if (!made) return E_OUTOFMEMORY;
         made->use();
         drawing.known.push_back({fvf,made});
@@ -565,7 +570,7 @@ HRESULT WINAPI StateBlock::Apply() {
 HRESULT WINAPI Device::CreateStateBlock(D3DSTATEBLOCKTYPE type,IDirect3DStateBlock9 **out) {
     if (!out || type<D3DSBT_ALL || type>D3DSBT_VERTEXSTATE || recording) return D3DERR_INVALIDCALL;
     *out=nullptr;
-    auto made=new(std::nothrow) StateBlock(this);
+    auto made=BORN(this,StateBlock,this);
     if (!made) return E_OUTOFMEMORY;
     made->list(type,drawing);
     if (type==D3DSBT_ALL) made->items.push_back({Kept::Material,1,0,{},nullptr});
@@ -576,7 +581,7 @@ HRESULT WINAPI Device::CreateStateBlock(D3DSTATEBLOCKTYPE type,IDirect3DStateBlo
 }
 HRESULT WINAPI Device::BeginStateBlock() {
     if (recording) return D3DERR_INVALIDCALL;
-    recording=new(std::nothrow) StateBlock(this);
+    recording=BORN(this,StateBlock,this);
     if (!recording) return E_OUTOFMEMORY;
     recording->use();
     return D3D_OK;
@@ -628,7 +633,7 @@ HRESULT WINAPI Device::CreateQuery(D3DQUERYTYPE type,IDirect3DQuery9 **out) {
         return D3DERR_NOTAVAILABLE;
     }
     if (!out) return D3D_OK; // Only asking
-    auto made=new(std::nothrow) Query(this,type);
+    auto made=BORN(this,Query,this,type);
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();
     *out=made;

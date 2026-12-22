@@ -607,6 +607,7 @@ static int starts_full(IDirect3D9 *d3d) {
 static IDirect3D9 *device_parent;
 #include "shadow.h"
 #include "more.h"
+#include "ex.h"
 
 // Without picture checks, so the times are those of a game.
 static int pace(IDirect3DDevice9 *dev) {
@@ -679,6 +680,7 @@ static int run(int pacing) {
         if (project) CHECK(fullscreen(win,dev));
     }
     CHECK(IDirect3DDevice9_Release(dev)==0);
+    if (!pacing) CHECK(threads(d3d,win) && newer(win));
     if (!pacing && project) CHECK(starts_full(d3d));
     CHECK(IDirect3D9_Release(d3d)==0);
     DestroyWindow(win);

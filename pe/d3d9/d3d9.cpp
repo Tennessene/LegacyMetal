@@ -28,12 +28,26 @@ static void missingFormat(const char *use,D3DFORMAT format) {
     if (f>0xffffff) std::fprintf(stderr,"LegacyMetal unsupported %s format %.4s\n",use,reinterpret_cast<const char *>(&f));
     else std::fprintf(stderr,"LegacyMetal unsupported %s format %lu\n",use,f);
 }
+// One lock for everything, held by the guarded versions of all objects. Only devices that were made for
+// several threads have those.
+struct Gate {
+    CRITICAL_SECTION section;
+    Gate() { InitializeCriticalSection(&section); }
+};
+static Gate gate;
+struct Hold {
+    Hold() { EnterCriticalSection(&gate.section); }
+    ~Hold() { LeaveCriticalSection(&gate.section); }
+    Hold(const Hold &)=delete;
+};
 #include "stubs.h"
+#define BORN(owner,Kind,...) ((owner)->guarded ? static_cast<Kind *>(new(std::nothrow) typename Kind::template Guard<Kind>(__VA_ARGS__)) : new(std::nothrow) Kind(__VA_ARGS__))
 #include "../../shaders/dxso.h"
 #include "formats.h"
 #include "states.h"
 
 struct Device;
+enum : DWORD { PRESENT_DONOTFLIP=4, PRESENT_FORCEIMMEDIATE=0x100 }; // Not in every header
 
 // Objects that belong to a device. Programs count their references, and the device keeps
 // what it uses with separate ones. A program's first reference also holds the device.
@@ -42,6 +56,7 @@ struct Child : Base {
     Device *const device;
     LONG refs=0, uses=0;
     explicit Child(Device *owner) : device(owner) {}
+    virtual ~Child() {}
     ULONG WINAPI AddRef() override;
     ULONG WINAPI Release() override;
     void use() { ++uses; }
@@ -51,7 +66,7 @@ struct Child : Base {
 
 struct SwapChain;
 struct Sampled;
-struct Surface final : Child<Surface,Direct3DSurface9Stubs> {
+struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     const Format *const format;
     const D3DSURFACE_DESC desc;
     uint32_t id=0; // Zero for surfaces in system memory
@@ -114,7 +129,7 @@ struct Surface final : Child<Surface,Direct3DSurface9Stubs> {
 };
 static Box boxOf(const RECT &r) { return {DWORD(r.left),DWORD(r.top),DWORD(r.right-r.left),DWORD(r.bottom-r.top)}; }
 
-struct SwapChain final : Child<SwapChain,Direct3DSwapChain9Stubs> {
+struct SwapChain : Child<SwapChain,Direct3DSwapChain9ExStubs> {
     D3DPRESENT_PARAMETERS params;
     std::vector<Surface *> buffers;
     SwapChain(Device *owner,const D3DPRESENT_PARAMETERS &p) : Child(owner), params(p) {}
@@ -128,8 +143,8 @@ struct SwapChain final : Child<SwapChain,Direct3DSwapChain9Stubs> {
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
         *out=nullptr;
-        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DSwapChain9) return E_NOINTERFACE;
-        *out=static_cast<IDirect3DSwapChain9 *>(this);
+        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DSwapChain9 && !(extended() && wanted==IID_IDirect3DSwapChain9Ex)) return E_NOINTERFACE;
+        *out=static_cast<IDirect3DSwapChain9Ex *>(this);
         AddRef();
         return S_OK;
     }
@@ -143,6 +158,20 @@ struct SwapChain final : Child<SwapChain,Direct3DSwapChain9Stubs> {
         return D3D_OK;
     }
     HRESULT WINAPI GetDisplayMode(D3DDISPLAYMODE *out) override;
+    bool extended() const;
+    UINT shown=0; // Pictures so far
+    HRESULT WINAPI GetLastPresentCount(UINT *out) override {
+        if (!out) return D3DERR_INVALIDCALL;
+        *out=this->shown;
+        return D3D_OK;
+    }
+    HRESULT WINAPI GetPresentStats(D3DPRESENTSTATS *out) override {
+        if (!out) return D3DERR_INVALIDCALL;
+        *out={};
+        out->PresentCount=this->shown;
+        return D3D_OK;
+    }
+    HRESULT WINAPI GetDisplayModeEx(D3DDISPLAYMODEEX *out,D3DDISPLAYROTATION *turned) override;
     HRESULT WINAPI GetPresentParameters(D3DPRESENT_PARAMETERS *out) override {
         if (!out) return D3DERR_INVALIDCALL;
         *out=params;
@@ -159,13 +188,49 @@ static DWORD desktopRate() {
 // The number that Metal takes, or zero. Every Mac has two and four. The kind without a mask leaves the choice open.
 static UINT samplesOf(D3DMULTISAMPLE_TYPE t) { return t<=1 ? t ? 4 : 1 : t==D3DMULTISAMPLE_2_SAMPLES || t==D3DMULTISAMPLE_4_SAMPLES ? UINT(t) : 0; }
 
-struct Direct3D final : Direct3D9Stubs {
+static D3DDISPLAYMODEEX longer(const D3DDISPLAYMODE &m) {
+    return {sizeof(D3DDISPLAYMODEEX),m.Width,m.Height,m.RefreshRate,m.Format,D3DSCANLINEORDERING_PROGRESSIVE};
+}
+struct Direct3D : Direct3D9ExStubs {
     LONG refs=1;
+    const bool extended;
+    explicit Direct3D(bool ex) : extended(ex) {}
+    virtual ~Direct3D() {}
+    UINT WINAPI GetAdapterModeCountEx(UINT adapter,const D3DDISPLAYMODEFILTER *f) override {
+        return !f || f->ScanLineOrdering==D3DSCANLINEORDERING_INTERLACED ? 0 : GetAdapterModeCount(adapter,f->Format);
+    }
+    HRESULT WINAPI EnumAdapterModesEx(UINT adapter,const D3DDISPLAYMODEFILTER *f,UINT index,D3DDISPLAYMODEEX *out) override {
+        D3DDISPLAYMODE m;
+        if (!f || !out || f->ScanLineOrdering==D3DSCANLINEORDERING_INTERLACED) return D3DERR_INVALIDCALL;
+        HRESULT hr=EnumAdapterModes(adapter,f->Format,index,&m);
+        if (SUCCEEDED(hr)) *out=longer(m);
+        return hr;
+    }
+    HRESULT WINAPI GetAdapterDisplayModeEx(UINT adapter,D3DDISPLAYMODEEX *out,D3DDISPLAYROTATION *turned) override {
+        D3DDISPLAYMODE m;
+        if (!out && !turned) return D3DERR_INVALIDCALL;
+        HRESULT hr=GetAdapterDisplayMode(adapter,&m);
+        if (FAILED(hr)) return hr;
+        if (out) *out=longer(m);
+        if (turned) *turned=D3DDISPLAYROTATION_IDENTITY;
+        return D3D_OK;
+    }
+    HRESULT WINAPI GetAdapterLUID(UINT adapter,LUID *out) override {
+        if (adapter || !out) return D3DERR_INVALIDCALL;
+        *out={0x4c4d,0};
+        return D3D_OK;
+    }
+    HRESULT WINAPI CreateDeviceEx(UINT,D3DDEVTYPE,HWND,DWORD,D3DPRESENT_PARAMETERS *,D3DDISPLAYMODEEX *,IDirect3DDevice9Ex **) override;
+    // A fullscreen picture comes with its mode. A window needs none, and one that is given does no harm.
+    static bool agrees(const D3DPRESENT_PARAMETERS *p,const D3DDISPLAYMODEEX *m) {
+        if (!p || (!p->Windowed && !m)) return false;
+        return p->Windowed || (m->Size==sizeof *m && m->Width==p->BackBufferWidth && m->Height==p->BackBufferHeight);
+    }
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
         *out=nullptr;
-        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3D9) return E_NOINTERFACE;
-        *out=static_cast<IDirect3D9 *>(this);
+        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3D9 && !(extended && wanted==IID_IDirect3D9Ex)) return E_NOINTERFACE;
+        *out=static_cast<IDirect3D9Ex *>(this);
         AddRef();
         return S_OK;
     }
@@ -349,8 +414,10 @@ struct Direct3D final : Direct3D9Stubs {
 #include "draw.h"
 #include "blocks.h"
 
-struct Device final : Direct3DDevice9Stubs {
+struct Device : Direct3DDevice9ExStubs {
     LONG refs=1;
+    const bool guarded; // Several threads may call
+    const bool extended; // Made by Direct3DCreate9Ex. It is never lost and has no managed pool.
     Direct3D *const parent;
     const D3DDEVICE_CREATION_PARAMETERS creation;
     Host host;
@@ -373,13 +440,14 @@ struct Device final : Direct3DDevice9Stubs {
     LONG borrowed=0; // Objects the program holds that a Reset would invalidate
     bool scene=false, lost=false, seen=false, lightingSent=false;
 
-    Device(Direct3D *owner,const D3DDEVICE_CREATION_PARAMETERS &p) : parent(owner), creation(p) {
+    Device(Direct3D *owner,const D3DDEVICE_CREATION_PARAMETERS &p)
+        : guarded(p.BehaviorFlags & D3DCREATE_MULTITHREADED), extended(owner->extended), parent(owner), creation(p) {
         parent->AddRef();
         resetStates(states,false);
         drawing.defaults();
         for (int i=0;i<256;i++) gamma.red[i]=gamma.green[i]=gamma.blue[i]=i*257;
     }
-    ~Device() {
+    virtual ~Device() {
         if (recording) recording->unuse();
         if (cursor) DestroyCursor(cursor);
         drawing.release();
@@ -391,8 +459,8 @@ struct Device final : Direct3DDevice9Stubs {
     HRESULT WINAPI QueryInterface(REFIID wanted,void **out) override {
         if (!out) return E_POINTER;
         *out=nullptr;
-        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DDevice9) return E_NOINTERFACE;
-        *out=static_cast<IDirect3DDevice9 *>(this);
+        if (wanted!=IID_IUnknown && wanted!=IID_IDirect3DDevice9 && !(extended && wanted==IID_IDirect3DDevice9Ex)) return E_NOINTERFACE;
+        *out=static_cast<IDirect3DDevice9Ex *>(this);
         AddRef();
         return S_OK;
     }
@@ -412,12 +480,12 @@ struct Device final : Direct3DDevice9Stubs {
         chain=nullptr;
     }
     SwapChain *chainOf(const D3DPRESENT_PARAMETERS &p,const Format *format) {
-        auto made=new(std::nothrow) SwapChain(this,p);
+        auto made=BORN(this,SwapChain,this,p);
         if (!made) return nullptr;
         const D3DSURFACE_DESC desc{p.BackBufferFormat,D3DRTYPE_SURFACE,D3DUSAGE_RENDERTARGET,D3DPOOL_DEFAULT,p.MultiSampleType,p.MultiSampleQuality,
                                    p.BackBufferWidth,p.BackBufferHeight};
         for (UINT i=0;i<p.BackBufferCount;i++) {
-            auto s=new(std::nothrow) Surface(this,format,desc,p.Flags & D3DPRESENTFLAG_LOCKABLE_BACKBUFFER);
+            auto s=BORN(this,Surface,this,format,desc,p.Flags & D3DPRESENTFLAG_LOCKABLE_BACKBUFFER);
             if (!s) { delete made; return nullptr; }
             s->use();
             s->container=made;
@@ -448,13 +516,13 @@ struct Device final : Direct3DDevice9Stubs {
         *out=made;
         return D3D_OK;
     }
-    HRESULT start(D3DPRESENT_PARAMETERS *given) {
+    HRESULT start(D3DPRESENT_PARAMETERS *given,bool keep=false) {
         if (!given) return D3DERR_INVALIDCALL;
         D3DPRESENT_PARAMETERS p=*given;
         HWND window=p.hDeviceWindow ? p.hDeviceWindow : creation.hFocusWindow;
         DWORD pid=0;
         if (!window || !GetWindowThreadProcessId(window,&pid) || pid!=GetCurrentProcessId()) return D3DERR_INVALIDCALL;
-        if (p.BackBufferCount>3 || p.SwapEffect<D3DSWAPEFFECT_DISCARD || p.SwapEffect>D3DSWAPEFFECT_COPY ||
+        if (p.BackBufferCount>3 || p.SwapEffect<D3DSWAPEFFECT_DISCARD || (p.SwapEffect>D3DSWAPEFFECT_COPY && !(extended && p.SwapEffect==D3DSWAPEFFECT_FLIPEX)) ||
             (p.SwapEffect==D3DSWAPEFFECT_COPY && p.BackBufferCount>1)) return D3DERR_INVALIDCALL;
         if (!p.BackBufferCount) p.BackBufferCount=1;
         if (p.MultiSampleType && (p.SwapEffect!=D3DSWAPEFFECT_DISCARD || !samplesOf(p.MultiSampleType) || p.MultiSampleQuality ||
@@ -476,8 +544,10 @@ struct Device final : Direct3DDevice9Stubs {
         // Return the values that were filled in, also when a later step fails.
         *given=p;
         p.hDeviceWindow=window;
-        drawing.release();
-        drawing.defaults();
+        if (!keep) {
+            drawing.release();
+            drawing.defaults();
+        }
         dropChain();
         if (!p.Windowed && !fullscreen.enter(window)) return D3DERR_INVALIDCALL;
         host.window=window;
@@ -489,7 +559,7 @@ struct Device final : Direct3DDevice9Stubs {
         if (depthFormat) {
             desc.Format=p.AutoDepthStencilFormat;
             desc.Usage=D3DUSAGE_DEPTHSTENCIL;
-            auto made=new(std::nothrow) Surface(this,depthFormat,desc,false);
+            auto made=BORN(this,Surface,this,depthFormat,desc,false);
             if (!made) return E_OUTOFMEMORY;
             bind(depth,made);
         }
@@ -515,21 +585,66 @@ struct Device final : Direct3DDevice9Stubs {
         return seen && !ours;
     }
     HRESULT WINAPI TestCooperativeLevel() override {
+        if (extended) return D3D_OK;
         lost |= away();
         return !lost ? D3D_OK : away() ? D3DERR_DEVICELOST : D3DERR_DEVICENOTRESET;
     }
     HRESULT WINAPI Reset(D3DPRESENT_PARAMETERS *p) override {
         if (!p) return D3DERR_INVALIDCALL;
-        if (away()) return D3DERR_DEVICELOST;
-        if (borrowed) {
+        if (!extended && away()) return D3DERR_DEVICELOST;
+        // The newer kind keeps all objects and states.
+        if (borrowed && !extended) {
             lost=true;
             return D3DERR_INVALIDCALL;
         }
-        HRESULT hr=start(p);
+        HRESULT hr=start(p,extended);
         lost=FAILED(hr);
-        if (!lost) resetStates(states,depth);
+        if (!lost && !extended) resetStates(states,depth);
         scene=false;
         return hr;
+    }
+
+    // What Direct3D 9Ex adds
+    HRESULT WINAPI ResetEx(D3DPRESENT_PARAMETERS *p,D3DDISPLAYMODEEX *mode) override {
+        return Direct3D::agrees(p,mode) ? Reset(p) : D3DERR_INVALIDCALL;
+    }
+    HRESULT WINAPI PresentEx(const RECT *from,const RECT *to,HWND window,const RGNDATA *dirty,DWORD flags) override {
+        return chain ? chain->Present(from,to,window,dirty,flags) : D3DERR_INVALIDCALL;
+    }
+    HRESULT WINAPI CheckDeviceState(HWND window) override {
+        if (!window && chain) window=chain->params.hDeviceWindow;
+        return away() || IsIconic(window) ? S_PRESENT_OCCLUDED : S_OK;
+    }
+    HRESULT WINAPI GetDisplayModeEx(UINT index,D3DDISPLAYMODEEX *out,D3DDISPLAYROTATION *turned) override {
+        return index || !chain ? D3DERR_INVALIDCALL : chain->GetDisplayModeEx(out,turned);
+    }
+    UINT latency=3;
+    INT priority=0;
+    HRESULT WINAPI SetMaximumFrameLatency(UINT n) override { if (n>20) return D3DERR_INVALIDCALL; latency=n ? n : 3; return D3D_OK; }
+    HRESULT WINAPI GetMaximumFrameLatency(UINT *out) override { if (!out) return D3DERR_INVALIDCALL; *out=latency; return D3D_OK; }
+    HRESULT WINAPI SetGPUThreadPriority(INT n) override { if (n<-7 || n>7) return D3DERR_INVALIDCALL; priority=n; return D3D_OK; }
+    HRESULT WINAPI GetGPUThreadPriority(INT *out) override { if (!out) return D3DERR_INVALIDCALL; *out=priority; return D3D_OK; }
+    HRESULT WINAPI CheckResourceResidency(IDirect3DResource9 **,UINT32) override { return S_OK; } // All of them are in memory
+    HRESULT WINAPI WaitForVBlank(UINT index) override {
+        if (index) return D3DERR_INVALIDCALL;
+        // To the next multiple of the refresh time. The real start of a refresh is not known here.
+        LARGE_INTEGER rate, now;
+        QueryPerformanceFrequency(&rate);
+        QueryPerformanceCounter(&now);
+        const LONGLONG step=rate.QuadPart/std::max<DWORD>(desktopRate(),1), left=step-now.QuadPart%step;
+        Sleep(DWORD(left*1000/rate.QuadPart)+1);
+        return D3D_OK;
+    }
+    HRESULT WINAPI CreateRenderTargetEx(UINT w,UINT h,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD quality,BOOL lockable,
+                                        IDirect3DSurface9 **out,HANDLE *shared,DWORD usage) override {
+        return usage ? D3DERR_INVALIDCALL : CreateRenderTarget(w,h,format,samples,quality,lockable,out,shared);
+    }
+    HRESULT WINAPI CreateOffscreenPlainSurfaceEx(UINT w,UINT h,D3DFORMAT format,D3DPOOL pool,IDirect3DSurface9 **out,HANDLE *shared,DWORD usage) override {
+        return usage ? D3DERR_INVALIDCALL : CreateOffscreenPlainSurface(w,h,format,pool,out,shared);
+    }
+    HRESULT WINAPI CreateDepthStencilSurfaceEx(UINT w,UINT h,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD quality,BOOL discard,
+                                               IDirect3DSurface9 **out,HANDLE *shared,DWORD usage) override {
+        return usage ? D3DERR_INVALIDCALL : CreateDepthStencilSurface(w,h,format,samples,quality,discard,out,shared);
     }
 
     HRESULT WINAPI GetDirect3D(IDirect3D9 **out) override {
@@ -585,7 +700,7 @@ struct Device final : Direct3DDevice9Stubs {
         auto format=findFormat(desc.Format);
         if (!format) missingFormat("surface",desc.Format);
         if (shared || !format || ((desc.Usage & D3DUSAGE_RENDERTARGET) && !format->target) || !desc.Width || !desc.Height || desc.Width>LM_MAX_DIM || desc.Height>LM_MAX_DIM) return D3DERR_INVALIDCALL;
-        auto made=new(std::nothrow) Surface(this,format,desc,lockable);
+        auto made=BORN(this,Surface,this,format,desc,lockable);
         if (!made) return E_OUTOFMEMORY;
         made->AddRef();
         *out=made;
@@ -1008,9 +1123,20 @@ HRESULT WINAPI SwapChain::GetDisplayMode(D3DDISPLAYMODE *out) {
     }
     return hr;
 }
+bool SwapChain::extended() const { return device->extended; }
+HRESULT WINAPI SwapChain::GetDisplayModeEx(D3DDISPLAYMODEEX *out,D3DDISPLAYROTATION *turned) {
+    D3DDISPLAYMODE m;
+    if (!out && !turned) return D3DERR_INVALIDCALL;
+    HRESULT hr=GetDisplayMode(&m);
+    if (FAILED(hr)) return hr;
+    if (out) *out=longer(m);
+    if (turned) *turned=D3DDISPLAYROTATION_IDENTITY;
+    return D3D_OK;
+}
 HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,const RGNDATA *,DWORD flags) {
-    if (device->scene || (flags & ~D3DPRESENT_LINEAR_CONTENT)) return D3DERR_INVALIDCALL;
-    if (device->lost |= device->away()) return device->away() ? D3DERR_DEVICELOST : D3DERR_DEVICENOTRESET;
+    if (device->scene || (flags & ~DWORD(D3DPRESENT_LINEAR_CONTENT|D3DPRESENT_DONOTWAIT|PRESENT_DONOTFLIP|PRESENT_FORCEIMMEDIATE))) return D3DERR_INVALIDCALL;
+    if (device->extended && device->away()) return device->host.flush() ? S_PRESENT_OCCLUDED : D3DERR_DEVICEHUNG;
+    if (device->lost |= !device->extended && device->away()) return device->away() ? D3DERR_DEVICELOST : D3DERR_DEVICENOTRESET;
     if (!window) window=params.hDeviceWindow;
     Surface *shown=buffers[0];
     if (shown->locked) return D3DERR_INVALIDCALL;
@@ -1036,6 +1162,8 @@ HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,co
     const UINT interval=params.PresentationInterval;
     p->interval=interval==D3DPRESENT_INTERVAL_IMMEDIATE ? 0 : interval==D3DPRESENT_INTERVAL_TWO ? 2 :
                 interval==D3DPRESENT_INTERVAL_THREE ? 3 : interval==D3DPRESENT_INTERVAL_FOUR ? 4 : 1;
+    if (flags & PRESENT_FORCEIMMEDIATE) p->interval=0;
+    this->shown++;
     device->host.window=window;
     const bool ok=device->host.flush();
     // The back buffers move up. What was shown comes last.
@@ -1051,7 +1179,8 @@ HRESULT WINAPI Direct3D::CreateDevice(UINT adapter,D3DDEVTYPE type,HWND focus,DW
     if (adapter || !p || !processing || (processing & (processing-1))) return D3DERR_INVALIDCALL;
     if (type!=D3DDEVTYPE_HAL) return D3DERR_NOTAVAILABLE;
     if (!focus && (!p->Windowed || !p->hDeviceWindow)) return D3DERR_INVALIDCALL;
-    auto made=new(std::nothrow) Device(this,{adapter,type,focus,flags});
+    const D3DDEVICE_CREATION_PARAMETERS how{adapter,type,focus,flags};
+    Device *made=flags & D3DCREATE_MULTITHREADED ? new(std::nothrow) Direct3DDevice9ExGuard<Device>(this,how) : new(std::nothrow) Device(this,how);
     if (!made) return E_OUTOFMEMORY;
     HRESULT hr=made->host.open() ? made->start(p) : D3DERR_NOTAVAILABLE;
     if (FAILED(hr)) made->Release();
@@ -1059,14 +1188,25 @@ HRESULT WINAPI Direct3D::CreateDevice(UINT adapter,D3DDEVTYPE type,HWND focus,DW
     return hr;
 }
 
+HRESULT WINAPI Direct3D::CreateDeviceEx(UINT adapter,D3DDEVTYPE type,HWND focus,DWORD flags,D3DPRESENT_PARAMETERS *p,D3DDISPLAYMODEEX *mode,
+                                         IDirect3DDevice9Ex **out) {
+    if (!out) return D3DERR_INVALIDCALL;
+    *out=nullptr;
+    if (!agrees(p,mode)) return D3DERR_INVALIDCALL;
+    IDirect3DDevice9 *made=nullptr;
+    HRESULT hr=CreateDevice(adapter,type,focus,flags,p,&made);
+    *out=static_cast<IDirect3DDevice9Ex *>(made);
+    return hr;
+}
+
 extern "C" IDirect3D9 *WINAPI Direct3DCreate9(UINT version) {
     // The debug runtime sets the top bit.
-    return (version & 0x7fffffff)>D3D_SDK_VERSION ? nullptr : new(std::nothrow) Direct3D;
+    return (version & 0x7fffffff)>D3D_SDK_VERSION ? nullptr : new(std::nothrow) Direct3D(false);
 }
-// The answer of a system without the newer driver model. Programs continue with version 9.
-extern "C" HRESULT WINAPI Direct3DCreate9Ex(UINT,IDirect3D9Ex **out) {
-    if (out) *out=nullptr;
-    return D3DERR_NOTAVAILABLE;
+extern "C" HRESULT WINAPI Direct3DCreate9Ex(UINT version,IDirect3D9Ex **out) {
+    if (!out) return D3DERR_INVALIDCALL;
+    *out=(version & 0x7fffffff)>D3D_SDK_VERSION ? nullptr : new(std::nothrow) Direct3D(true);
+    return *out ? D3D_OK : D3DERR_NOTAVAILABLE;
 }
 extern "C" int WINAPI D3DPERF_BeginEvent(D3DCOLOR,LPCWSTR) { return -1; }
 extern "C" int WINAPI D3DPERF_EndEvent() { return -1; }
