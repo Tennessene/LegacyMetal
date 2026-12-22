@@ -1059,6 +1059,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         pendingPalette=false;
         pixels->frame->keys={};
         pixels->frame->op=LM_BLIT;
+        pixels->frame->dest=picture_box(draw->mode.width,draw->mode.height,client.right,client.bottom);
         stamp(pixels->frame);
         hr=submit(pixels->frame,client);
         if (SUCCEEDED(hr)) {
@@ -1094,6 +1095,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         f->keys={};
         if (!key && !destKey && !crop && EqualRect(dst,&client)) {
             f->op = LM_BLIT;
+            f->dest = {}; // An earlier partial draw may have left a box here.
             if (src) stamp(f);
             return submit(f,client);
         }

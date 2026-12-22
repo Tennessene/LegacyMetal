@@ -149,6 +149,7 @@ struct Source {
     Frame header;
     uint8_t bytes[W*4*H+LM_PALETTE_BYTES+16];
     static uint32_t serial;
+    Box picture{};
     explicit Source(uint32_t format) : header{}, bytes{} {
         unsigned pitch=row_pitch(format,W);
         header={LM_FRAME_VERSION,uint32_t(sizeof(Frame)+pitch*H+(format==LM_INDEX8 ? LM_PALETTE_BYTES : 0)),
@@ -164,12 +165,51 @@ struct Source {
     bool draw(id<MTLTexture> target,uint32_t verify=1) {
         if (!header.stampLo) header.stampLo=++serial;
         header.op=LM_BLIT;
+        header.dest=picture;
         header.verify=verify;
         return valid_frame(&header) && encodeFrame(&header,target,nil);
     }
 };
 uint32_t Source::serial=1000;
 static_assert(offsetof(Source,bytes)==sizeof(Frame));
+
+static int pictureTests(id<MTLTexture> target) {
+    struct { uint32_t mw,mh,w,h; Box want; } cases[]={
+        {640,480,1470,956,{97,0,1275,956}}, {320,200,1470,956,{97,0,1275,956}},
+        {640,400,800,600,{0,0,800,600}},    {1280,800,1280,800,{0,0,1280,800}},
+        {640,480,600,900,{0,225,600,450}},  {800,600,800,600,{0,0,800,600}},
+        {1,4096,1,1,{0,0,1,1}},             {4096,1,1,4096,{0,2047,1,1}}};
+    for (auto &c : cases) {
+        Box b=picture_box(c.mw,c.mh,c.w,c.h);
+        if (memcmp(&b,&c.want,sizeof b)) {
+            fprintf(stderr,"FAIL picture %ux%u in %ux%u: %ux%u at %u,%u\n",c.mw,c.mh,c.w,c.h,b.width,b.height,b.x,b.y);
+            return 41;
+        }
+    }
+    for (uint32_t format=0;format<LM_FORMAT_COUNT;format++) {
+        Source s(format);
+        if (!s.draw(target)) return 42;
+        // Bars must replace the previous full picture, on the sides and then above and below.
+        for (Box b : {Box{8,0,121,91},Box{0,10,137,70},Box{31,17,40,33}}) {
+            s.picture=b;
+            s.write({4,2,3,2},uint8_t(b.x+90));
+            if (!s.draw(target)) return 43;
+        }
+        // Reads rebuild the retained picture with its bars, also after the client shrinks.
+        struct { Frame header; uint32_t pixel; } read={
+            {LM_FRAME_VERSION,sizeof(read),LM_READ,1,137,91,1,1,sizeof(Frame),4,1,LM_XRGB32,{},{30,17,1,1},{},0,0,0,0,{}},1};
+        if (!valid_frame(&read.header) || !readPrimary(&read.header) || read.pixel!=0xff000000) return 44;
+        if (!s.draw(target)) return 45;
+        read.header.width=20;
+        read.header.height=12;
+        read.header.dest={19,11,1,1};
+        if (!valid_frame(&read.header) || !readPrimary(&read.header) || read.pixel!=0xff000000) return 46;
+        s.picture={100,0,38,91};
+        if (s.draw(target)) return 47; // One pixel outside the client
+    }
+    fprintf(stderr,"PASS picture shapes, black bars and retained reads\n");
+    return 0;
+}
 
 static int boundedTests(id<MTLTexture> target) {
     for (uint32_t format=0;format<LM_FORMAT_COUNT;format++) {
@@ -417,6 +457,7 @@ int main() {
         f24.dest={17,3,11,7};
         if (!valid_frame(&f24) || !encodeFrame(&f24,target,nil)) return 26;
         if (int failed=boundedTests(target)) return failed;
+        if (int failed=pictureTests(target)) return failed;
     }
     r.op = LM_CLOSE;
     return handle(&r);

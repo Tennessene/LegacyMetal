@@ -138,6 +138,8 @@ run() {
         local fade
         fade=$(awk -v full="$full" '$1==full && ($6=="upload=308224" || seen) && n<9 {seen=1; n++; sub("first=ff","",$5); sub("upload=","",$6); print $5 ":" $6}' "$base/$label.log" | paste -sd ' ' -)
         test "$fade" = "000000:308224 000000:308224 2900fe:1024 5100fe:1024 7900fe:1024 a101fe:1024 a101fe:1024 a101fe:20896 a100ff:308224"
+        # Every logical mode here was a 4:3 picture. Allow for rounding to whole pixels.
+        awk '/^picture / {split($2,p,"x"); split($6,c,"x"); d=p[1]*3-p[2]*4; if (d<0) d=-d; if (d>4 || (p[1]!=c[1] && p[2]!=c[2])) exit 1; n++} END {if (!n) exit 1}' "$base/$label.log"
         grep -q 'PASS game startup, palette fade' "$base/$label.log"
         grep -q 'LegacyMetal unsupported SetCooperativeLevel flags 00000408' "$base/$label.log"
         grep -q 'PASS virtual indexed primary' "$base/$label.log"

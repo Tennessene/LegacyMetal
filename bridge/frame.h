@@ -4,9 +4,10 @@
 
 // XRGB32, padded RGB555/RGB565/BGR24 or indexed rows follow the header.
 // Indexed frames end with 256 four-byte RGB and flag entries. All rectangles are half-open.
-// LM_BLIT scales the entire source to the client. LM_PATCH uses clipped boxes.
+// LM_BLIT scales the entire source to dest, or to the client when dest is zero, and
+// clears the rest of the client to black. LM_PATCH uses clipped boxes.
 // LM_READ returns the requested client box in tightly packed rows.
-enum { LM_FRAME_VERSION=6, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_MAX_DIM=4096 };
+enum { LM_FRAME_VERSION=7, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_MAX_DIM=4096 };
 enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
@@ -48,6 +49,21 @@ static inline int inside_box(Box b, uint32_t width, uint32_t height) {
            b.width<=width-b.x && b.height<=height-b.y;
 }
 
+// The largest centered box with the shape a mode had on a monitor. Pixels are square
+// except in 320x200 and 640x400, which filled a 4:3 screen.
+static inline Box picture_box(uint32_t mode_width,uint32_t mode_height,uint32_t width,uint32_t height) {
+    uint32_t across=mode_width, down=mode_height;
+    if (across<=640 && across*10==down*16) { across=4; down=3; }
+    Box b={0,0,width,height};
+    if (width*down>height*across) b.width=(height*across+down/2)/down;
+    else b.height=(width*down+across/2)/across;
+    if (!b.width) b.width=1;
+    if (!b.height) b.height=1;
+    b.x=(width-b.width)/2;
+    b.y=(height-b.height)/2;
+    return b;
+}
+
 // Record a write of unknown extent.
 static inline void touch_all(Frame *f) {
     f->stampLo=f->stampHi=f->baseLo=f->baseHi=0;
@@ -84,9 +100,10 @@ static inline int valid_frame(const Frame *f) {
         f->src_width>LM_MAX_DIM || f->src_height>LM_MAX_DIM ||
         f->offset!=sizeof(Frame) || f->pitch!=row_pitch(f->format,f->src_width) ||
         f->size!=f->offset+f->pitch*f->src_height+(indexed ? LM_PALETTE_BYTES : 0)) return 0;
+    const int whole = !(f->dest.x | f->dest.y | f->dest.width | f->dest.height);
     if (f->op==LM_BLIT)
-        return !(f->baseLo || f->baseHi) ||
-               ((f->stampLo || f->stampHi) && inside_box(f->dirty,f->src_width,f->src_height));
+        return (whole || inside_box(f->dest,f->width,f->height)) && (!(f->baseLo || f->baseHi) ||
+               ((f->stampLo || f->stampHi) && inside_box(f->dirty,f->src_width,f->src_height)));
     if (!inside_box(f->dest,f->width,f->height)) return 0;
     if (f->op==LM_READ)
         return f->format==LM_XRGB32 && f->dest.width==f->src_width && f->dest.height==f->src_height;

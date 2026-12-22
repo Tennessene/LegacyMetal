@@ -40,7 +40,7 @@ static bool createFrameLibrary() {
         uint source_index(float4 p, constant uint4 *params) {
             uint4 size = params[0], box = params[1];
             uint2 xy = box.z ? ((uint2(p.xy) - box.xy) * box.zw) >> 16
-                             : uint2(p.xy) * size.zw / size.xy;
+                             : (uint2(p.xy) - box.xy) * size.zw / size.xy;
             return xy.y * size.z + xy.x;
         }
         fragment float4 indexedStretch(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
@@ -114,6 +114,13 @@ static uint8_t lastPalette[LM_PALETTE_BYTES];
 static std::vector<uint32_t> reference;
 static unsigned refWidth, refHeight;
 
+static bool letterboxed(const Frame &f) {
+    return f.op==LM_BLIT && f.dest.width && (f.dest.width!=f.width || f.dest.height!=f.height);
+}
+static Box targetBox(const Frame &f) {
+    return f.op==LM_PATCH || letterboxed(f) ? f.dest : Box{0,0,f.width,f.height};
+}
+
 static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> buffer,
                  const Frame &f, const uint8_t *palette, MTLLoadAction load) {
     auto pipeline = pipelineFor(f.format,f.keys.flags);
@@ -127,7 +134,9 @@ static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> 
     auto encoder = [cmd renderCommandEncoderWithDescriptor:pass];
     if (!encoder) return false;
     bool patch = f.op==LM_PATCH;
-    Box box = patch ? f.dest : Box{0,0,f.width,f.height};
+    Box box = targetBox(f);
+    // A retained frame can be redrawn into a smaller client after a resize.
+    if (box.x>=target.width || box.y>=target.height) { [encoder endEncoding]; return true; }
     uint32_t sizes[] = {box.width,box.height,f.src_width,f.src_height,
                         box.x,box.y,patch ? (f.source.width<<16)/box.width : 0,
                         patch ? (f.source.height<<16)/box.height : 0,
@@ -135,7 +144,7 @@ static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> 
     bool indexed = f.format==LM_INDEX8;
     [encoder setRenderPipelineState:pipeline];
     [encoder setScissorRect:MTLScissorRect{box.x,box.y,
-        std::min<NSUInteger>(box.width,target.width),std::min<NSUInteger>(box.height,target.height)}];
+        std::min<NSUInteger>(box.width,target.width-box.x),std::min<NSUInteger>(box.height,target.height-box.y)}];
     [encoder setFragmentBuffer:buffer offset:0 atIndex:0];
     // Metal copies inline bytes at encode time. Palette updates never overwrite in-flight indices.
     if (indexed) [encoder setFragmentBytes:palette length:LM_PALETTE_BYTES atIndex:2];
@@ -282,7 +291,8 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     Frame packed = *f;
     packed.src_width=src.width;
     packed.src_height=src.height;
-    if (!draw(cmd,renderTarget,slot.buffer,packed,palette,patch ? MTLLoadActionLoad : MTLLoadActionDontCare))
+    if (!draw(cmd,renderTarget,slot.buffer,packed,palette,patch ? MTLLoadActionLoad :
+              letterboxed(*f) ? MTLLoadActionClear : MTLLoadActionDontCare))
         return false;
     if (patch && !transfer(cmd,renderTarget,target)) return false;
 
@@ -334,14 +344,22 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     submitted();
     auto actual = (const uint32_t *)result.contents;
     // Verification only. Compare the complete drawable, including untouched pixels.
-    Box box = patch ? f->dest : Box{0,0,f->width,f->height};
+    Box box = targetBox(*f);
+    if (letterboxed(*f)) {
+        static Box shown{};
+        if (memcmp(&shown,&box,sizeof box)) {
+            shown=box;
+            fprintf(stderr,"picture %ux%u at %u,%u in %ux%u\n",box.width,box.height,box.x,box.y,f->width,f->height);
+        }
+    }
     unsigned stepX=(src.width<<16)/box.width, stepY=(src.height<<16)/box.height;
     for (unsigned y=0;y<f->height;y++) {
         for (unsigned x=0;x<f->width;x++) {
-            uint32_t expected = x<refWidth && y<refHeight ? reference[y*refWidth+x] : 0xff000000;
+            // Partial draws keep the earlier picture. Full draws leave black bars.
+            uint32_t expected = patch && x<refWidth && y<refHeight ? reference[y*refWidth+x] : 0xff000000;
             if (x>=box.x && x-box.x<box.width && y>=box.y && y-box.y<box.height) {
-                unsigned u=patch ? ((x-box.x)*stepX)>>16 : x*src.width/box.width;
-                unsigned v=patch ? ((y-box.y)*stepY)>>16 : y*src.height/box.height;
+                unsigned u=patch ? ((x-box.x)*stepX)>>16 : (x-box.x)*src.width/box.width;
+                unsigned v=patch ? ((y-box.y)*stepY)>>16 : (y-box.y)*src.height/box.height;
                 auto row = pixels+v*f->pitch;
                 uint32_t background=expected;
                 if (indexed) {
@@ -382,7 +400,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         memcpy(reference.data()+y*refWidth,actual+y*stride,refWidth*4);
     fprintf(stderr,"%s %.6f %ux%u exact=%u first=%08x upload=%u\n",
             !drawable?"offscreen":patch?"updated":"presented",
-            time,f->width,f->height,f->width*f->height,actual[0],uploaded+(indexed ? LM_PALETTE_BYTES : 0));
+            time,f->width,f->height,f->width*f->height,actual[patch ? 0 : box.y*stride+box.x],uploaded+(indexed ? LM_PALETTE_BYTES : 0));
     return true;
 }
 
