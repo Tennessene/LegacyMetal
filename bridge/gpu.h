@@ -4,7 +4,7 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x39440007, LM_GPU_MAX_BATCH=256<<20 };
+enum { LM_GPU_VERSION=0x39440008, LM_GPU_MAX_BATCH=256<<20 };
 enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED, GPU_LIGHTING };
 enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2 };
 enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4 }; // Kinds of textures, numbered as in shaders
@@ -19,7 +19,7 @@ enum { GPU_LINEAR=1, GPU_OPAQUE=2 }; // GpuCopy flags. Opaque sources read as al
 
 typedef struct { uint32_t version, size, hwnd, verify; } GpuBatch;
 typedef struct { uint32_t op, size; } GpuHead;
-typedef struct { GpuHead head; uint32_t id, format, width, height, levels, kind, depth; } GpuCreate;
+typedef struct { GpuHead head; uint32_t id, format, width, height, levels, kind, depth, samples; } GpuCreate; // Samples for each pixel, usually 1
 typedef struct { GpuHead head; uint32_t id; } GpuMips; // Fill all levels from the first
 typedef struct { GpuHead head; uint32_t id; } GpuDestroy;
 typedef struct { GpuHead head; uint32_t id, what; } GpuCount; // Count the pixels that pass from begin to end
@@ -104,7 +104,7 @@ typedef struct {
     GpuUniforms uniforms;
 } GpuDraw;
 #ifdef __cplusplus
-static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==36 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
+static_assert(sizeof(GpuBatch)==16 && sizeof(GpuCreate)==40 && sizeof(GpuClear)==48 && sizeof(GpuPixels)==36 &&
               sizeof(GpuCopy)==60 && sizeof(GpuPresent)==56 && sizeof(GpuFixed)==104 && sizeof(GpuUniforms)==560 &&
               sizeof(GpuDraw)==1508 && sizeof(GpuLighting)==1752);
 #endif
@@ -164,7 +164,8 @@ static inline int valid_batch(const GpuBatch *batch) {
                 if (head->size!=sizeof *c || !c->id || !c->format || c->format>=GPU_FORMAT_END || !c->width || !c->height ||
                     c->width>LM_MAX_DIM || c->height>LM_MAX_DIM || !c->levels || c->levels>13 ||
                     !((c->width|c->height|c->depth)>>(c->levels-1)) || c->kind<GPU_FLAT_TEXTURE || c->kind>GPU_VOLUME || !c->depth ||
-                    c->depth>2048 || (c->kind!=GPU_VOLUME && c->depth!=1) || (c->kind==GPU_CUBE && c->width!=c->height)) return 0;
+                    c->depth>2048 || (c->kind!=GPU_VOLUME && c->depth!=1) || (c->kind==GPU_CUBE && c->width!=c->height) || (c->samples!=1 && c->samples!=2 && c->samples!=4) ||
+                    (c->samples>1 && (c->levels>1 || c->kind!=GPU_FLAT_TEXTURE || c->format>GPU_DEPTH_STENCIL))) return 0;
                 break;
             }
             case GPU_MIPS: if (head->size!=sizeof(GpuMips)) return 0; break;

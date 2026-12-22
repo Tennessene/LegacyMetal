@@ -106,6 +106,11 @@ struct Surface final : Child<Surface,Direct3DSurface9Stubs> {
     HRESULT WINAPI GetContainer(REFIID wanted,void **out) override;
     HRESULT WINAPI LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flags) override;
     HRESULT WINAPI UnlockRect() override;
+    HRESULT WINAPI GetDC(HDC *) override;
+    HRESULT WINAPI ReleaseDC(HDC) override;
+    HDC paper=nullptr; // Lent out by GetDC, with its bitmap
+    HBITMAP bitmap=nullptr;
+    HGDIOBJ blank=nullptr;
 };
 static Box boxOf(const RECT &r) { return {DWORD(r.left),DWORD(r.top),DWORD(r.right-r.left),DWORD(r.bottom-r.top)}; }
 
@@ -150,6 +155,9 @@ static DWORD desktopRate() {
     dm.dmSize=sizeof dm;
     return EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&dm) ? dm.dmDisplayFrequency : 60;
 }
+
+// The number that Metal takes, or zero. Every Mac has two and four. The kind without a mask leaves the choice open.
+static UINT samplesOf(D3DMULTISAMPLE_TYPE t) { return t<=1 ? t ? 4 : 1 : t==D3DMULTISAMPLE_2_SAMPLES || t==D3DMULTISAMPLE_4_SAMPLES ? UINT(t) : 0; }
 
 struct Direct3D final : Direct3D9Stubs {
     LONG refs=1;
@@ -236,8 +244,12 @@ struct Direct3D final : Direct3D9Stubs {
     }
     HRESULT WINAPI CheckDeviceMultiSampleType(UINT adapter,D3DDEVTYPE,D3DFORMAT format,BOOL,D3DMULTISAMPLE_TYPE samples,DWORD *levels) override {
         if (adapter) return D3DERR_INVALIDCALL;
-        if (levels) *levels=samples==D3DMULTISAMPLE_NONE ? 1 : 0;
-        return findFormat(format) && samples==D3DMULTISAMPLE_NONE ? D3D_OK : D3DERR_NOTAVAILABLE;
+        auto f=findFormat(format);
+        if (levels) *levels=1;
+        if (!f || DWORD(samples)>D3DMULTISAMPLE_16_SAMPLES) return D3DERR_INVALIDCALL;
+        if (samples==D3DMULTISAMPLE_NONE) return D3D_OK;
+        const bool wide=f->gpu>=GPU_R32F && f->gpu<=GPU_RGBA32F;
+        return (f->target || f->depth) && !wide && samplesOf(samples) ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
     HRESULT WINAPI CheckDepthStencilMatch(UINT adapter,D3DDEVTYPE,D3DFORMAT,D3DFORMAT color,D3DFORMAT depth) override {
         if (adapter) return D3DERR_INVALIDCALL;
@@ -396,6 +408,43 @@ struct Device final : Direct3DDevice9Stubs {
         if (chain) chain->unuse();
         chain=nullptr;
     }
+    SwapChain *chainOf(const D3DPRESENT_PARAMETERS &p,const Format *format) {
+        auto made=new(std::nothrow) SwapChain(this,p);
+        if (!made) return nullptr;
+        const D3DSURFACE_DESC desc{p.BackBufferFormat,D3DRTYPE_SURFACE,D3DUSAGE_RENDERTARGET,D3DPOOL_DEFAULT,p.MultiSampleType,p.MultiSampleQuality,
+                                   p.BackBufferWidth,p.BackBufferHeight};
+        for (UINT i=0;i<p.BackBufferCount;i++) {
+            auto s=new(std::nothrow) Surface(this,format,desc,p.Flags & D3DPRESENTFLAG_LOCKABLE_BACKBUFFER);
+            if (!s) { delete made; return nullptr; }
+            s->use();
+            s->container=made;
+            made->buffers.push_back(s);
+        }
+        return made;
+    }
+    // Another window of the same device. It is never fullscreen.
+    HRESULT WINAPI CreateAdditionalSwapChain(D3DPRESENT_PARAMETERS *given,IDirect3DSwapChain9 **out) override {
+        if (!out) return D3DERR_INVALIDCALL;
+        *out=nullptr;
+        if (!given || !given->Windowed || !chain || !chain->params.Windowed) return D3DERR_INVALIDCALL;
+        D3DPRESENT_PARAMETERS p=*given;
+        if (!p.hDeviceWindow) p.hDeviceWindow=creation.hFocusWindow;
+        RECT client;
+        if (!GetClientRect(p.hDeviceWindow,&client) || p.BackBufferCount>3 || p.SwapEffect<D3DSWAPEFFECT_DISCARD || p.SwapEffect>D3DSWAPEFFECT_COPY ||
+            (p.MultiSampleType && (p.SwapEffect!=D3DSWAPEFFECT_DISCARD || !samplesOf(p.MultiSampleType)))) return D3DERR_INVALIDCALL;
+        if (!p.BackBufferCount) p.BackBufferCount=1;
+        if (!p.BackBufferWidth) p.BackBufferWidth=std::max(client.right,1L);
+        if (!p.BackBufferHeight) p.BackBufferHeight=std::max(client.bottom,1L);
+        if (p.BackBufferFormat==D3DFMT_UNKNOWN) p.BackBufferFormat=chain->params.BackBufferFormat;
+        auto format=findFormat(p.BackBufferFormat);
+        if (!backFormat(format) || p.BackBufferWidth>LM_MAX_DIM || p.BackBufferHeight>LM_MAX_DIM) return D3DERR_INVALIDCALL;
+        auto made=chainOf(p,format);
+        if (!made) return E_OUTOFMEMORY;
+        *given=p;
+        made->AddRef();
+        *out=made;
+        return D3D_OK;
+    }
     HRESULT start(D3DPRESENT_PARAMETERS *given) {
         if (!given) return D3DERR_INVALIDCALL;
         D3DPRESENT_PARAMETERS p=*given;
@@ -405,10 +454,8 @@ struct Device final : Direct3DDevice9Stubs {
         if (p.BackBufferCount>3 || p.SwapEffect<D3DSWAPEFFECT_DISCARD || p.SwapEffect>D3DSWAPEFFECT_COPY ||
             (p.SwapEffect==D3DSWAPEFFECT_COPY && p.BackBufferCount>1)) return D3DERR_INVALIDCALL;
         if (!p.BackBufferCount) p.BackBufferCount=1;
-        if (p.MultiSampleType) {
-            missing("multisampled back buffer");
-            return D3DERR_NOTAVAILABLE;
-        }
+        if (p.MultiSampleType && (p.SwapEffect!=D3DSWAPEFFECT_DISCARD || !samplesOf(p.MultiSampleType) || p.MultiSampleQuality ||
+                                  (p.Flags & D3DPRESENTFLAG_LOCKABLE_BACKBUFFER))) return D3DERR_INVALIDCALL;
         auto depthFormat=p.EnableAutoDepthStencil ? findFormat(p.AutoDepthStencilFormat) : nullptr;
         if (p.EnableAutoDepthStencil && (!depthFormat || !depthFormat->depth)) return D3DERR_INVALIDCALL;
         // Leave fullscreen first, because a size of zero means the window's own.
@@ -431,18 +478,10 @@ struct Device final : Direct3DDevice9Stubs {
         dropChain();
         if (!p.Windowed && !fullscreen.enter(window)) return D3DERR_INVALIDCALL;
         host.window=window;
-        chain=new(std::nothrow) SwapChain(this,p);
+        chain=chainOf(p,format);
         if (!chain) return E_OUTOFMEMORY;
         chain->use();
-        D3DSURFACE_DESC desc{p.BackBufferFormat,D3DRTYPE_SURFACE,D3DUSAGE_RENDERTARGET,D3DPOOL_DEFAULT,D3DMULTISAMPLE_NONE,0,
-                             p.BackBufferWidth,p.BackBufferHeight};
-        for (UINT i=0;i<p.BackBufferCount;i++) {
-            auto made=new(std::nothrow) Surface(this,format,desc,p.Flags & D3DPRESENTFLAG_LOCKABLE_BACKBUFFER);
-            if (!made) return E_OUTOFMEMORY;
-            made->use();
-            made->container=chain;
-            chain->buffers.push_back(made);
-        }
+        D3DSURFACE_DESC desc=chain->buffers[0]->desc;
         setTarget(chain->buffers[0]);
         if (depthFormat) {
             desc.Format=p.AutoDepthStencilFormat;
@@ -549,13 +588,14 @@ struct Device final : Direct3DDevice9Stubs {
         *out=made;
         return D3D_OK;
     }
-    HRESULT WINAPI CreateRenderTarget(UINT w,UINT h,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD,BOOL lockable,
+    HRESULT WINAPI CreateRenderTarget(UINT w,UINT h,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD quality,BOOL lockable,
                                       IDirect3DSurface9 **out,HANDLE *shared) override {
-        if (samples) {
+        auto f=findFormat(format);
+        if (samples && (!samplesOf(samples) || quality || lockable || !f || (f->gpu>=GPU_R32F && f->gpu<=GPU_RGBA32F))) {
             if (out) *out=nullptr;
-            return D3DERR_NOTAVAILABLE;
+            return lockable || quality ? D3DERR_INVALIDCALL : D3DERR_NOTAVAILABLE;
         }
-        return make({format,D3DRTYPE_SURFACE,D3DUSAGE_RENDERTARGET,D3DPOOL_DEFAULT,D3DMULTISAMPLE_NONE,0,w,h},lockable,out,shared);
+        return make({format,D3DRTYPE_SURFACE,D3DUSAGE_RENDERTARGET,D3DPOOL_DEFAULT,samples,0,w,h},lockable,out,shared);
     }
     HRESULT WINAPI CreateOffscreenPlainSurface(UINT w,UINT h,D3DFORMAT format,D3DPOOL pool,IDirect3DSurface9 **out,HANDLE *shared) override {
         if (pool==D3DPOOL_MANAGED) {
@@ -566,14 +606,14 @@ struct Device final : Direct3DDevice9Stubs {
     }
     HRESULT WINAPI GetRenderTargetData(IDirect3DSurface9 *from,IDirect3DSurface9 *to) override {
         auto a=static_cast<Surface *>(from), b=static_cast<Surface *>(to);
-        if (!a || !b || !a->id || !(a->desc.Usage & D3DUSAGE_RENDERTARGET) || b->desc.Pool!=D3DPOOL_SYSTEMMEM || b->locked || a->format!=b->format ||
+        if (!a || !b || !a->id || a->desc.MultiSampleType || !(a->desc.Usage & D3DUSAGE_RENDERTARGET) || b->desc.Pool!=D3DPOOL_SYSTEMMEM || b->locked || a->format!=b->format ||
             a->desc.Width!=b->desc.Width || a->desc.Height!=b->desc.Height) return D3DERR_INVALIDCALL;
         if (lost) return D3DERR_DEVICELOST;
         return host.read(a->id,a->level,a->format->gpu,boxOf(a->bounds()),b->at(0,0),b->pitch) ? D3D_OK : D3DERR_DRIVERINTERNALERROR;
     }
     HRESULT WINAPI UpdateSurface(IDirect3DSurface9 *from,const RECT *rect,IDirect3DSurface9 *to,const POINT *point) override {
         auto a=static_cast<Surface *>(from), b=static_cast<Surface *>(to);
-        if (!a || !b || a->desc.Pool!=D3DPOOL_SYSTEMMEM || !b->id || a->format!=b->format || a->locked || b->locked) return D3DERR_INVALIDCALL;
+        if (!a || !b || a->desc.Pool!=D3DPOOL_SYSTEMMEM || !b->id || b->desc.MultiSampleType || a->format!=b->format || a->locked || b->locked) return D3DERR_INVALIDCALL;
         const RECT r=rect ? *rect : a->bounds();
         RECT t={0,0,r.right-r.left,r.bottom-r.top};
         if (point) OffsetRect(&t,point->x,point->y);
@@ -656,13 +696,14 @@ struct Device final : Direct3DDevice9Stubs {
         bind(depth,s);
         return D3D_OK;
     }
-    HRESULT WINAPI CreateDepthStencilSurface(UINT w,UINT h,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD,BOOL,
+    HRESULT WINAPI CreateDepthStencilSurface(UINT w,UINT h,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD quality,BOOL,
                                              IDirect3DSurface9 **out,HANDLE *shared) override {
         if (out) *out=nullptr;
-        if (samples) return D3DERR_NOTAVAILABLE;
+        if (!samplesOf(samples)) return D3DERR_NOTAVAILABLE;
+        if (samples && quality) return D3DERR_INVALIDCALL;
         auto f=findFormat(format);
         if (!f || !f->depth) return D3DERR_INVALIDCALL;
-        return make({format,D3DRTYPE_SURFACE,D3DUSAGE_DEPTHSTENCIL,D3DPOOL_DEFAULT,D3DMULTISAMPLE_NONE,0,w,h},false,out,shared);
+        return make({format,D3DRTYPE_SURFACE,D3DUSAGE_DEPTHSTENCIL,D3DPOOL_DEFAULT,samples,0,w,h},false,out,shared);
     }
     HRESULT WINAPI GetDepthStencilSurface(IDirect3DSurface9 **out) override {
         if (!out) return D3DERR_INVALIDCALL;
@@ -864,7 +905,7 @@ Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool can
     : Child(owner), format(f), desc(d), kept(d.Pool!=D3DPOOL_DEFAULT), pitch(gpu_row(f->gpu,d.Width)), lockable(canLock) {
     if (!kept) {
         id=Host::newId();
-        device->host.create(id,format->gpu,desc.Width,desc.Height);
+        device->host.create(id,format->gpu,desc.Width,desc.Height,1,std::max(samplesOf(desc.MultiSampleType),1u));
         // The program sees new surfaces as black. Metal leaves them undefined.
         if (f->target) device->clear(this,bounds(),0);
         if (f->depth) device->clearDepth(this,bounds(),f->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
@@ -911,6 +952,49 @@ HRESULT WINAPI Surface::UnlockRect() {
     return D3D_OK;
 }
 
+// GDI draws into a bitmap of its own. The pixels travel through a lock on both ways.
+HRESULT WINAPI Surface::GetDC(HDC *out) {
+    if (!out) return D3DERR_INVALIDCALL;
+    *out=nullptr;
+    const auto f=desc.Format;
+    if (paper || (f!=D3DFMT_X8R8G8B8 && f!=D3DFMT_A8R8G8B8 && f!=D3DFMT_R5G6B5 && f!=D3DFMT_X1R5G5B5)) return D3DERR_INVALIDCALL;
+    D3DLOCKED_RECT l;
+    HRESULT hr=LockRect(&l,nullptr,0);
+    if (FAILED(hr)) return hr;
+    struct { BITMAPINFOHEADER head; DWORD masks[3]; } info{};
+    const bool deep=gpu_pixel_bytes(format->gpu)==4;
+    info.head={sizeof info.head,LONG(desc.Width),-LONG(desc.Height),1,WORD(deep ? 32 : 16),BI_BITFIELDS,0,0,0,0,0};
+    const DWORD masks[3][3]={{0xff0000,0xff00,0xff},{0xf800,0x7e0,0x1f},{0x7c00,0x3e0,0x1f}};
+    memcpy(info.masks,masks[deep ? 0 : f==D3DFMT_R5G6B5 ? 1 : 2],12);
+    void *bits=nullptr;
+    paper=CreateCompatibleDC(nullptr);
+    bitmap=paper ? CreateDIBSection(paper,reinterpret_cast<BITMAPINFO *>(&info),DIB_RGB_COLORS,&bits,nullptr,0) : nullptr;
+    if (!bitmap) {
+        if (paper) DeleteDC(paper);
+        paper=nullptr;
+        write=false;
+        UnlockRect();
+        return E_OUTOFMEMORY;
+    }
+    // Rows of both are padded to four bytes.
+    memcpy(bits,l.pBits,size_t(l.Pitch)*desc.Height);
+    blank=SelectObject(paper,bitmap);
+    *out=paper;
+    return D3D_OK;
+}
+HRESULT WINAPI Surface::ReleaseDC(HDC dc) {
+    if (!paper || dc!=paper) return D3DERR_INVALIDCALL;
+    GdiFlush();
+    DIBSECTION d;
+    GetObjectA(bitmap,sizeof d,&d);
+    memcpy(at(0,0),d.dsBm.bmBits,size_t(pitch)*desc.Height);
+    SelectObject(paper,blank);
+    DeleteObject(bitmap);
+    DeleteDC(paper);
+    paper=nullptr;
+    return UnlockRect();
+}
+
 HRESULT WINAPI SwapChain::GetDisplayMode(D3DDISPLAYMODE *out) {
     HRESULT hr=device->parent->GetAdapterDisplayMode(0,out);
     if (SUCCEEDED(hr) && !params.Windowed) {
@@ -951,6 +1035,8 @@ HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,co
                 interval==D3DPRESENT_INTERVAL_THREE ? 3 : interval==D3DPRESENT_INTERVAL_FOUR ? 4 : 1;
     device->host.window=window;
     const bool ok=device->host.flush();
+    // The back buffers move up. What was shown comes last.
+    if (params.SwapEffect!=D3DSWAPEFFECT_COPY) for (size_t i=1;i<buffers.size();i++) std::swap(buffers[i-1]->id,buffers[i]->id);
     if (ok && !params.Windowed) full.confine(params.BackBufferWidth,params.BackBufferHeight);
     return ok ? D3D_OK : D3DERR_DRIVERINTERNALERROR;
 }

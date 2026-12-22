@@ -40,6 +40,10 @@ static bool gpuCreate(const GpuCreate &c) {
     desc.textureType = c.kind==GPU_CUBE ? MTLTextureTypeCube : c.kind==GPU_VOLUME ? MTLTextureType3D : MTLTextureType2D;
     desc.depth = c.depth;
     desc.mipmapLevelCount = c.levels;
+    if (c.samples>1) {
+        desc.textureType = MTLTextureType2DMultisample;
+        desc.sampleCount = c.samples;
+    }
     desc.usage = MTLTextureUsageShaderRead | (c.format<=GPU_DEPTH_STENCIL ? MTLTextureUsageRenderTarget : 0);
     desc.storageMode = MTLStorageModePrivate;
     auto base = [device newTextureWithDescriptor:desc], sampled = base;
@@ -60,7 +64,7 @@ static bool gpuCreate(const GpuCreate &c) {
     if (base && mapped)
         sampled = [base newTextureViewWithPixelFormat:base.pixelFormat textureType:base.textureType levels:NSMakeRange(0,c.levels)
                                                slices:NSMakeRange(0,c.kind==GPU_CUBE ? 6 : 1) swizzle:map];
-    if (sampled) textures[c.id] = {base,sampled,nil,nil};
+    if (sampled) textures[c.id] = {base,sampled,nil,nil,nil};
     return sampled;
 }
 static bool openGpu() {
@@ -99,8 +103,8 @@ static bool openGpu() {
     gpuPipelines = [NSMutableDictionary dictionary];
     return gpuLibrary;
 }
-static id<MTLRenderPipelineState> gpuPipeline(int kind, MTLPixelFormat format, bool opaque) {
-    NSNumber *key = @(uint64_t(format)<<8 | kind<<1 | opaque);
+static id<MTLRenderPipelineState> gpuPipeline(int kind, MTLPixelFormat format, bool opaque, NSUInteger samples) {
+    NSNumber *key = @(uint64_t(format)<<8 | samples<<4 | kind<<1 | opaque);
     auto made = gpuPipelines[key];
     if (made) return made;
     NSError *error = nil;
@@ -111,6 +115,7 @@ static id<MTLRenderPipelineState> gpuPipeline(int kind, MTLPixelFormat format, b
     desc.fragmentFunction = kind==DRAW_SOLID ? [gpuLibrary newFunctionWithName:@"solid"]
         : [gpuLibrary newFunctionWithName:kind==DRAW_EXACT ? @"exact" : @"smooth" constantValues:constants error:&error];
     desc.colorAttachments[0].pixelFormat = format;
+    desc.rasterSampleCount = samples;
     made = [device newRenderPipelineStateWithDescriptor:desc error:&error];
     if (!made) NSLog(@"LegacyMetal %@",error);
     else gpuPipelines[key] = made;
@@ -119,6 +124,29 @@ static id<MTLRenderPipelineState> gpuPipeline(int kind, MTLPixelFormat format, b
 static id<MTLTexture> gpuTexture(uint32_t id) {
     auto found = textures.find(id);
     return found==textures.end() ? nil : found->second.base;
+}
+// The picture of a surface with several samples, with their average in each pixel.
+static id<MTLTexture> singleOf(uint32_t id) {
+    auto found = textures.find(id);
+    if (found==textures.end()) return nil;
+    auto &t = found->second;
+    if (t.base.sampleCount<2) return t.base;
+    if (t.base.pixelFormat>=MTLPixelFormatDepth16Unorm) return nil;
+    if (!t.single) {
+        auto desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:t.base.pixelFormat width:t.base.width height:t.base.height mipmapped:NO];
+        desc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+        desc.storageMode = MTLStorageModePrivate;
+        t.single = [device newTextureWithDescriptor:desc];
+    }
+    endPass();
+    auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = t.base;
+    pass.colorAttachments[0].resolveTexture = t.single;
+    pass.colorAttachments[0].loadAction = MTLLoadActionLoad;
+    pass.colorAttachments[0].storeAction = MTLStoreActionStoreAndMultisampleResolve;
+    auto encoder = t.single ? [work renderCommandEncoderWithDescriptor:pass] : nil;
+    [encoder endEncoding];
+    return encoder ? t.single : nil;
 }
 static uint32_t across(id<MTLTexture> t, uint32_t level) { return uint32_t(std::max<NSUInteger>(t.width>>(level&255),1)); }
 static uint32_t down(id<MTLTexture> t, uint32_t level) { return uint32_t(std::max<NSUInteger>(t.height>>(level&255),1)); }
@@ -134,7 +162,7 @@ static bool drawBox(id<MTLTexture> target, Box to, MTLLoadAction load, const flo
     endPass();
     const bool scaled = source && (from.width!=to.width || from.height!=to.height);
     auto pipeline = gpuPipeline(!source ? DRAW_SOLID : scaled && (flags&GPU_LINEAR) ? DRAW_LINEAR : DRAW_EXACT,
-                                target.pixelFormat,flags&GPU_OPAQUE);
+                                target.pixelFormat,flags&GPU_OPAQUE,target.sampleCount);
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture = target;
     pass.colorAttachments[0].level = level&255;
@@ -195,11 +223,12 @@ static bool gpuClearDepth(const GpuClearDepth &c) {
     }
     id<MTLRenderPipelineState> pipeline = nil;
     if (!whole) {
-        NSNumber *key = @(~uint64_t(target.pixelFormat));
+        NSNumber *key = @(~uint64_t(target.pixelFormat | target.sampleCount<<16));
         if (!(pipeline = gpuPipelines[key])) {
             auto desc = [MTLRenderPipelineDescriptor new];
             desc.vertexFunction = [gpuLibrary newFunctionWithName:@"cornerAt"];
             desc.depthAttachmentPixelFormat = target.pixelFormat;
+            desc.rasterSampleCount = target.sampleCount;
             if (stencil) desc.stencilAttachmentPixelFormat = target.pixelFormat;
             NSError *error = nil;
             pipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
@@ -237,7 +266,7 @@ static id<MTLBuffer> pixelsOf(id<MTLTexture> texture, Box box, NSUInteger pitch,
 static bool gpuRead(GpuPixels &p) {
     auto source = gpuTexture(p.id);
     // Rows are exact here, so the reply fits the command.
-    if (!holds(source,p.box,p.level) || !(source.usage&MTLTextureUsageRenderTarget) ||
+    if (!holds(source,p.box,p.level) || source.sampleCount>1 || !(source.usage&MTLTextureUsageRenderTarget) ||
         p.head.size!=sizeof p+p.pitch*p.box.height) return false;
     const NSUInteger pitch = (p.pitch+255)&~255u;
     auto buffer = pixelsOf(source,p.box,pitch,p.level);
@@ -248,7 +277,7 @@ static bool gpuRead(GpuPixels &p) {
 }
 static bool gpuUpload(const GpuPixels &p) {
     auto target = gpuTexture(p.id);
-    if (!holds(target,p.box,p.level)) return false;
+    if (!holds(target,p.box,p.level) || target.sampleCount>1) return false;
     const NSUInteger length = p.head.size-sizeof p;
     const bool volume = target.textureType==MTLTextureType3D;
     const bool blocks = target.pixelFormat>=MTLPixelFormatBC1_RGBA && target.pixelFormat<=MTLPixelFormatBC3_RGBA_sRGB;
@@ -273,7 +302,7 @@ static bool gpuMips(const GpuMips &m) {
     return blit;
 }
 static bool gpuCopy(const GpuCopy &c) {
-    auto source = gpuTexture(c.source), target = gpuTexture(c.target);
+    auto source = singleOf(c.source), target = gpuTexture(c.target);
     return source!=target && holds(source,c.from,c.sourceLevel) && holds(target,c.to,c.targetLevel) &&
            drawBox(target,c.to,MTLLoadActionLoad,nullptr,source,c.from,c.flags,c.targetLevel,c.sourceLevel);
 }
@@ -391,7 +420,7 @@ static bool endPicture() {
 }
 #endif
 static bool gpuPresent(const GpuPresent &p, uint32_t hwnd, bool verify) {
-    auto source = gpuTexture(p.id);
+    auto source = singleOf(p.id);
     if (!holds(source,p.from)) return false;
     const NSUInteger pitch = (p.width*4+255)&~255u, from = (p.from.width*4+255)&~255u;
     id<MTLBuffer> original = verify && source.pixelFormat==MTLPixelFormatBGRA8Unorm ? pixelsOf(source,p.from,from) : nil;
@@ -509,9 +538,9 @@ static int gpuTest() {
     };
     #define NEED(e) do { if (!(e)) { fprintf(stderr,"FAIL gpu line %d %s\n",__LINE__,#e); return 60; } } while (0)
     begin();
-    add(GpuCreate{{},1,GPU_BGRA8,W,H,1,GPU_FLAT_TEXTURE,1},GPU_CREATE);
-    add(GpuCreate{{},2,GPU_B5G6R5,W,H,1,GPU_FLAT_TEXTURE,1},GPU_CREATE);
-    add(GpuCreate{{},3,GPU_BGRX8,2*W,H,1,GPU_FLAT_TEXTURE,1},GPU_CREATE);
+    add(GpuCreate{{},1,GPU_BGRA8,W,H,1,GPU_FLAT_TEXTURE,1,1},GPU_CREATE);
+    add(GpuCreate{{},2,GPU_B5G6R5,W,H,1,GPU_FLAT_TEXTURE,1,1},GPU_CREATE);
+    add(GpuCreate{{},3,GPU_BGRX8,2*W,H,1,GPU_FLAT_TEXTURE,1,1},GPU_CREATE);
     add(GpuClear{{},1,0,{0,0,W,H},{1,0,0,0.2f}},GPU_CLEAR);
     add(GpuClear{{},1,0,{2,1,3,4},{0,1,0,1}},GPU_CLEAR);
     auto up = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},1,0,{8,3,2,2},8},GPU_UPLOAD,16));

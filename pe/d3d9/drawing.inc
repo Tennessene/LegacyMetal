@@ -9,7 +9,7 @@ static uint32_t startTexture(Host &host,D3DPOOL pool,const Format *format,UINT w
     if (pool==D3DPOOL_SYSTEMMEM || pool==D3DPOOL_SCRATCH) return 0;
     const uint32_t id=Host::newId();
     auto c=host.add<GpuCreate>(GPU_CREATE);
-    c->id=id; c->format=format->gpu; c->width=w; c->height=h; c->levels=levels; c->kind=kind; c->depth=depth;
+    c->id=id; c->format=format->gpu; c->width=w; c->height=h; c->levels=levels; c->kind=kind; c->depth=depth; c->samples=1;
     return id;
 }
 template<class T> static void fillTexture(T *t,Host &host,const Format *format,const D3DSURFACE_DESC &top,UINT count) {

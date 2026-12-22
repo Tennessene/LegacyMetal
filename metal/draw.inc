@@ -8,6 +8,7 @@
 struct Texture {
     id<MTLTexture> base, sampled; // The second one maps old channel layouts
     id<MTLTexture> decoded, encoded; // The same as sRGB, to sample and to draw into. Made when needed.
+    id<MTLTexture> single; // One sample for each pixel, for a surface with several
 };
 struct Buffer {
     id<MTLBuffer> data;
@@ -581,14 +582,14 @@ static MTLBlendOperation blendOperation(uint32_t op) {
            op==4 ? MTLBlendOperationMin : op==5 ? MTLBlendOperationMax : MTLBlendOperationAdd;
 }
 enum { STREAM_SLOT=8 }; // Constants use the first buffer index
-static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFormat (&formats)[5], const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds) {
+static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFormat (&formats)[5], uint32_t samples, const dxso::Program *vertex, const dxso::Program *pixel, uint32_t kinds) {
     // Everything that Metal bakes into a pipeline.
     std::string key(reinterpret_cast<const char *>(&d.fixed),sizeof d.fixed);
     auto add = [&](const void *p, size_t n) { key.append(static_cast<const char *>(p),n); };
     add(d.elements,d.elementCount*sizeof *d.elements);
     for (uint32_t i=0;i<d.elementCount;i++) add(&d.streams[d.elements[i].stream].stride,4);
     if (d.blend[0]) add(d.blend,sizeof d.blend);
-    const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader,kinds};
+    const uint32_t rest[] = {d.primitive==1,d.vertexShader,d.pixelShader,kinds,samples};
     add(rest,sizeof rest);
     add(formats,sizeof formats);
     add(d.masks,sizeof d.masks);
@@ -635,6 +636,7 @@ static id<MTLRenderPipelineState> pipelineFor(const GpuDraw &d, const MTLPixelFo
         color.destinationAlphaBlendFactor = blendFactor(d.blend[5],true);
         color.alphaBlendOperation = blendOperation(d.blend[6]);
     }
+    desc.rasterSampleCount = samples;
     desc.depthAttachmentPixelFormat = formats[4];
     if (formats[4]==MTLPixelFormatDepth32Float_Stencil8) desc.stencilAttachmentPixelFormat = formats[4];
     NSError *error = nil;
@@ -679,6 +681,7 @@ static bool gpuDraw(const GpuDraw &d) {
     id<MTLTexture> attached[5] = {};
     MTLPixelFormat formats[5] = {};
     static_assert(MTLPixelFormatInvalid==0);
+    NSUInteger density = 0; // Samples for each pixel
     for (int i=0;i<5;i++) {
         const GpuPlace &p = i<4 ? d.targets[i] : d.depth;
         if (!p.id) continue;
@@ -691,12 +694,15 @@ static bool gpuDraw(const GpuDraw &d) {
         formats[i] = t.pixelFormat;
         const bool depth = t.pixelFormat==MTLPixelFormatDepth32Float || t.pixelFormat==MTLPixelFormatDepth32Float_Stencil8;
         if (depth!=(i==4)) return false;
+        // All attachments need the same number of samples. Direct3D draws nothing otherwise.
+        if (density && t.sampleCount!=density) return true;
+        density = t.sampleCount;
     }
     if (!attached[0]) return false;
     auto vertex = programFor(d.vertexShader), pixel = programFor(d.pixelShader);
     if ((d.vertexShader && (!vertex || !vertex->vertex)) || (d.pixelShader && (!pixel || pixel->vertex))) return false;
     const uint32_t kinds = kindsOf(d,pixel);
-    auto pipeline = pipelineFor(d,formats,vertex,pixel,kinds);
+    auto pipeline = pipelineFor(d,formats,uint32_t(density),vertex,pixel,kinds);
     if (!pipeline) return true; // Reported when it was first tried. The rest of the batch goes on.
 
     // Collect the memory first, so a refused draw leaves no half-set pass.

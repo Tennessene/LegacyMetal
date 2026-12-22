@@ -53,9 +53,9 @@ struct Host {
         bytes.resize(sizeof(GpuBatch));
         return ok;
     }
-    void create(uint32_t id,uint32_t format,uint32_t width,uint32_t height,uint32_t levels=1) {
+    void create(uint32_t id,uint32_t format,uint32_t width,uint32_t height,uint32_t levels=1,uint32_t samples=1) {
         auto c=add<GpuCreate>(GPU_CREATE);
-        c->id=id; c->format=format; c->width=width; c->height=height; c->levels=levels; c->kind=GPU_FLAT_TEXTURE; c->depth=1;
+        c->id=id; c->format=format; c->width=width; c->height=height; c->levels=levels; c->kind=GPU_FLAT_TEXTURE; c->depth=1; c->samples=samples;
     }
     void destroy(uint32_t id) { add<GpuDestroy>(GPU_DESTROY)->id=id; }
     void write(uint32_t id,uint32_t offset,const BYTE *from,uint32_t size,uint32_t mode) {
