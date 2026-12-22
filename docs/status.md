@@ -1,3 +1,11 @@
+# Session 51
+
+- LegacyMetal runs on [stock Wine 11.23](compatibility.md#stock-wine). It lacks the driver table that CrossOver has, so the host adds its own view to the window. All three suites pass on x86 and x64.
+- Cave Story draws correctly there but crashes on quit, and StarCraft crashes early. Both faults also occur with Wine's own DirectDraw, so they are not in LegacyMetal.
+- Passed `make test hosts test-ddraw`, all CrossOver, Schnitzel and stock Wine suites. One visible Schnitzel run lost a timestamp and passed on rerun.
+- Try a stable Wine release before treating the two game crashes as typical of stock Wine.
+- Next, audit each partial Stage 1 task against its methods. A real DirectDraw 4 or 7 game is still needed.
+
 # Session 50
 
 - Closed [a batch of Stage 1 gaps](compatibility.md#stage-1-gaps): surfaces over program memory, raster operations without a pattern, copies between all RGB formats, private data, cooperation without a window, level changes with a primary, and flip intervals.

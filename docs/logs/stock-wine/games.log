@@ -1,0 +1,17 @@
+# Games on stock Wine 11.23. Frame lines counted, not listed.
+
+Cave Story, private Metal targets, LEGACYMETAL_VERIFY=1
+frames 668, all exact=1405320
+
+Quit after starting a new game, exit codes of five runs each
+LegacyMetal: c0000005 x5. The same input in 4 runs with builtin DirectDraw: 1 x4. LegacyMetal on CrossOver: 1 x5. The game exits with 1 when it is healthy.
+
+Independent HeapValidate loop in the game process
+LegacyMetal on Wine 11.23: HEAP BAD after 2894 ms
+builtin ddraw.dll on Wine 11.23: HEAP BAD after 2905 ms
+builtin ddraw.dll on Wine 11.23: HEAP BAD after 2891 ms
+LegacyMetal on CrossOver 26.3: ok to the end
+
+StarCraft shareware
+LegacyMetal: page fault on read access to 00002EC5 at wow64cpu.dll+1135 after 4 exact frames
+builtin ddraw.dll, renderer=gdi, virtual desktop, LegacyMetal not loaded: page fault on read access to 00002EC5 at offset 1135 of the same kind of page

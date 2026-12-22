@@ -83,7 +83,7 @@ Only pursue this if profiling shows meaningful frontend overhead. Compare identi
 
 ## Milestones and exit tests
 
-Track each row independently on stock Wine, CrossOver and Schnitzel's own Wine engine. Stage 0 passed on CrossOver and on Schnitzel's engine. Stock Wine remains untested. Stage 1 has a verified CrossOver windowed subset. Stages 2–7 are pending. The order prioritizes shared presentation and a programmable path early.
+Track each row independently on stock Wine, CrossOver and Schnitzel's own Wine engine. Stage 0 passed on CrossOver, on Schnitzel's engine and on stock Wine 11.23. Stage 1 has a verified CrossOver windowed subset. Stages 2–7 are pending. The order prioritizes shared presentation and a programmable path early.
 
 | Stage | Implement | Evidence required to advance |
 | --- | --- | --- |

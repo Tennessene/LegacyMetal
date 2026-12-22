@@ -8,7 +8,7 @@ Probe v1 on macOS 27.2.1, Apple M5. CrossOver 26.3.0.39832 with a fresh win10_64
 | x86 WoW64 bridge | Temporary DllPath, no graphics override | Metal on x86_64, 30 presentations and exact drawable reads, clean close | [x86](logs/metal32.log) |
 | x64 bridge | Same | Metal on x86_64, 30 presentations and exact drawable reads, clean close | [x64](logs/metal64.log) |
 | Native arm64 | No runner | Metal clear passed | [Native](logs/native.log) |
-| Stock Wine | Unavailable | Untested | — |
+| Stock Wine | Unavailable then | Tested later | [Stock Wine](#stock-wine) |
 | Schnitzel | No app launch | Untested | [Notes](schnitzel.md) |
 
 For each Metal window the client moved from (104,150) to (234,210). Ten frames measured 492×356 and twenty measured 652×476. No tolerance was used. [Direct imports](logs/imports.log) exclude other graphics APIs from the project dependencies. A loaded-module trace, Metal capture and visual comparison after composition remain open. No games or project DirectDraw entry points tested.
@@ -390,3 +390,21 @@ These were chosen from the open method list, not from a failing game. The [probe
 Copies that name SRCCOPY on the desktop primary [failed during development](logs/stage1-gaps/desktop-copy-before.log) and are now tested. Adding other surfaces to a chain, overlays, mode tests and EnumSurfaces for possible surfaces remain unsupported.
 
 Visible [x86](logs/stage1-gaps/ddraw-i386.log) and [x64](logs/stage1-gaps/ddraw-x86_64.log) runs verified 93 full presentations and 29 partial updates each. [Hidden](logs/stage1-gaps/private-i386.log), [activation](logs/stage1-gaps/activation-i386.log) and [Schnitzel engine](logs/stage1-gaps/schnitzel-i386.log) runs passed. On the same build, [StarCraft](logs/stage1-gaps/starcraft.log) matched 8,183 pictures and [Cave Story](logs/stage1-gaps/cavestory.log) 926. Neither game is known to use these features.
+
+## Stock Wine
+
+Wine 11.23 (devel) for macOS from [Gcenx](https://github.com/Gcenx/macOS_Wine_builds/releases/tag/11.23), wine-devel-11.23-macos-x64.tar.xz, SHA-256 65b8b5c9a3efce2c9048e3f1210d2e16800266fd641b4ed608a74332fad23a40. It is not signed. It runs through Rosetta from an unpacked folder with new prefixes. Run the suites with `make stock`, `make stock-offscreen` and `make stock-activation` and ENGINE set to its wine folder.
+
+| Check | Result |
+| --- | --- |
+| Stage 0 window test | 30 exact pictures each on [x86](logs/stock-wine/metal32.log) and [x64](logs/stock-wine/metal64.log) |
+| Visible probes | 93 full presentations and 29 partial updates each on [x86](logs/stock-wine/ddraw-i386.log) and [x64](logs/stock-wine/ddraw-x86_64.log) |
+| Hidden and activation probes | Passed on [x86](logs/stock-wine/private-i386.log) and x64 |
+| Cave Story | Correct picture. [668 pictures exact](logs/stock-wine/games.log), then a crash when quitting after a new game was started |
+| StarCraft shareware | 4 exact pictures, then a crash inside Wine |
+
+- Both crashes were traced and neither comes from LegacyMetal. Cave Story's heap is damaged 2.9 seconds in with Wine's own DirectDraw too, and stays healthy on CrossOver. StarCraft stops at the same instruction with Wine's own DirectDraw. The cause inside Wine 11.23 is unknown. See the [comparison](logs/stock-wine/games.log).
+- The control run with Wine's own DirectDraw did not finish within five minutes, so `make stock` skips it.
+- Wine windows with a menu bar, child windows and high-resolution mode are untested with the new view.
+
+The host change was checked again on [CrossOver](logs/stock-wine/crossover-i386.log) and [Schnitzel's engine](logs/stock-wine/schnitzel-i386.log). The first visible Schnitzel run lost one presentation timestamp on x64 and the rerun passed.

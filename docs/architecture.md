@@ -222,3 +222,11 @@ Operations that ignore the pattern work bitwise on whole bytes in every format. 
 A mirrored blit first copies the source rectangle in mirrored order into a temporary surface with the same format, keys and palette. The normal path then uses it as the source. This costs one extra copy and keeps a single implementation of scaling, keys and presentation.
 
 A lock on the windowed primary that is not contained in the client returns a separate buffer covering the requested area. The client part is read first and submitted on Unlock.
+
+### Windows on stock Wine
+
+CrossOver and Schnitzel's engine export macdrv_functions, a table that hands out a Metal view for an HWND. Stock Wine does not. When the table is missing, the host looks through the application's Cocoa windows for the one whose hwnd property matches, and adds its own view with a CAMetalLayer. The property is part of Wine's public source and is not a stable interface. Only top-level windows can be found this way.
+
+The view passes mouse events through to Wine. It is aligned with the bottom of the content area, because Wine draws a menu bar above the client. All AppKit work runs on the main thread with a two second limit.
+
+macOS did not show the first two pictures of a new layer in this setup. The host therefore shows black until one picture is confirmed on the display. Later size changes wait for a display refresh. Runners with the table keep their previous path.
