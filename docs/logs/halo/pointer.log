@@ -1,0 +1,18 @@
+Halo's menu in a window of 800x600 on CrossOver, scripted mouse movements, December 22, 2026.
+In step C4 Halo drew its own cursor near the top left corner on both, while Windows had the pointer at 600,400.
+LegacyMetal:
+C1: windows pointer at 300,200 in the window, shown=0 front is halo=1
+C2: windows pointer at 600,400 in the window, shown=0 front is halo=1
+away: front is ours=1 halo minimized=0
+back: front is halo=1 minimized=0 window=331,148,1139,782
+C3: windows pointer at 700,500 in the window, shown=0 front is halo=1
+C4: windows pointer at 600,400 in the window, shown=0 front is halo=1
+C5: windows pointer at 300,200 in the window, shown=0 front is halo=1
+CrossOver's own Direct3D:
+C1: windows pointer at 300,200 in the window, shown=0 front is halo=1
+C2: windows pointer at 600,400 in the window, shown=0 front is halo=1
+away: front is ours=1 halo minimized=0
+back: front is halo=1 minimized=0 window=331,148,1139,782
+C3: windows pointer at 700,500 in the window, shown=0 front is halo=1
+C4: windows pointer at 600,400 in the window, shown=0 front is halo=1
+C5: windows pointer at 300,200 in the window, shown=0 front is halo=1
