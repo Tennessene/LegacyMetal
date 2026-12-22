@@ -5,12 +5,12 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**18.19% weighted** · 77 of 291 required subtasks complete
+**23.76% weighted** · 103 of 292 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 17/28 | 60.7% |
-| 1. DirectDraw | 20% | 60/90 | 66.7% |
+| 1. DirectDraw | 20% | 86/91 | 94.5% |
 | 2. D3D9 and 9Ex | 21% | 0/38 | 0.0% |
 | 3. D3D8 | 10% | 0/14 | 0.0% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock
 
-Session 51 brought LegacyMetal to stock Wine 11.23 with a Metal view of its own. All suites pass on CrossOver, Schnitzel's engine and stock Wine. StarCraft and Cave Story have faults on that Wine version that also occur without LegacyMetal.
+Session 52 ran the first DirectDraw 7 games, FreakOut and Outpost, on CrossOver, stock Wine and Schnitzel's engine. A review of every DirectDraw method added classic display modes, COM creation and video memory reports.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -24,3 +24,7 @@ Searched on December 21, 2026. The descriptions come from each project's own pag
 | [d7vk in DXVK-MacOS](https://github.com/metalsharp/DXVK-MacOS) | Not checked | Direct3D 3 to 7 | Goes through Vulkan and MoltenVK |
 
 No project was found that takes DirectDraw or Glide from Wine directly to Metal. Early Direct3D was found only through Vulkan. The search was short, so others may exist.
+
+## Test program candidates
+
+- [Chicken Tournament](https://github.com/shlusiak/Chicken-Tournament) by Sascha Hlusiak, 2003, GPL-2.0 source for the DirectX 7 SDK. The [author's page](https://www.saschahlusiak.de/chicken-tournament/) offers a 1.6 MB Windows build. It is a 3D game, so it fits Stage 4. Not downloaded.

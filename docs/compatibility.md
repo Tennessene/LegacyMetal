@@ -408,3 +408,28 @@ Wine 11.23 (devel) for macOS from [Gcenx](https://github.com/Gcenx/macOS_Wine_bu
 - Wine windows with a menu bar, child windows and high-resolution mode are untested with the new view.
 
 The host change was checked again on [CrossOver](logs/stock-wine/crossover-i386.log) and [Schnitzel's engine](logs/stock-wine/schnitzel-i386.log). The first visible Schnitzel run lost one presentation timestamp on x64 and the rerun passed.
+
+## FreakOut and Outpost
+
+Two games from the book Tricks of the Windows Game Programming Gurus by André LaMothe, with source. They came from [this repository](https://github.com/johangardhage/retro-book-trickswindowsgamegurus) at commit 1d90b85e567d7c3fb6f7e63e1b3fbc27b254cf5a. Its MIT license names the port's author, and no explicit license for the original files was found, so they stay out of this repository.
+
+FREAKOUT.EXE SHA-256 93e2d3d5e06dd8a2bc9e295ef5b5972a29c2660c83bad73bb20f633eaf08c0ec. OUTPOST.EXE SHA-256 83e4e557b177362bd665b6b3f3f6fe1a367b09b427507357562dbc5524d7ba68.
+
+| Game | CrossOver | Stock Wine 11.23 | Schnitzel's engine |
+| --- | --- | --- | --- |
+| FreakOut, moving the paddle and breaking bricks | 241 pictures exact | 206 exact | 206 exact |
+| Outpost, flying, shooting and scanner | 588 exact | 374 exact | 384 exact |
+
+Their source creates the device with DirectDrawCreateEx and uses version 7 surfaces. FreakOut flips a primary chain. Outpost adds keyed sprites, surface locks and text through GetDC. Both accept the keyboard and exit with code 0. No unsupported call was logged. Visible runs were checked by eye. Sound, longer play and finishing a level were not tested. See the [counts](logs/stage1-audit/games.log).
+
+## Startup requests
+
+Found while reviewing the method list. The [probes failed first](logs/stage1-audit/before.log).
+
+- This Mac's display lists no mode below 960×600, so a program that searches for 640×480 found nothing. Eleven sizes from 320×200 to 1280×1024 are now listed in 8, 16 and 32 bits.
+- Creating DirectDraw through COM failed. It now works when Wine loads LegacyMetal from the [component folder](logs/stage1-audit/component-com.log), as Schnitzel does. A DLL beside the game is not found this way.
+- Video memory was reported as zero. It is now 64 MB, minus the surfaces that ask for it.
+- Surfaces with 8 bits of alpha keep their alpha through locks and copies. It is not displayed.
+- Raster operations work on the desktop primary.
+
+Visible runs verified 93 full presentations and 30 partial updates each on [x86](logs/stage1-audit/ddraw-i386.log) and [x64](logs/stage1-audit/ddraw-x86_64.log). Hidden, activation, [Schnitzel engine](logs/stage1-audit/schnitzel-i386.log) and [stock Wine](logs/stage1-audit/stock-i386.log) runs passed. On the same build StarCraft matched 8121 pictures and Cave Story 230.

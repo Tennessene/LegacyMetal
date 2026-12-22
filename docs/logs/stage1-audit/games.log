@@ -1,0 +1,9 @@
+# Session 52 build, private Metal targets, LEGACYMETAL_VERIFY=1. Frames compared exactly, mismatches. No unsupported calls and no crashes.
+FreakOut | CrossOver | frames 241 | mismatches 0
+FreakOut | stock Wine 11.23 | frames 206 | mismatches 0
+FreakOut | Schnitzel engine | frames 206 | mismatches 0
+Outpost | CrossOver | frames 588 | mismatches 0
+Outpost | stock Wine 11.23 | frames 374 | mismatches 0
+Outpost | Schnitzel engine | frames 384 | mismatches 0
+Cave Story | CrossOver | frames 230 | mismatches 0
+StarCraft shareware | CrossOver | frames 8121 | mismatches 0

@@ -1,3 +1,11 @@
+# Session 52
+
+- FreakOut and Outpost are the [first real games on DirectDraw 7](compatibility.md#freakout-and-outpost). Both run on CrossOver, stock Wine and Schnitzel's engine without changes for them.
+- Reviewed every DirectDraw method. The result is the [coverage table](directdraw.md). Closed the gaps that programs could meet at startup: classic display modes, COM creation, video memory reports, alpha surfaces and raster operations on the desktop.
+- Passed `make test hosts test-ddraw` and all suites on the three engines. StarCraft and Cave Story still match exactly.
+- Open in Stage 1 are the five points at the end of the coverage table.
+- [Chicken Tournament](references.md#test-program-candidates) is a free Direct3D 7 game for Stage 4.
+
 # Session 51
 
 - LegacyMetal runs on [stock Wine 11.23](compatibility.md#stock-wine). It lacks the driver table that CrossOver has, so the host adds its own view to the window. All three suites pass on x86 and x64.
@@ -92,7 +100,7 @@ Direct screen writes skip the display refresh through bridge v8. The notes below
 - The visible system cursor does not line up with a scaled logical mode. StarCraft draws its own.
 - Vertical blank timing is simulated. It has the right rate and no fixed phase to the display. DDSCL_MULTITHREADED remains unsupported.
 - [Bounded uploads](compatibility.md#bounded-source-uploads) from session 36 still copy the full source after GDI writes and flips. Improve this only if a game profile shows the cost. A game that writes outside its locked rectangle could show stale pixels.
-- DirectDraw 2 reports zero video memory. System-memory queries remain unsupported.
+- System-memory queries remain unsupported.
 - Loss and restore remains partial. The AppKit-thread fallback and older macOS releases are untested.
 - The exclusive slot is process-local. Borderless fullscreen preserves desktop resolution. Initially maximized and child windows are unsupported for fullscreen. Multiple monitors, physical mode changes and focus cycles entirely between DirectDraw calls remain open.
 - Only the default adapter is exposed. The host supports one active window.
