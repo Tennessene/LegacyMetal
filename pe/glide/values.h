@@ -1,5 +1,5 @@
 #pragma once
-// Numbers and layouts of the Glide 2 interface, as 3dfx published them.
+// Numbers and layouts of Glide, as 3dfx published them. Levels and shapes count as in Glide 2.
 #include <cstdint>
 
 enum { TMU0, TMU1, TMUS };
@@ -45,3 +45,6 @@ struct GrMipMapInfo {
     int32_t trilinear;
     GuNccTable ncc;
 };
+// Programs name these by number. Glide 2 knows the first 16.
+static constexpr short resolutions[][2]={{320,200},{320,240},{400,256},{512,384},{640,200},{640,350},{640,400},{640,480},{800,600},{960,720},{856,480},
+    {512,256},{1024,768},{1280,1024},{1600,1200},{400,300},{1152,864},{1280,960},{1600,1024},{1792,1344},{1856,1392},{1920,1440},{2048,1536},{2048,2048}};

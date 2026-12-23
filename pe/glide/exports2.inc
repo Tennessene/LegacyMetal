@@ -1,21 +1,8 @@
-// The functions of glide2x.dll. Their names in the DLL come from glide2x.def.
+// The functions that only glide2x.dll has, or has in its own way. Their names in the DLL come from glide2x.def.
 
 // Start and end
-API(void) grGlideInit() {}
-API(void) grGlideShutdown() { glide.close(); }
 API(void) grGlideGetVersion(char *out) { if (out) strcpy(out,"Glide Version 2.56"); }
-API(void) grGlideGetState(GrState *out) { if (out) memcpy(out,&glide.state,sizeof(State)); }
-API(void) grGlideSetState(const GrState *from) {
-    if (!from) return;
-    const int before=glide.state.buffer;
-    glide.change([&](State &s) { memcpy(static_cast<void *>(&s),from,sizeof s); });
-    if (glide.device && glide.state.buffer!=before) glide.target();
-}
 API(void) grGlideShamelessPlug(int) {}
-API(void) grSplash(float,float,float,float,uint32_t) {}
-typedef void (*ErrorCallback)(const char *,int);
-static ErrorCallback errorCallback; // Kept for the program. Nothing here ends it.
-API(void) grErrorSetCallback(ErrorCallback f) { errorCallback=f; }
 API(int) grSstQueryBoards(GrHwConfiguration *out) { if (out) out->count=1; return 1; }
 API(int) grSstQueryHardware(GrHwConfiguration *out) {
     if (!out) return 0;
@@ -24,26 +11,17 @@ API(int) grSstQueryHardware(GrHwConfiguration *out) {
     out->boards[0]={3,4,4,TMUS,0,{{4,TEXTURE_MEMORY>>20},{4,TEXTURE_MEMORY>>20}}};
     return 1;
 }
-API(void) grSstSelect(int) {}
 API(int) grSstWinOpen(uint32_t window,int resolution,int,int colors,int origin,int buffers,int) {
-    static constexpr short sizes[][2]={{320,200},{320,240},{400,256},{512,384},{640,200},{640,350},{640,400},{640,480},{800,600},{960,720},
-                                       {856,480},{512,256},{1024,768},{1280,1024},{1600,1200},{400,300}};
     if ((resolution<0 || resolution>15) && resolution!=255) return 0;
     const bool named=resolution!=255;
-    return glide.open(reinterpret_cast<HWND>(uintptr_t(window)),named ? sizes[resolution][0] : 0,named ? sizes[resolution][1] : 0,colors&3,origin,buffers);
+    return glide.open(reinterpret_cast<HWND>(uintptr_t(window)),named ? resolutions[resolution][0] : 0,named ? resolutions[resolution][1] : 0,colors&3,origin,buffers);
 }
 API(void) grSstWinClose() { glide.close(); }
 API(int) grSstControl(uint32_t) { return 1; }
 API(uint32_t) grSstScreenWidth() { return glide.width; }
 API(uint32_t) grSstScreenHeight() { return glide.height; }
-API(void) grSstOrigin(int origin) { glide.change([&](State &s) { s.lowerLeft=origin==ORIGIN_LOWER; }); }
 API(void) grSstIdle() { if (glide.device) glide.showFront(); }
 API(int) grSstIsBusy() { return 0; }
-static D3DRASTER_STATUS raster() {
-    D3DRASTER_STATUS r{};
-    if (glide.device) glide.device->GetRasterStatus(0,&r);
-    return r;
-}
 API(uint32_t) grSstVideoLine() { return raster().ScanLine; }
 API(int) grSstVRetraceOn() { return raster().InVBlank!=0; }
 API(uint32_t) grSstStatus() { return 0x0ffff03fu|(raster().InVBlank ? 0 : 64); } // Idle, with free queues
@@ -52,24 +30,10 @@ API(void) grSstResetPerfStats() {}
 API(void) grResetTriStats() { glide.trianglesIn=glide.trianglesOut=0; }
 API(void) grTriStats(uint32_t *in,uint32_t *out) { if (in) *in=glide.trianglesIn; if (out) *out=glide.trianglesOut; }
 API(void) grHints(uint32_t type,uint32_t mask) { if (type==HINT_STW) glide.change([&](State &s) { s.hints=mask; }); }
-API(void) grCheckForRoom(int) {}
 
 // Pictures
-API(void) grBufferClear(uint32_t color,int alpha,int depth) { glide.clear(color,alpha&255,uint16_t(depth)); }
-API(void) grBufferSwap(int interval) { glide.swap(interval); }
 API(int) grBufferNumPending() { return 0; }
-API(void) grRenderBuffer(int buffer) {
-    if (buffer!=BUFFER_FRONT && buffer!=BUFFER_BACK && buffer!=BUFFER_TRIPLE) { missing("drawing into the aux buffer"); return; }
-    if (!glide.device) return;
-    glide.showFront();
-    glide.change([&](State &s) { s.buffer=buffer; });
-    glide.target();
-}
-API(void) grClipWindow(uint32_t left,uint32_t top,uint32_t right,uint32_t bottom) {
-    glide.change([&](State &s) { s.clip[0]=left; s.clip[1]=top; s.clip[2]=right; s.clip[3]=bottom; });
-}
-API(void) grGammaCorrectionValue(float value) { glide.gamma(value); }
-API(void) grDitherMode(int) {} // Pictures have 8 bits for each color here, so there is nothing to hide.
+API(void) grGammaCorrectionValue(float value) { if (value>0) glide.gamma([&](int,int i) { return std::pow(i/255.,1./value); }); }
 
 // Drawing
 API(void) grDrawTriangle(const GrVertex *a,const GrVertex *b,const GrVertex *c) { glide.triangle(*a,*b,*c,*a); }
@@ -91,15 +55,6 @@ API(void) guAADrawTriangleWithClip(const GrVertex *a,const GrVertex *b,const GrV
 API(void) guDrawPolygonVertexListWithClip(int count,const GrVertex *v) { glide.polygon(count,nullptr,v); }
 
 // States
-API(void) grAlphaBlendFunction(int from,int to,int alphaFrom,int alphaTo) {
-    glide.change([&](State &s) { s.blend[0]=from; s.blend[1]=to; s.blend[2]=alphaFrom; s.blend[3]=alphaTo; });
-}
-API(void) grColorCombine(int function,int factor,int local,int other,int invert) {
-    glide.change([&](State &s) { s.function=function; s.factor=factor; s.local=local; s.other=other; s.invert=invert!=0; s.flat=0; });
-}
-API(void) grAlphaCombine(int function,int factor,int local,int other,int invert) {
-    glide.change([&](State &s) { s.alphaFunction=function; s.alphaFactor=factor; s.alphaLocal=local; s.alphaOther=other; s.alphaInvert=invert!=0; });
-}
 API(void) guColorCombineFunction(int name) {
     constexpr int C=LOCAL_CONSTANT, I=LOCAL_ITERATED, T=OTHER_TEXTURE, N=OTHER_CONSTANT;
     static constexpr uint8_t list[][5]={
@@ -118,57 +73,13 @@ API(void) guAlphaSource(int name) {
     if (name==2) grAlphaCombine(FN_OTHER,BY_ONE,LOCAL_CONSTANT,OTHER_TEXTURE,0);
     if (name==3) grAlphaCombine(FN_OTHER,BY_LOCAL,LOCAL_ITERATED,OTHER_TEXTURE,0);
 }
-API(void) grAlphaControlsITRGBLighting(int on) { glide.change([&](State &s) { s.lit=on!=0; }); }
-API(void) grAlphaTestFunction(int f) { glide.change([&](State &s) { s.alphaTest=f&7; }); }
-API(void) grAlphaTestReferenceValue(int v) { glide.change([&](State &s) { s.reference=uint8_t(v); }); }
-API(void) grChromakeyMode(int on) { glide.change([&](State &s) { s.chroma=on!=0; }); }
-API(void) grChromakeyValue(uint32_t v) { glide.change([&](State &s) { s.chromaColor=glide.color(v); }); }
-API(void) grColorMask(int color,int alpha) { glide.change([&](State &s) { s.colorMask=color!=0; s.alphaMask=alpha!=0; }); }
-API(void) grCullMode(int mode) { glide.change([&](State &s) { s.cull=uint8_t(mode); }); }
-API(void) grConstantColorValue(uint32_t v) { glide.change([&](State &s) { s.color=glide.color(v); }); }
 API(void) grConstantColorValue4(float a,float r,float g,float b) {
     const auto part=[](float v) { return uint32_t(std::clamp(v,0.f,255.f)); };
     glide.change([&](State &s) { s.color=argb(part(a),part(r),part(g),part(b)); });
 }
-API(void) grDepthBiasLevel(int level) { glide.change([&](State &s) { s.bias=int16_t(level); }); }
-API(void) grDepthBufferFunction(int f) { glide.change([&](State &s) { s.depthTest=f&7; }); }
-API(void) grDepthBufferMode(int mode) {
-    if (mode<DEPTH_OFF || mode>DEPTH_W_BIAS) return;
-    if (mode>=DEPTH_Z_BIAS) missing("a depth test against the bias");
-    glide.change([&](State &s) { s.depthMode=mode; });
-}
-API(void) grDepthMask(int on) { glide.change([&](State &s) { s.depthMask=on!=0; }); }
-API(void) grDisableAllEffects() {
-    glide.change([&](State &s) {
-        s.blend[0]=s.blend[2]=BLEND_ONE;
-        s.blend[1]=s.blend[3]=BLEND_ZERO;
-        s.alphaTest=7;
-        s.chroma=s.depthMask=0;
-        s.depthMode=DEPTH_OFF;
-        s.fogMode=0;
-    });
-}
-API(void) grFogColorValue(uint32_t v) { glide.change([&](State &s) { s.fogColor=glide.color(v); }); }
 API(void) grFogMode(int mode) { glide.change([&](State &s) { s.fogMode=mode; }); }
-API(void) grFogTable(const uint8_t *t) { if (t) glide.change([&](State &s) { memcpy(s.fog,t,FOG_STEPS); }); }
-API(float) guFogTableIndexToW(int i) { return std::exp2(float(3+(i>>2)))/(8-(i&3)); }
-template<class F> static void fogOf(uint8_t *out,F f) {
-    if (out) for (int i=0;i<FOG_STEPS;i++) out[i]=uint8_t(std::clamp(f(guFogTableIndexToW(i)),0.f,1.f)*255);
-}
-API(void) guFogGenerateExp(uint8_t *out,float density) {
-    const float most=1-std::exp(-density*guFogTableIndexToW(FOG_STEPS-1));
-    fogOf(out,[&](float w) { return (1-std::exp(-density*w))/most; });
-}
-API(void) guFogGenerateExp2(uint8_t *out,float density) {
-    const auto f=[&](float w) { return 1-std::exp(-density*w*density*w); };
-    const float most=f(guFogTableIndexToW(FOG_STEPS-1));
-    fogOf(out,[&](float w) { return f(w)/most; });
-}
-API(void) guFogGenerateLinear(uint8_t *out,float near_,float far_) { fogOf(out,[&](float w) { return (w-near_)/(far_-near_); }); }
 
 // Textures
-API(uint32_t) grTexMinAddress(int) { return 0; }
-API(uint32_t) grTexMaxAddress(int) { return TEXTURE_MEMORY-8; }
 API(uint32_t) grTexCalcMemRequired(int small,int large,int shape,int format) {
     return sound(small,large,shape,format) ? (levelOffset(large,small+1,shape,format,3)+7)&~7u : 0;
 }
@@ -183,16 +94,8 @@ API(void) grTexSource(int n,uint32_t address,uint32_t evenOdd,GrTexInfo *t) {
         u.address=address; u.evenOdd=evenOdd&3; u.small=t->small; u.large=t->large; u.shape=t->aspect; u.format=t->format; u.sourced=1;
     });
 }
-#define UNIT(...) if (Glide::unitOk(n)) glide.change([&](State &s) { auto &u=s.units[n]; __VA_ARGS__ })
 API(void) grTexClampMode(int n,int across,int down) { UNIT(u.clampS=across!=0; u.clampT=down!=0;); }
-API(void) grTexFilterMode(int n,int minify,int magnify) { UNIT(u.minify=minify!=0; u.magnify=magnify!=0;); }
-API(void) grTexMipMapMode(int n,int mode,int blend) { UNIT(u.mipmap=uint8_t(mode); u.trilinear=blend!=0;); }
-API(void) grTexLodBiasValue(int n,float bias) { UNIT(u.lodBias=std::clamp(bias,-8.f,7.75f);); }
 API(void) grTexNCCTable(int n,uint32_t table) { UNIT(u.ncc=table&1;); }
-API(void) grTexDetailControl(int n,int bias,int scale,float most) { UNIT(u.detailBias=int8_t(bias); u.detailScale=scale&7; u.detailMost=most;); }
-API(void) grTexCombine(int n,int function,int factor,int alphaFunction,int alphaFactor,int invert,int alphaInvert) {
-    UNIT(u.function=function; u.factor=factor; u.alphaFunction=alphaFunction; u.alphaFactor=alphaFactor; u.invert=invert!=0; u.alphaInvert=alphaInvert!=0;);
-}
 API(void) grTexCombineFunction(int n,int name) {
     static constexpr uint8_t list[][3]={{FN_ZERO,0}, {FN_LOCAL,0}, {FN_OTHER,BY_ONE}, {FN_OTHER_ADD_LOCAL,BY_ONE}, {FN_OTHER,BY_LOCAL}, {FN_DIFFERENCE,BY_ONE},
         {FN_BLEND,BY_ONE|BY_DETAIL}, {FN_BLEND,BY_DETAIL}, {FN_BLEND,BY_ONE|BY_LOD}, {FN_BLEND,BY_LOD}, {FN_ZERO,0,1}};
@@ -201,7 +104,6 @@ API(void) grTexCombineFunction(int n,int name) {
     grTexCombine(n,c[0],c[1],c[0],c[1],c[2],c[2]);
 }
 API(void) guTexCombineFunction(int n,int name) { grTexCombineFunction(n,name); }
-API(void) grTexMultibase(int n,int on) { UNIT(u.multibase=on!=0;); }
 API(void) grTexMultibaseAddress(int n,uint32_t range,uint32_t address,uint32_t,GrTexInfo *) { if (range<4) { UNIT(u.bases[range]=address;); } }
 API(void) grTexDownloadMipMapLevelPartial(int n,uint32_t start,int level,int large,int shape,int format,uint32_t evenOdd,void *data,int first,int last) {
     glide.download(n,start,level,large,shape,format,evenOdd,data,first,last);
@@ -210,12 +112,7 @@ API(void) grTexDownloadMipMapLevel(int n,uint32_t start,int level,int large,int 
     glide.download(n,start,level,large,shape,format,evenOdd,data,0,255);
 }
 API(void) grTexDownloadMipMap(int n,uint32_t start,uint32_t evenOdd,GrTexInfo *t) {
-    if (!t || !t->data || !sound(t->small,t->large,t->aspect,t->format)) return;
-    auto from=static_cast<const char *>(t->data);
-    for (int i=t->large;i<=t->small;i++) {
-        glide.download(n,start,i,t->large,t->aspect,t->format,evenOdd,from,0,255);
-        from+=levelBytes(i,t->aspect,t->format);
-    }
+    if (t) glide.downloadAll(n,start,evenOdd,*t);
 }
 API(void) grTexDownloadTable(int n,uint32_t type,void *data) { glide.table(n,type,data,0,255); }
 API(void) grTexDownloadTablePartial(int n,uint32_t type,void *data,int first,int last) { glide.table(n,type,data,first,last); }
@@ -290,17 +187,8 @@ API(void) guTexSource(uint32_t id) {
     grTexLodBiasValue(m->tmu,float(int(m->lodBias^32)-32)/4);
 }
 API(uint16_t *) guTexCreateColorMipMap() { missing("guTexCreateColorMipMap"); return nullptr; }
-API(int) gu3dfGetInfo(const char *,void *) { missing("files with textures"); return 0; }
-API(int) gu3dfLoad(const char *,void *) { missing("files with textures"); return 0; }
 
 // The frame buffer
-API(int) grLfbLock(int type,int buffer,int mode,int origin,int pipeline,GrLfbInfo *info) { return glide.lock(type,buffer,mode,origin,pipeline,info); }
-API(int) grLfbUnlock(int type,int buffer) { return glide.unlock(type,buffer); }
-API(void) grLfbConstantAlpha(int v) { glide.change([&](State &s) { s.lfbAlpha=uint8_t(v); }); }
-API(void) grLfbConstantDepth(int v) { glide.change([&](State &s) { s.lfbDepth=uint16_t(v); }); }
-API(void) grLfbWriteColorSwizzle(int bytes,int words) { if (bytes || words) missing("frame buffer writes in another byte order"); }
-API(void) grLfbWriteColorFormat(int format) { glide.change([&](State &s) { s.lfbFormat=format&3; }); }
-API(int) grLfbReadRegion(int buffer,uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint32_t stride,void *to) { return glide.readRegion(buffer,x,y,w,h,stride,to); }
 API(int) grLfbWriteRegion(int buffer,uint32_t x,uint32_t y,int mode,uint32_t w,uint32_t h,int stride,void *from) {
     return glide.writeRegion(buffer,x,y,mode,w,h,stride,from);
 }
