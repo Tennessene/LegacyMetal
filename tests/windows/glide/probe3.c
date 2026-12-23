@@ -339,6 +339,12 @@ static int buffers(void) {
     for (int i=0;i<16;i++) block[i]=(WORD)(i*0x1111);
     CHECK(grLfbWriteRegion(1,200,100,0,4,4,0,8,block) && grLfbReadRegion(1,200,100,4,4,8,back) && !memcmp(block,back,32));
     CHECK(grLfbLock(0,1,0,0,0,&l) && ((WORD *)((BYTE *)l.bits+101*l.stride))[202]==block[6] && grLfbUnlock(0,1));
+    grAlphaBlendFunction(4,4,4,0); // Added to what is there
+    grBufferClear(0x000080,0,0);
+    for (int i=0;i<16;i++) block[i]=0xf800;
+    CHECK(grLfbWriteRegion(1,200,100,0,4,4,1,8,block));
+    SHOWS("region through the pixel units",202,102,0xff0080);
+    plain();
     puts("PASS frame buffer");
     WORD v=0;
     grBufferClear(0xff0000,0,0);

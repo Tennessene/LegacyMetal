@@ -3,9 +3,26 @@
 // Start and end
 API(void) grGlideInit() {}
 API(void) grGlideShutdown() { glide.close(); }
-API(void) grGlideGetState(GrState *out) { if (out) memcpy(out,&glide.state,sizeof(State)); }
+// How large the record of early programs is, is not known. Theirs only gets a number, and the states stay here.
+struct Kept { uint32_t mark, number; };
+static std::vector<State> kept;
+API(void) grGlideGetState(GrState *out) {
+    if (!out) return;
+    if (!EARLY) { memcpy(out,&glide.state,sizeof(State)); return; }
+    static uint32_t next=0;
+    if (kept.size()<256) kept.push_back(glide.state);
+    else kept[next%256]=glide.state;
+    const Kept k{0x6c6d4b31,next++%256};
+    memcpy(out,&k,sizeof k);
+}
 API(void) grGlideSetState(const GrState *from) {
     if (!from) return;
+    if (EARLY) {
+        Kept k;
+        memcpy(&k,from,sizeof k);
+        if (k.mark!=0x6c6d4b31 || k.number>=kept.size()) return;
+        from=reinterpret_cast<const GrState *>(&kept[k.number]);
+    }
     const int before=glide.state.buffer;
     glide.change([&](State &s) { memcpy(static_cast<void *>(&s),from,sizeof s); });
     if (glide.device && glide.state.buffer!=before) glide.target();

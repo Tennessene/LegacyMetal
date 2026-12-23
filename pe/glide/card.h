@@ -36,7 +36,7 @@ struct Unit {
 struct State {
     Unit units[TMUS];
     uint8_t function=FN_OTHER, factor=BY_ONE, local=0, other=0, invert=0;
-    uint8_t alphaFunction=FN_OTHER, alphaFactor=BY_ONE, alphaLocal=0, alphaOther=0, alphaInvert=0;
+    uint8_t alphaFunction=FN_OTHER, alphaFactor=BY_ONE, alphaLocal=LOCAL_CONSTANT, alphaOther=OTHER_CONSTANT, alphaInvert=0;
     uint8_t blend[4]={BLEND_ONE,BLEND_ZERO,BLEND_ONE,BLEND_ZERO};
     uint8_t alphaTest=7, reference=0, chroma=0, lit=0, flat=0, cull=0, depthMode=DEPTH_OFF, depthTest=1, depthMask=0, colorMask=1, alphaMask=1;
     uint8_t buffer=BUFFER_BACK, lowerLeft=0, lfbAlpha=255, lfbFormat=0, pad=0;
@@ -60,7 +60,7 @@ struct TextureKey {
 struct Made { IDirect3DTexture9 *texture; uint32_t from, to; uint32_t bytes; uint64_t used; };
 
 struct Lock {
-    bool on=false;
+    bool on=false, pipeline=false;
     int buffer=0, mode=0, origin=0;
     uint32_t stride=0;
     std::vector<uint32_t> bits, before; // Rows of the program
@@ -146,10 +146,14 @@ struct Glide {
         const RECT &r=m.rcMonitor;
         const HWND made=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_TRANSPARENT,c.lpszClassName,L"Glide",WS_POPUP,r.left,r.top,r.right-r.left,r.bottom-r.top,
                                         owner,nullptr,c.hInstance,nullptr);
-        char hidden[2]; // For tests that show nothing
         if (made) SetLayeredWindowAttributes(made,0,255,LWA_ALPHA);
-        if (made && !GetEnvironmentVariableA("LEGACYMETAL_HIDDEN",hidden,2)) ShowWindow(made,SW_SHOWNOACTIVATE);
+        if (made) visible(made,true);
         return made;
+    }
+    // Hands the display to the desktop and back
+    static void visible(HWND w,bool on) {
+        char hidden[2]; // For tests that show nothing
+        if (w && !GetEnvironmentVariableA("LEGACYMETAL_HIDDEN",hidden,2)) ShowWindow(w,on ? SW_SHOWNOACTIVATE : SW_HIDE);
     }
 
     // Opening and closing
@@ -655,16 +659,16 @@ struct Glide {
         else if (!write || mode==LFB_ANY) mode=LFB_565;
         if (!known(mode)) return false;
         if (aux && state.depthMode==DEPTH_OFF && buffer!=BUFFER_DEPTH) missing("a lock of the alpha plane");
-        if (write && pipeline) missing("frame buffer writes through the pixel units");
         if (origin==ORIGIN_ANY) origin=ORIGIN_UPPER;
         const int bytes=bytesOf(mode);
         l.stride=(width<=1024 ? 1024 : 2048)*bytes;
         l.buffer=buffer;
         l.mode=mode;
+        l.pipeline=write && pipeline && mode!=LFB_ZA16;
         l.origin=origin;
         l.bits.assign(size_t(l.stride)/4*height,0);
         if (mode!=LFB_ZA16 && !fetch(buffer,l.picture)) return false;
-        if (deepMode(mode) && !fetchDepth(l.depth)) return false;
+        if ((deepMode(mode) || (l.pipeline && state.depthMode!=DEPTH_OFF)) && !fetchDepth(l.depth)) return false;
         for (int y=0;y<height;y++) {
             auto row=reinterpret_cast<char *>(l.bits.data())+size_t(origin==ORIGIN_LOWER ? height-1-y : y)*l.stride;
             for (int x=0;x<width;x++) {
@@ -698,6 +702,7 @@ struct Glide {
         // The cards took single pixels, so only what differs goes back.
         const int bytes=bytesOf(l.mode);
         RECT all={width,height,0,0};
+        const RECT open=clip();
         for (int y=0;y<height;y++) {
             const size_t start=size_t(l.origin==ORIGIN_LOWER ? height-1-y : y)*l.stride;
             const auto row=reinterpret_cast<const char *>(l.bits.data())+start, old=reinterpret_cast<const char *>(l.before.data())+start;
@@ -709,11 +714,12 @@ struct Glide {
                 if (v==pixel(old,x,bytes)) continue;
                 all.left=std::min<LONG>(all.left,x);
                 all.right=std::max<LONG>(all.right,x+1);
-                put(l.picture,l.depth,size_t(y)*width+x,v,l.mode);
+                if (l.pipeline) through(l.picture,l.depth,open,x,y,v,l.mode);
+                else put(l.picture,l.depth,size_t(y)*width+x,v,l.mode);
             }
         }
         if (l.mode!=LFB_ZA16) store(buffer,l.picture,all);
-        if (deepMode(l.mode)) storeDepth(l.depth,all);
+        if (l.pipeline ? state.depthMode!=DEPTH_OFF && state.depthMask : deepMode(l.mode)) storeDepth(l.depth,all);
         dirty=true;
         if (frontDrawn) show(0);
         return true;
@@ -722,6 +728,48 @@ struct Glide {
         if (mode==LFB_ZA16) { depth[at]=depthOf(uint16_t(v)); return; }
         picture[at]=unpack(mode>=LFB_565_DEPTH ? v&0xffff : v,mode,picture[at]);
         if (deepMode(mode)) depth[at]=depthOf(uint16_t(v>>16));
+    }
+    // The other way in: the pixel passes the clip window, color key, tests and blending like a drawn one.
+    float factor(int f,bool source,float from,float to,float alpha,float toAlpha) const {
+        const float color=source ? to : from;
+        switch (f) {
+            case BLEND_SRC_ALPHA: return alpha;
+            case BLEND_COLOR: return color;
+            case BLEND_DST_ALPHA: return toAlpha;
+            case BLEND_ONE: return 1;
+            case BLEND_INV_SRC_ALPHA: return 1-alpha;
+            case BLEND_INV_COLOR: return 1-color;
+            case BLEND_INV_DST_ALPHA: return 1-toAlpha;
+            case BLEND_SATURATE: return source ? std::min(alpha,1-toAlpha) : from;
+        }
+        return 0;
+    }
+    void through(std::vector<uint32_t> &picture,std::vector<float> &depth,const RECT &open,int x,int y,uint32_t v,int mode) const {
+        const size_t at=size_t(y)*width+x;
+        const auto &s=state;
+        const auto passes=[](int test,int a,int b) { return (a<b ? test : a==b ? test>>1 : test>>2)&1; };
+        if (x<open.left || x>=open.right || y<open.top || y>=open.bottom) return;
+        const bool deep=deepMode(mode), tests=s.depthMode!=DEPTH_OFF;
+        // Formats without alpha or depth take the numbers that were set for them.
+        const uint32_t c=unpack(deep ? v&0xffff : v,mode,uint32_t(s.lfbAlpha)<<24);
+        const uint16_t z=deep ? uint16_t(v>>16) : s.lfbDepth;
+        if (s.chroma && !((c^s.chromaColor)&0xffffff)) return;
+        if (!passes(s.alphaTest,c>>24,s.reference)) return;
+        if (tests && !passes(s.depthTest,z,depthNumber(depth[at]))) return;
+        if (s.fogMode&3) missing("fog on frame buffer writes");
+        uint32_t &to=picture[at];
+        const bool plane=alphaPlane();
+        const float alpha=(c>>24)/255.f, toAlpha=plane ? (to>>24)/255.f : 1;
+        if (s.colorMask) {
+            uint32_t made=to&0xff000000;
+            for (int i=0;i<24;i+=8) {
+                const float a=(c>>i&255)/255.f, b=(to>>i&255)/255.f;
+                made|=uint32_t(std::clamp(a*factor(s.blend[0],true,a,b,alpha,toAlpha)+b*factor(s.blend[1],false,a,b,alpha,toAlpha),0.f,1.f)*255+0.5f)<<i;
+            }
+            to=made;
+        }
+        if (plane) to=(to&0xffffff)|(s.blend[2]==BLEND_ONE ? c&0xff000000 : 0);
+        if (tests && s.depthMask) depth[at]=depthOf(z);
     }
     bool readRegion(int buffer,uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint32_t stride,void *to) {
         if (!device || !to || x>uint32_t(width) || y>uint32_t(height) || w>width-x || h>height-y) return false;
@@ -736,7 +784,7 @@ struct Glide {
         }
         return true;
     }
-    bool writeRegion(int buffer,uint32_t x,uint32_t y,int mode,uint32_t w,uint32_t h,int stride,const void *from) {
+    bool writeRegion(int buffer,uint32_t x,uint32_t y,int mode,uint32_t w,uint32_t h,int stride,const void *from,bool pipeline=false) {
         if (!device || !from || x>uint32_t(width) || y>uint32_t(height)) return false;
         if (mode==LFB_RLE16) missing("packed pixels for the frame buffer");
         if (!known(mode)) return false;
@@ -744,13 +792,18 @@ struct Glide {
         h=std::min<uint32_t>(h,height-y);
         std::vector<uint32_t> picture;
         std::vector<float> depth;
-        if ((mode!=LFB_ZA16 && !fetch(buffer,picture)) || (deepMode(mode) && !fetchDepth(depth))) return false;
+        pipeline&=mode!=LFB_ZA16;
+        if ((mode!=LFB_ZA16 && !fetch(buffer,picture)) || ((deepMode(mode) || (pipeline && state.depthMode!=DEPTH_OFF)) && !fetchDepth(depth))) return false;
+        const RECT open=clip();
         const int bytes=bytesOf(mode);
-        for (uint32_t j=0;j<h;j++) for (uint32_t i=0;i<w;i++)
-            put(picture,depth,size_t(y+j)*width+x+i,pixel(static_cast<const char *>(from)+ptrdiff_t(j)*stride,i,bytes),mode);
+        for (uint32_t j=0;j<h;j++) for (uint32_t i=0;i<w;i++) {
+            const uint32_t v=pixel(static_cast<const char *>(from)+ptrdiff_t(j)*stride,i,bytes);
+            if (pipeline) through(picture,depth,open,x+i,y+j,v,mode);
+            else put(picture,depth,size_t(y+j)*width+x+i,v,mode);
+        }
         const RECT r={LONG(x),LONG(y),LONG(x+w),LONG(y+h)};
         if (mode!=LFB_ZA16) store(buffer,picture,r);
-        if (deepMode(mode)) storeDepth(depth,r);
+        if (pipeline ? state.depthMode!=DEPTH_OFF && state.depthMask : deepMode(mode)) storeDepth(depth,r);
         dirty=true;
         if (frontDrawn) show(0);
         return true;

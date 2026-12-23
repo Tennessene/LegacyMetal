@@ -195,6 +195,5 @@ API(void) grTexDownloadTable(uint32_t type,const void *data) { grTexDownloadTabl
 
 // The frame buffer
 API(int) grLfbWriteRegion(int buffer,uint32_t x,uint32_t y,int mode,uint32_t w,uint32_t h,int pipeline,int stride,const void *from) {
-    if (pipeline) missing("frame buffer writes through the pixel units");
-    return glide.writeRegion(buffer,x,y,mode,w,h,stride,from);
+    return glide.writeRegion(buffer,x,y,mode,w,h,stride,from,pipeline!=0);
 }

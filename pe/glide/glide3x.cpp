@@ -1,5 +1,6 @@
 // Glide 3. See docs/glide.md.
 #include "card.h"
+static constexpr bool EARLY=false; // Only glide.dll
 #define API(result) extern "C" result __stdcall
 #include "shared.inc"
 #include "vertices3.h"

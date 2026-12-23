@@ -1,14 +1,14 @@
 // The functions that only glide2x.dll has, or has in its own way. Their names in the DLL come from glide2x.def.
 
 // Start and end
-API(void) grGlideGetVersion(char *out) { if (out) strcpy(out,"Glide Version 2.56"); }
+API(void) grGlideGetVersion(char *out) { if (out) strcpy(out,EARLY ? "Glide Version 2.11" : "Glide Version 2.56"); }
 API(void) grGlideShamelessPlug(int) {}
 API(int) grSstQueryBoards(GrHwConfiguration *out) { if (out) out->count=1; return 1; }
 API(int) grSstQueryHardware(GrHwConfiguration *out) {
     if (!out) return 0;
-    // A Voodoo2 with two texture units
+    // A Voodoo2 with two texture units. Early programs only know the first Voodoo.
     out->count=1;
-    out->boards[0]={3,4,4,TMUS,0,{{4,TEXTURE_MEMORY>>20},{4,TEXTURE_MEMORY>>20}}};
+    out->boards[0]={EARLY ? 0 : 3,4,EARLY ? 2 : 4,TMUS,0,{{4,TEXTURE_MEMORY>>20},{4,TEXTURE_MEMORY>>20}}};
     return 1;
 }
 API(int) grSstWinOpen(uint32_t window,int resolution,int,int colors,int origin,int buffers,int) {
@@ -16,7 +16,7 @@ API(int) grSstWinOpen(uint32_t window,int resolution,int,int colors,int origin,i
     return glide.open(reinterpret_cast<HWND>(uintptr_t(window)),resolutions[resolution][0],resolutions[resolution][1],colors&3,origin,buffers);
 }
 API(void) grSstWinClose() { glide.close(); }
-API(int) grSstControl(uint32_t) { return 1; }
+API(int) grSstControl(uint32_t what) { if (what==1 || what==2) Glide::visible(glide.window,what==1); return 1; }
 API(uint32_t) grSstScreenWidth() { return glide.width; }
 API(uint32_t) grSstScreenHeight() { return glide.height; }
 API(void) grSstIdle() { if (glide.device) glide.showFront(); }

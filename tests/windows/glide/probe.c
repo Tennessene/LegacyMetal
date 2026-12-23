@@ -38,7 +38,7 @@ typedef struct { BYTE y[16]; SHORT i[4][3], q[4][3]; DWORD packed[12]; } Ncc;
     F(void,grTexDownloadMipMapLevel,32,(int,DWORD,int,int,int,int,DWORD,void *)) \
     F(void,grTexDownloadMipMapLevelPartial,40,(int,DWORD,int,int,int,int,DWORD,void *,int,int)) F(void,grTexDownloadTable,12,(int,DWORD,void *)) \
     F(int,grLfbLock,24,(int,int,int,int,int,Lfb *)) F(int,grLfbUnlock,8,(int,int)) F(int,grLfbReadRegion,28,(int,DWORD,DWORD,DWORD,DWORD,DWORD,void *)) \
-    F(int,grLfbWriteRegion,32,(int,DWORD,DWORD,int,DWORD,DWORD,int,void *)) F(void,grGammaCorrectionValue,4,(float)) F(void,grDitherMode,4,(int)) \
+    F(int,grLfbWriteRegion,32,(int,DWORD,DWORD,int,DWORD,DWORD,int,void *)) F(void,grGammaCorrectionValue,4,(float)) F(void,grLfbConstantAlpha,4,(int)) F(void,grLfbConstantDepth,4,(int)) F(void,grDitherMode,4,(int)) \
     F(DWORD,guTexAllocateMemory,60,(int,int,int,int,int,int,int,int,int,int,int,int,int,float,int)) F(void,guTexDownloadMipMap,12,(DWORD,const void *,const Ncc *)) \
     F(void,guTexSource,4,(DWORD)) F(void,guTexMemReset,0,(void)) F(DWORD,guTexMemQueryAvail,4,(int)) F(void,grDisableAllEffects,0,(void))
 #define F(result,name,size,args) static result (__stdcall *name) args;
@@ -616,6 +616,33 @@ static int buffers(void) {
     ((WORD *)l.bits)[11]=0x4321;
     CHECK(grLfbUnlock(1,3) && grLfbReadRegion(3,11,0,1,1,2,&z) && z==0x4321);
     puts("PASS frame buffer");
+    // The same way in, but through the clip window, key, tests and blending
+    grBufferClear(0x000080,0,0);
+    grClipWindow(0,0,300,H);
+    grChromakeyMode(1);
+    grChromakeyValue(0xff00ff);
+    grAlphaBlendFunction(1,5,4,0);
+    grLfbConstantAlpha(128);
+    CHECK(grLfbLock(1,1,0,0,1,&l));
+    ((WORD *)l.bits)[10]=0xf800; ((WORD *)l.bits)[11]=0xf81f; ((WORD *)l.bits)[310]=0xf800;
+    CHECK(grLfbUnlock(1,1));
+    SHOWS("blended pixel",10,0,0x800040); SHOWS("keyed pixel",11,0,0x000080); SHOWS("pixel outside",310,0,0x000080);
+    grClipWindow(0,0,W,H);
+    plain();
+    grDepthBufferMode(1);
+    grDepthMask(1);
+    grBufferClear(0,0,1000);
+    grDepthBufferFunction(4);
+    grLfbConstantDepth(2000);
+    CHECK(grLfbLock(1,1,0,0,1,&l));
+    ((WORD *)l.bits)[10]=0xf800;
+    CHECK(grLfbUnlock(1,1) && grLfbReadRegion(3,10,0,1,1,2,&z) && z==2000);
+    grLfbConstantDepth(1500);
+    CHECK(grLfbLock(1,1,12,0,1,&l));
+    ((DWORD *)l.bits)[10]=1500u<<16|0x07e0; ((DWORD *)l.bits)[11]=1500u<<16|0x07e0;
+    CHECK(grLfbUnlock(1,1));
+    SHOWS("pixel behind",10,0,0xff0000); SHOWS("pixel in front",11,0,0x00ff00);
+    puts("PASS frame buffer through the pixel units");
     // Two pictures that change places
     plain();
     grBufferClear(0xff0000,0,0);
