@@ -98,6 +98,7 @@ struct SurfaceView : I {
     HRESULT WINAPI GetCaps(Caps *out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         *out={};
+        if constexpr (std::is_same_v<Caps,DDSCAPS2>) *out=core->more;
         out->dwCaps=core->desc.ddsCaps.dwCaps;
         return DD_OK;
     }
@@ -108,7 +109,14 @@ struct SurfaceView : I {
     HRESULT WINAPI GetOverlayPosition(LONG *x,LONG *y) override { return core->GetOverlayPosition(x,y); }
     HRESULT WINAPI GetPalette(IDirectDrawPalette **out) override { return core->GetPalette(out); }
     HRESULT WINAPI GetPixelFormat(DDPIXELFORMAT *out) override { return core->GetPixelFormat(out); }
-    HRESULT WINAPI GetSurfaceDesc(Desc *out) override { return exportDesc(core->desc,out); }
+    HRESULT WINAPI GetSurfaceDesc(Desc *out) override {
+        HRESULT hr=exportDesc(core->desc,out);
+        if constexpr (std::is_same_v<Desc,DDSURFACEDESC2>) if (SUCCEEDED(hr)) {
+            out->ddsCaps=core->more;
+            out->ddsCaps.dwCaps=core->desc.ddsCaps.dwCaps;
+        }
+        return hr;
+    }
     HRESULT WINAPI Initialize(IDirectDraw *,Desc *) override { return DDERR_ALREADYINITIALIZED; }
     HRESULT WINAPI IsLost() override { return core->IsLost(); }
     HRESULT WINAPI Lock(RECT *r,Desc *out,DWORD flags,HANDLE event) override {
@@ -212,7 +220,7 @@ struct DrawView : I {
         *out=nullptr;
         DDSURFACEDESC desc;
         if (!importDesc(d,&desc)) return DDERR_INVALIDPARAMS;
-        // The extra capability words hold usage hints for textures and video memory.
+        core->further=d->ddsCaps;
         IDirectDrawSurface *made=nullptr;
         HRESULT hr=core->CreateSurface(&desc,&made,u);
         *out=core->template view<SurfaceI>(made);

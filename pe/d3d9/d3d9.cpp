@@ -1546,3 +1546,24 @@ extern "C" void WINAPI D3DPERF_SetOptions(DWORD) {}
 extern "C" void WINAPI D3DPERF_SetRegion(D3DCOLOR,LPCWSTR) {}
 #include "drawing.inc"
 #include "curves.inc"
+
+// For DirectDraw, whose surfaces keep their pixels in its own memory
+bool corePut(void *surface,const void *bits,LONG pitch) {
+    auto s=static_cast<Surface *>(static_cast<IDirect3DSurface9 *>(surface));
+    uploadPixels(s->device->host,s->id,s->level,s->format,boxOf(s->bounds()),static_cast<const BYTE *>(bits),pitch);
+    return true;
+}
+bool coreGet(void *surface,void *bits,LONG pitch) {
+    auto s=static_cast<Surface *>(static_cast<IDirect3DSurface9 *>(surface));
+    return s->device->host.read(s->id,s->level,s->format->gpu,boxOf(s->bounds()),static_cast<BYTE *>(bits),pitch);
+}
+bool coreFillDepth(void *surface,const RECT &area,float depth,DWORD stencil,DWORD flags) {
+    auto s=static_cast<Surface *>(static_cast<IDirect3DSurface9 *>(surface));
+    auto c=s->device->host.add<GpuClearDepth>(GPU_CLEAR_DEPTH);
+    c->id=s->id;
+    c->flags=flags;
+    c->box=boxOf(area);
+    c->depth=depth;
+    c->stencil=stencil;
+    return true;
+}

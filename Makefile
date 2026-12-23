@@ -37,7 +37,7 @@ build/wine/x86_64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
 	$(METAL) -arch x86_64 -dynamiclib $< -o $@
 
-windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/d3d9.dll build/x86_64/d3d9.dll build/i386/probe.exe build/x86_64/probe.exe build/i386/probe9.exe build/x86_64/probe9.exe build/i386/d3d8.dll build/x86_64/d3d8.dll build/i386/probe8.exe build/x86_64/probe8.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
+windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/d3d9.dll build/x86_64/d3d9.dll build/i386/probe.exe build/x86_64/probe.exe build/i386/probe9.exe build/x86_64/probe9.exe build/i386/d3d8.dll build/x86_64/d3d8.dll build/i386/probe8.exe build/x86_64/probe8.exe build/i386/probe7.exe build/x86_64/probe7.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
 build/i386/probe.exe: MINGW = i686-w64-mingw32-gcc
 build/wine/i386-windows/legacymetal.dll: MINGW = i686-w64-mingw32-gcc $(SSE)
 build/x86_64/probe.exe build/wine/x86_64-windows/legacymetal.dll: MINGW = x86_64-w64-mingw32-gcc
@@ -47,6 +47,9 @@ build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adap
 build/i386/probe9.exe: MINGW = i686-w64-mingw32-gcc
 build/x86_64/probe9.exe: MINGW = x86_64-w64-mingw32-gcc
 build/%/probe8.exe: tests/windows/d3d8/probe.c tests/windows/d3d8/more.h
+	mkdir -p $(@D)
+	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
+build/%/probe7.exe: tests/windows/d3d7/probe.c
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
 build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h tests/windows/d3d9/depth.h tests/windows/d3d9/solid.h tests/windows/d3d9/light.h tests/windows/d3d9/more.h tests/windows/d3d9/shadow.h tests/windows/d3d9/ex.h tests/windows/d3d9/rest.h tests/windows/d3d9/vertices.h tests/windows/d3d9/rare.h tests/windows/d3d9/keep.h tests/windows/d3d9/curves.h
@@ -115,6 +118,13 @@ $(D3D8): all
 	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d8.sh
 $(D3D8:=-offscreen): windows build/offscreen/legacymetal.so
 	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d8.sh --offscreen
+# And Direct3D 7, which is part of ddraw.dll.
+D3D7 = crossover-d3d7 schnitzel-d3d7 stock-d3d7
+.PHONY: $(D3D7) $(D3D7:=-offscreen)
+$(D3D7): all
+	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d7.sh
+$(D3D7:=-offscreen): windows build/offscreen/legacymetal.so
+	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d7.sh --offscreen
 
 build/wine/aarch64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
@@ -133,9 +143,10 @@ build/x86_64/d3d8.dll: CXXPE = x86_64-w64-mingw32-g++
 build/%/d3d8.dll: $(wildcard pe/d3d8/*) $(wildcard pe/d3d9/*) shaders/dxso.h pe/ddraw/fullscreen.h pe/classic.h bridge/gpu.h bridge/frame.h bridge/unix.h
 	mkdir -p $(@D)
 	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at pe/d3d8/d3d8.cpp pe/d3d9/d3d9.cpp pe/d3d8/d3d8.def -o $@ -ldxguid -luuid -lgdi32
-build/%/ddraw.dll: pe/ddraw/ddraw.cpp pe/ddraw/ddraw.def pe/ddraw/modes.h pe/ddraw/fullscreen.h pe/ddraw/versions.h pe/classic.h bridge/frame.h bridge/unix.h
+# Early Direct3D brings the core along, as Direct3D 8 does.
+build/%/ddraw.dll: $(wildcard pe/ddraw/*) $(wildcard pe/d3d9/*) shaders/dxso.h pe/classic.h bridge/gpu.h bridge/frame.h bridge/unix.h
 	mkdir -p $(@D)
-	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at $< pe/ddraw/ddraw.def -o $@ -ldxguid -luuid -lgdi32
+	$(CXXPE) $(CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -shared -static -Wl,--kill-at pe/ddraw/ddraw.cpp pe/d3d9/d3d9.cpp pe/ddraw/ddraw.def -o $@ -ldxguid -luuid -lgdi32
 
 test-ddraw:
 	+python3 tools/progress.py record export $(MAKE) verify-export

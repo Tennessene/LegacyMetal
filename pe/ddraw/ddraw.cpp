@@ -1,6 +1,11 @@
 #include <windows.h>
 #include <ddraw.h>
+#define DIRECT3D_VERSION 0x0700
+#include <d3d.h>
+#include <cmath>
+#include <map>
 #include <new>
+#include <vector>
 #include <memory>
 #include <algorithm>
 #include <cstdio>
@@ -9,13 +14,30 @@
 #include <type_traits>
 #include "../../bridge/frame.h"
 #include "../../bridge/unix.h"
-#include "modes.h"
+#include "../classic.h"
 #include "fullscreen.h"
+#undef __CRT_UUID_DECL
+#define __CRT_UUID_DECL(...)
+#undef D3D_SDK_VERSION
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wpragmas"
+namespace nine {
+#include <d3d9.h>
+}
+#pragma GCC diagnostic pop
+// Early Direct3D stands on the core of Direct3D 9. These reach its surfaces without a copy in between.
+extern bool linePatterns;
+bool corePut(void *surface,const void *bits,LONG pitch);
+bool coreGet(void *surface,void *bits,LONG pitch);
+bool coreFillDepth(void *surface,const RECT &area,float depth,DWORD stencil,DWORD flags);
 
 // As a Wine builtin this DLL reaches Metal through its own Unix library. As a native
 // game-local DLL it needs the separate builtin legacymetal.dll.
 extern "C" IMAGE_DOS_HEADER __ImageBase;
-static UnixLibrary ownLibrary;
+// The core has classes of the same names. These here stay in this file.
+namespace {
+#include "modes.h"
+UnixLibrary ownLibrary;
 static LONG WINAPI ownCall(Frame *f) { return (*ownLibrary.dispatch)(ownLibrary.handle,0,f); }
 
 // Each class has one COM identity. No extra virtual methods in SDK vtables.
@@ -204,6 +226,7 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
     }
 };
 
+}
 extern "C" HRESULT WINAPI DirectDrawCreateClipper(DWORD flags, IDirectDrawClipper **out, IUnknown *outer) {
     if (!out) return DDERR_INVALIDPARAMS;
     *out = nullptr;
@@ -213,12 +236,14 @@ extern "C" HRESULT WINAPI DirectDrawCreateClipper(DWORD flags, IDirectDrawClippe
     return *out ? DD_OK : DDERR_OUTOFMEMORY;
 }
 
+namespace {
 struct Draw;
 struct Surface;
 
 struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette> {
     DWORD flags;
     PALETTEENTRY colors[256]{};
+    DWORD version=0; // Changes with the colors, and differs between palettes
 
     Draw *parent;
     Palette(Draw *draw,DWORD caps);
@@ -237,6 +262,8 @@ struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette
     HRESULT WINAPI SetEntries(DWORD options,DWORD first,DWORD count,PALETTEENTRY *entries) override {
         if (options || !entries || first>=256 || count>256-first) return DDERR_INVALIDPARAMS;
         memcpy(colors+first,entries,count*sizeof(*entries));
+        static LONG serial=0;
+        version=InterlockedIncrement(&serial);
         if (!(flags & DDPCAPS_ALLOW256)) {
             colors[0]={0,0,0,0};
             colors[255]={255,255,255,0};
@@ -256,6 +283,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         if (id==IID_IDirectDraw2) *out=static_cast<IDirectDraw2 *>(this);
         else if (id==IID_IDirectDraw4) *out=static_cast<IDirectDraw4 *>(&version4);
         else if (id==IID_IDirectDraw7) *out=static_cast<IDirectDraw7 *>(&version7);
+        else if (id==IID_IDirect3D7) *out=direct3D();
         else {
             HRESULT hr=Object::QueryInterface(id,out);
             if (FAILED(hr)) unknownInterface("DirectDraw",id);
@@ -266,6 +294,11 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     }
     DrawView4<Draw> version4{this};
     DrawView7<Draw> version7{this};
+    // Direct3D is another view of this object. What it needs from the core is made with the first device.
+    IDirect3D7 *direct3D();
+    void dropDirect3D();
+    struct Direct3D *early=nullptr;
+    DDSCAPS2 further{}; // The further words of the surface that is being created
     template<class I> static I *view(IDirectDrawSurface *surface);
     template<class I> Surface *find(I *surface) const;
     Surface *surfaceFromDC(HDC dc) const;
@@ -374,6 +407,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         if (!releaseFrame(LM_RESET_PRIMARY)) detach();
     }
     ~Draw() {
+        dropDirect3D();
         detach();
         fullscreen.restore();
         if (exclusive) InterlockedCompareExchangePointer(&exclusiveOwner,nullptr,this);
@@ -413,6 +447,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         return DirectDrawCreateClipper(flags,out,outer);
     }
     HRESULT WINAPI CreateSurface(DDSURFACEDESC *, IDirectDrawSurface **, IUnknown *) override;
+    HRESULT createPlain(DDSURFACEDESC *, IDirectDrawSurface **, IUnknown *);
     HRESULT WINAPI Compact() override { return DD_OK; } // Video memory never fragments here.
     HRESULT WINAPI CreatePalette(DWORD flags,PALETTEENTRY *entries,IDirectDrawPalette **out,
                                  IUnknown *outer) override {
@@ -449,13 +484,14 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         if ((!driver && !software) || !valid(driver) || !valid(software)) return DDERR_INVALIDPARAMS;
         // The legacy layouts are prefixes through the system-memory blit fields.
         DDCAPS_DX7 caps{};
-        caps.dwCaps=DDCAPS_BLT|DDCAPS_BLTCOLORFILL|DDCAPS_BLTSTRETCH|DDCAPS_COLORKEY|
+        caps.dwCaps=DDCAPS_3D|DDCAPS_BLTDEPTHFILL|DDCAPS_BLT|DDCAPS_BLTCOLORFILL|DDCAPS_BLTSTRETCH|DDCAPS_COLORKEY|
                     DDCAPS_CANBLTSYSMEM|DDCAPS_PALETTE;
         caps.dwCaps2=DDCAPS2_CANRENDERWINDOWED;
         caps.dwCKeyCaps=DDCKEYCAPS_SRCBLT|DDCKEYCAPS_DESTBLT;
         caps.dwFXCaps=DDFXCAPS_BLTSHRINKX|DDFXCAPS_BLTSHRINKY|DDFXCAPS_BLTSTRETCHX|DDFXCAPS_BLTSTRETCHY;
         caps.dwPalCaps=DDPCAPS_8BIT|DDPCAPS_ALLOW256;
-        caps.dwSSBCaps=caps.dwCaps & ~DDCAPS_PALETTE;
+        caps.dwSSBCaps=caps.dwCaps & ~(DDCAPS_PALETTE|DDCAPS_3D|DDCAPS_BLTDEPTHFILL);
+        caps.dwZBufferBitDepths=DDBD_16|DDBD_24|DDBD_32;
         caps.dwSSBCKeyCaps=caps.dwCKeyCaps;
         caps.dwSSBFXCaps=caps.dwFXCaps;
         // Every raster operation that ignores the pattern.
@@ -467,7 +503,8 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         caps.dwVidMemTotal=videoMemory;
         caps.dwVidMemFree=freeVideoMemory();
         caps.ddsOldCaps.dwCaps=caps.ddsCaps.dwCaps=DDSCAPS_VIDEOMEMORY|DDSCAPS_LOCALVIDMEM|DDSCAPS_PRIMARYSURFACE|DDSCAPS_SYSTEMMEMORY|
-            DDSCAPS_OFFSCREENPLAIN|DDSCAPS_COMPLEX|DDSCAPS_FLIP|DDSCAPS_FRONTBUFFER|DDSCAPS_BACKBUFFER;
+            DDSCAPS_OFFSCREENPLAIN|DDSCAPS_COMPLEX|DDSCAPS_FLIP|DDSCAPS_FRONTBUFFER|DDSCAPS_BACKBUFFER|
+            DDSCAPS_3DDEVICE|DDSCAPS_TEXTURE|DDSCAPS_MIPMAP|DDSCAPS_ZBUFFER;
         for (auto out : {driver,software}) if (out) {
             caps.dwSize=out->dwSize;
             memcpy(out,&caps,caps.dwSize);
@@ -634,6 +671,22 @@ struct SurfacePixels {
     BYTE *client=nullptr;
     LONG clientPitch=0;
     DWORD version=nextVersion(); // Changes with the content
+    // The same pixels on the graphics card, from the first use by Direct3D on. Only one side is newer at a time.
+    nine::IDirect3DSurface9 *twin=nullptr;
+    DWORD sent=0; // The version that the twin holds
+    bool ahead=false; // Drawn there and not fetched yet
+    bool alpha=false; // The unused bits of the format are alpha
+    void arrive() {
+        if (!ahead) return;
+        ahead=false;
+        if (!coreGet(twin,frame+1,frame->pitch)) std::fprintf(stderr,"LegacyMetal could not fetch a picture\n");
+        syncClient<true>();
+    }
+    void drawnOn() {
+        sent=version=nextVersion();
+        ahead=true;
+        touch_all(frame);
+    }
     static DWORD nextVersion() {
         static LONG serial=0;
         DWORD value=InterlockedIncrement(&serial);
@@ -667,9 +720,10 @@ struct SurfacePixels {
         }
         if (!toClient) touch_all(frame);
     }
-    void pull() { syncClient<false>(); }
+    void pull() { arrive(); syncClient<false>(); }
     void push() { syncClient<true>(); }
     ~SurfacePixels() {
+        if (twin) twin->Release();
         if (bitmap) DeleteObject(bitmap);
         if (mapping) {
             UnmapViewOfFile(frame);
@@ -678,12 +732,20 @@ struct SurfacePixels {
     }
 };
 
+// Formats that only Direct3D uses. They are never handed to the display.
+enum { LM_ARGB4444=16 };
 static HRESULT readFormat(const DDPIXELFORMAT &p,DWORD &format) {
     if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
     if (p.dwRGBBitCount==8 && (p.dwFlags & ~DDPF_RGB)==DDPF_PALETTEINDEXED8) format=LM_INDEX8;
     else if (p.dwFlags==(DDPF_RGB|DDPF_ALPHAPIXELS) && p.dwRGBBitCount==32 && p.dwRGBAlphaBitMask==0xff000000 &&
              p.dwRBitMask==0xff0000 && p.dwGBitMask==0xff00 && p.dwBBitMask==0xff)
         format=LM_XRGB32; // The top byte travels with the pixel and is never shown.
+    else if (p.dwFlags==(DDPF_RGB|DDPF_ALPHAPIXELS) && p.dwRGBBitCount==16 && p.dwRGBAlphaBitMask==0x8000 &&
+             p.dwRBitMask==0x7c00 && p.dwGBitMask==0x3e0 && p.dwBBitMask==31)
+        format=LM_RGB555;
+    else if (p.dwFlags==(DDPF_RGB|DDPF_ALPHAPIXELS) && p.dwRGBBitCount==16 && p.dwRGBAlphaBitMask==0xf000 &&
+             p.dwRBitMask==0xf00 && p.dwGBitMask==0xf0 && p.dwBBitMask==15)
+        format=LM_ARGB4444;
     else if (p.dwFlags==DDPF_RGB && (p.dwRGBBitCount==24 || p.dwRGBBitCount==32) &&
              p.dwRBitMask==0xff0000 && p.dwGBitMask==0xff00 && p.dwBBitMask==0xff)
         format=p.dwRGBBitCount==24 ? LM_BGR24 : LM_XRGB32;
@@ -719,6 +781,15 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // The ring owns its members collectively. Attachment links never AddRef each other.
     Surface *root = nullptr, *next = nullptr;
     LONG chainRefs = 1;
+    // For Direct3D. The levels of a texture live and die together, like the members of a flip chain.
+    Surface *smaller=nullptr, *depth=nullptr; // The next level, and an attached depth buffer with a reference
+    DDSCAPS2 more{}; // The further capability words
+    nine::IDirect3DBaseTexture9 *texture=nullptr; // Of the first level
+    DWORD paletteSent=0, depthFill=~0u;
+    bool flips() const { return desc.ddsCaps.dwCaps & DDSCAPS_FLIP; }
+    bool isDepth() const { return desc.ddsCaps.dwCaps & DDSCAPS_ZBUFFER; }
+    void leaveDirect3D();
+    HRESULT fillDepth(const RECT &,DWORD value);
     SurfaceView2<Surface> version2{this};
     SurfaceView3<Surface> version3{this};
     SurfaceView4<Surface> version4{this};
@@ -781,6 +852,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             draw->primary=nullptr;
             draw->resetPrimary();
         }
+        leaveDirect3D();
+        if (depth) depth->Release();
         if (palette) palette->Release();
         if (clipper) clipper->Release();
         while (notes) freeNote(&notes);
@@ -850,6 +923,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (FAILED(hr)) return hr;
             next.bits=out->lpSurface;
         } else {
+            pixels->arrive();
             // The caller may only write inside the rectangle it locked.
             if (next.writable) dirty(area);
             const LONG inset=area.left*pixel_bytes(pixels->frame->format);
@@ -995,9 +1069,16 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         dirty(dst);
         if (pixels->frame->format!=src->pixels->frame->format) {
             switch (pixels->frame->format) {
-                case LM_XRGB32: return convertTo<DWORD>(dst,src,from,srcKey,dstKey,[](DWORD c){ return c; });
+                case LM_XRGB32: {
+                    const DWORD kept=pixels->alpha ? ~0u : 0xffffff;
+                    return convertTo<DWORD>(dst,src,from,srcKey,dstKey,[=](DWORD c){ return c & kept; });
+                }
                 case LM_BGR24: return convertTo<BGR24>(dst,src,from,srcKey,dstKey,[](DWORD c){ return c; });
-                case LM_RGB555: return convertTo<WORD>(dst,src,from,srcKey,dstKey,pack<false>);
+                case LM_RGB555:
+                    if (pixels->alpha) return convertTo<WORD>(dst,src,from,srcKey,dstKey,[](DWORD c){ return pack<false>(c)|(c>>16&0x8000); });
+                    return convertTo<WORD>(dst,src,from,srcKey,dstKey,pack<false>);
+                case LM_ARGB4444:
+                    return convertTo<WORD>(dst,src,from,srcKey,dstKey,[](DWORD c){ return (c>>16&0xf000)|(c>>12&0xf00)|(c>>8&0xf0)|(c>>4&15); });
                 case LM_RGB565: return convertTo<WORD>(dst,src,from,srcKey,dstKey,pack<true>);
                 default: return DDERR_UNSUPPORTED; // Nothing defines how to match palette colors.
             }
@@ -1102,11 +1183,15 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     template<class Out,class Pack>
     HRESULT convertTo(RECT dst,Surface *src,RECT from,const DDCOLORKEY *sk,const DDCOLORKEY *dk,Pack pack) {
+        // Colors without alpha count as solid.
+        const DWORD solid=src->pixels->alpha ? 0 : 0xff000000;
         switch (src->pixels->frame->format) {
-            case LM_RGB555: return convertRows<Out,WORD>(dst,src,from,sk,dk,[=](DWORD c){ return pack(unpack<false>(c)); });
-            case LM_RGB565: return convertRows<Out,WORD>(dst,src,from,sk,dk,[=](DWORD c){ return pack(unpack<true>(c)); });
-            case LM_BGR24: return convertRows<Out,BGR24>(dst,src,from,sk,dk,pack);
-            case LM_XRGB32: return convertRows<Out,DWORD>(dst,src,from,sk,dk,pack);
+            case LM_RGB555: return convertRows<Out,WORD>(dst,src,from,sk,dk,[=](DWORD c){ return pack(unpack<false>(c)|solid|(c & 0x8000 ? 0xff000000 : 0)); });
+            case LM_RGB565: return convertRows<Out,WORD>(dst,src,from,sk,dk,[=](DWORD c){ return pack(unpack<true>(c)|solid); });
+            case LM_ARGB4444: return convertRows<Out,WORD>(dst,src,from,sk,dk,[=](DWORD c){
+                return pack(((c&0xf000)<<12|(c&0xf00)<<8|(c&0xf0)<<4|(c&15))*17); });
+            case LM_BGR24: return convertRows<Out,BGR24>(dst,src,from,sk,dk,[=](DWORD c){ return pack(c|solid); });
+            case LM_XRGB32: return convertRows<Out,DWORD>(dst,src,from,sk,dk,[=](DWORD c){ return pack(c|solid); });
             case LM_INDEX8: {
                 if (!src->palette) return DDERR_NOPALETTEATTACHED;
                 PALETTEENTRY colors[256];
@@ -1114,7 +1199,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                 if (FAILED(hr)) return hr;
                 return convertRows<Out,BYTE>(dst,src,from,sk,dk,[&](DWORD i) {
                     const auto &c=colors[i];
-                    return pack(DWORD(c.peRed<<16 | c.peGreen<<8 | c.peBlue));
+                    return pack(DWORD(c.peRed<<16 | c.peGreen<<8 | c.peBlue)|solid);
                 });
             }
             default: return DDERR_UNSUPPORTED;
@@ -1215,6 +1300,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
         if (surfaceLost()) return DDERR_SURFACELOST;
         constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
+        if (flags & DDBLT_DEPTHFILL) {
+            if (!isDepth() || src || !fx || fx->dwSize!=sizeof *fx || (flags & ~(DDBLT_WAIT|DDBLT_ASYNC|DDBLT_DEPTHFILL))) return DDERR_INVALIDPARAMS;
+            const RECT area=dst ? *dst : bounds();
+            return contains(area) ? fillDepth(area,fx->dwFillDepth) : DDERR_INVALIDRECT;
+        }
         if (flags & ~(DDBLT_WAIT|DDBLT_ASYNC|DDBLT_COLORFILL|DDBLT_ROP|DDBLT_DDFX|keys)) REJECT("Blt flags",flags);
         int raster=-1;
         if (flags & (DDBLT_ROP|DDBLT_DDFX)) {
@@ -1599,6 +1689,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (FAILED(hr)) return hr;
         }
         pending=false;
+        pixels->arrive();
         pixels->frame->keys={};
         pixels->frame->op=LM_BLIT;
         pixels->frame->paced=flip;
@@ -1693,26 +1784,44 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return front->lost;
     }
     HRESULT WINAPI IsLost() override { return surfaceLost() ? DDERR_SURFACELOST : DD_OK; }
-    // Only depth buffers can be attached, and early Direct3D does not exist yet.
+    // Only depth buffers can be attached.
     HRESULT WINAPI AddAttachedSurface(IDirectDrawSurface *other) override {
-        return other ? DDERR_CANNOTATTACHSURFACE : DDERR_INVALIDPARAMS;
+        if (!other) return DDERR_INVALIDPARAMS;
+        Surface *s=draw->surfaces;
+        while (s && s!=other) s=s->following;
+        if (!s || !s->isDepth() || isDepth()) return DDERR_CANNOTATTACHSURFACE;
+        if (depth) return DDERR_SURFACEALREADYATTACHED;
+        s->AddRef();
+        depth=s;
+        return DD_OK;
     }
     STUB(AddOverlayDirtyRect,RECT *)
     STUB(BltBatch,DDBLTBATCH *,DWORD,DWORD)
-    // Members of a flip chain were attached by DirectDraw itself and stay together.
+    // Members of a flip chain and levels of a texture were attached by DirectDraw itself and stay together.
     HRESULT WINAPI DeleteAttachedSurface(DWORD flags,IDirectDrawSurface *other) override {
         if (flags) return DDERR_INVALIDPARAMS;
+        if (depth && (!other || other==depth)) {
+            depth->Release();
+            depth=nullptr;
+            return DD_OK;
+        }
         for (auto member=next;member && member!=this;member=member->next)
             if (!other || member==other) return DDERR_CANNOTDETACHSURFACE;
         return DDERR_SURFACENOTATTACHED;
     }
+    // Everything that hangs directly on this surface
+    template<class F> void eachAttached(F use) {
+        if (flips() && next && !use(next)) return;
+        if (smaller && !use(smaller)) return;
+        if (depth) use(depth);
+    }
     HRESULT WINAPI EnumAttachedSurfaces(void *ctx,LPDDENUMSURFACESCALLBACK callback) override {
         if (!callback) return DDERR_INVALIDPARAMS;
-        if (next) {
-            DDSURFACEDESC attached=next->desc;
-            next->AddRef(); // The callback owns the returned reference.
-            callback(next,&attached,ctx);
-        }
+        eachAttached([&](Surface *s) {
+            DDSURFACEDESC attached=s->desc;
+            s->AddRef(); // The callback owns the returned reference.
+            return callback(s,&attached,ctx)!=DDENUMRET_CANCEL;
+        });
         return DD_OK;
     }
     STUB(EnumOverlayZOrders,DWORD,void *,LPDDENUMSURFACESCALLBACK)
@@ -1730,7 +1839,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI Flip(IDirectDrawSurface *target,DWORD flags) override { return flip(target,flags); }
     HRESULT flip(IDirectDrawSurface *target,DWORD flags) {
         if (surfaceLost()) return DDERR_SURFACELOST;
-        if (root!=this) return DDERR_NOTFLIPPABLE;
+        if (root!=this || !flips()) return DDERR_NOTFLIPPABLE;
         const DWORD interval=flags>>24;
         if ((flags & 0xffffff & ~(DDFLIP_WAIT|DDFLIP_DONOTWAIT|DDFLIP_NOVSYNC)) || interval>4) REJECT("Flip flags",flags);
         const bool paced=!(flags & DDFLIP_NOVSYNC);
@@ -1754,9 +1863,13 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override {
         if (!caps || !out) return DDERR_INVALIDPARAMS;
         *out=nullptr;
-        if (!next || (next->desc.ddsCaps.dwCaps & caps->dwCaps)!=caps->dwCaps) return DDERR_NOTFOUND;
-        next->AddRef();
-        *out=next;
+        eachAttached([&](Surface *s) {
+            if ((s->desc.ddsCaps.dwCaps & caps->dwCaps)!=caps->dwCaps) return true;
+            *out=s;
+            return false;
+        });
+        if (!*out) return DDERR_NOTFOUND;
+        (*out)->AddRef();
         return DD_OK;
     }
     HRESULT WINAPI GetBltStatus(DWORD flags) override {
@@ -1919,7 +2032,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     HRESULT WINAPI GetFlipStatus(DWORD flags) override {
         if (surfaceLost()) return DDERR_SURFACELOST;
-        if (root!=this) return DDERR_NOTFLIPPABLE;
+        if (root!=this || !flips()) return DDERR_NOTFLIPPABLE;
         if (flags==DDGFS_ISFLIPDONE) return DD_OK;
         if (flags!=DDGFS_CANFLIP) return DDERR_INVALIDPARAMS;
         return chainBusy() ? DDERR_WASSTILLDRAWING : DD_OK;
@@ -2125,7 +2238,7 @@ HRESULT WINAPI Draw::FlipToGDISurface() {
     return primary->publish();
 }
 
-HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *outer) {
+HRESULT Draw::createPlain(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *outer) {
     if (!out) return DDERR_INVALIDPARAMS;
     *out = nullptr;
     if (outer) return CLASS_E_NOAGGREGATION;
@@ -2240,14 +2353,18 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d, IDirectDrawSurface **out, I
     if (front) primary = static_cast<Surface *>(*out);
     else {
         auto made = static_cast<Surface *>(*out);
-        if ((d->dwFlags & DDSD_PIXELFORMAT) && (d->ddpfPixelFormat.dwFlags & DDPF_ALPHAPIXELS))
+        if ((d->dwFlags & DDSD_PIXELFORMAT) && (d->ddpfPixelFormat.dwFlags & DDPF_ALPHAPIXELS)) {
             made->desc.ddpfPixelFormat = d->ddpfPixelFormat;
+            made->pixels->alpha = true;
+        }
         if (d->dwFlags & DDSD_CKSRCBLT) made->SetColorKey(DDCKEY_SRCBLT,&d->ddckCKSrcBlt);
         if (d->dwFlags & DDSD_CKDESTBLT) made->SetColorKey(DDCKEY_DESTBLT,&d->ddckCKDestBlt);
     }
     return DD_OK;
 }
 
+#include "direct3d.h"
+}
 extern "C" HRESULT WINAPI DirectDrawCreate(GUID *guid, IDirectDraw **out, IUnknown *outer) {
     if (!out) return DDERR_INVALIDPARAMS;
     *out = nullptr;
@@ -2269,6 +2386,7 @@ extern "C" HRESULT WINAPI DirectDrawCreateEx(GUID *guid,void **out,REFIID id,IUn
     return hr;
 }
 
+namespace {
 // Some programs create DirectDraw through COM instead of calling DirectDrawCreate.
 struct Factory final : Object<Factory,IClassFactory,&IID_IClassFactory> {
     const bool clipper;
@@ -2288,6 +2406,7 @@ struct Factory final : Object<Factory,IClassFactory,&IID_IClassFactory> {
     }
     HRESULT WINAPI LockServer(BOOL) override { return S_OK; }
 };
+}
 extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID wanted,REFIID id,void **out) {
     if (!out) return E_POINTER;
     *out=nullptr;
