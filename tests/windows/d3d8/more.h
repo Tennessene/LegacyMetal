@@ -530,7 +530,7 @@ static int windows(IDirect3D8 *d3d,IDirect3DDevice8 *dev) {
     D3DPRESENT_PARAMETERS p=windowed();
     DWORD got;
     const POINT at={3,3};
-    if (!hidden) { ShowWindow(other,SW_SHOW); pump(200); }
+    if (!hidden) { ShowWindow(other,SW_SHOW); SetWindowPos(other,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE); pump(200); } // Covered pictures get no timestamp
     p.hDeviceWindow=other;
     p.EnableAutoDepthStencil=FALSE;
     HR(IDirect3DDevice8_GetRenderTarget(dev,&old));

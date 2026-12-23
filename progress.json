@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 64 drove TrackMania Nations Forever through a race that matches CrossOver's own Direct3D 9, and checked Halo again. Both games of Stage 2 run. Stage 3 has begun: a first d3d8.dll passes its probe on the three engines and agrees with Wine's own. It has no game yet.",
+  "session": "Session 65 checked the rest of Direct3D 8, hidden on the three engines and visibly on CrossOver, fixed the faults that this showed and put d3d8.dll into the component folder. Halo and TrackMania look right on the new build. Direct3D 8 still needs a game.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T01:54:02+00:00"
+      "recorded": "2026-12-23T02:08:47+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -72,7 +72,7 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-23T01:23:22+00:00"
+      "recorded": "2026-12-23T02:08:34+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
@@ -105,6 +105,10 @@
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
       "recorded": "2026-12-23T01:54:48+00:00"
+    },
+    "crossover-d3d8": {
+      "status": "pass",
+      "recorded": "2026-12-23T02:09:10+00:00"
     }
   },
   "milestones": [
@@ -1053,11 +1057,15 @@
         },
         {
           "name": "Vertex declarations",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/visible.log",
+          "check": "crossover-d3d8"
         },
         {
           "name": "Texture stages",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/visible.log",
+          "check": "crossover-d3d8"
         },
         {
           "name": "Streams",
@@ -1079,15 +1087,21 @@
         },
         {
           "name": "Reset",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/visible.log",
+          "check": "crossover-d3d8"
         },
         {
           "name": "x86 fixed-function reference scene without project d3d9.dll",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/visible.log",
+          "check": "crossover-d3d8"
         },
         {
           "name": "x86 shader 1.x reference scene without project d3d9.dll",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/visible.log",
+          "check": "crossover-d3d8"
         },
         {
           "name": "Run a D3D8 game",
@@ -1095,15 +1109,15 @@
         },
         {
           "name": "Stock Wine exit tests",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "CrossOver exit tests",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "Schnitzel engine exit tests",
-          "state": "untested"
+          "state": "partial"
         }
       ]
     },

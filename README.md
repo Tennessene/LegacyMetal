@@ -5,14 +5,14 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**42.70% weighted** · 138 of 293 required subtasks complete
+**46.27% weighted** · 143 of 293 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 17/28 | 60.7% |
 | 1. DirectDraw | 20% | 89/92 | 96.7% |
 | 2. D3D9 and 9Ex | 21% | 27/38 | 71.1% |
-| 3. D3D8 | 10% | 5/14 | 35.7% |
+| 3. D3D8 | 10% | 10/14 | 71.4% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
 | 5. Glide | 12% | 0/24 | 0.0% |
 | 6. Coverage | 6% | 0/18 | 0.0% |
@@ -22,9 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8
 
-Session 64 drove TrackMania Nations Forever through a race that matches CrossOver's own Direct3D 9, and checked Halo again. Both games of Stage 2 run. Stage 3 has begun: a first d3d8.dll passes its probe on the three engines and agrees with Wine's own. It has no game yet.
+Session 65 checked the rest of Direct3D 8, hidden on the three engines and visibly on CrossOver, fixed the faults that this showed and put d3d8.dll into the component folder. Halo and TrackMania look right on the new build. Direct3D 8 still needs a game.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

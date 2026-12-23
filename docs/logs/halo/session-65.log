@@ -1,0 +1,6 @@
+Halo's own benchmark, 800x600 in a window, CrossOver, December 22, 2026, in this order. Old is the build before session 65.
+ab-old Average frame rate=50.65fps Total Time=92.79s 
+ab-new Average frame rate=47.42fps Total Time=99.11s 
+ab-new2 Average frame rate=47.48fps Total Time=98.98s 
+ab-old2 Average frame rate=45.84fps Total Time=102.54s 
+A fifth run with the new build and a screenshot every 8 seconds gave 36.27fps. Taking the pictures costs that much.

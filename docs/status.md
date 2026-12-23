@@ -1,3 +1,15 @@
+# Session 65
+
+- Checked [what was only written before](compatibility.md#direct3d-8-the-first-part) in Direct3D 8, from cube textures to several threads. It passes hidden on the three engines and visibly on CrossOver, on x86 and x64. The visible run also loses and regains a fullscreen device. The visible runs on stock Wine and Schnitzel's engine are missing.
+- Compared every starting state, capability and format answer with CrossOver's own d3d8.dll and fixed the faults this showed. The most important ones: state blocks left out the depth bias, and drawing in a window was not reported as possible.
+- One step of the old depth bias is about 256 times larger than CrossOver's. This is deliberate and close to what DXVK does. A game has to confirm it.
+- d3d8.dll is part of `make component` and passes from there on Schnitzel's engine, hidden.
+- The first visible run failed because the test's second window was covered by another program. The test keeps it on top now.
+- The hidden Direct3D 9 suites passed on the three engines and the visible one on CrossOver. The hidden DirectDraw suite passed on CrossOver. The other DirectDraw suites were not rerun.
+- TrackMania and [Halo](logs/halo/session-65.log) look right on the new build, which has the corrected depth test of a new device. The new build averages 47.5 frames per second in Halo's benchmark and the one before 48.2, two runs each. Single runs of the same build differ by up to 5, so this shows no loss.
+- The owner's own Halo still has the build before.
+- Next, a game for Direct3D 8. The free demo of Unreal Tournament 2003 is a candidate, and its download needs the owner's approval. Dashed lines are the one drawing feature of Direct3D 8 that is not built.
+
 # Session 64
 
 - [TrackMania Nations Forever](compatibility.md#trackmania-nations-forever) runs a solo race. Its pictures were compared with CrossOver's own Direct3D 9.

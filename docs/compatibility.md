@@ -580,6 +580,7 @@ d3d8.dll holds the project's Direct3D core and adds the older interface on top. 
 - Layouts can ask a patch for its normal and coordinates.
 - `make component` includes d3d8.dll. The hidden probe [passes from that folder](logs/d3d8/builtin.log) on Schnitzel's engine, with the hidden Metal side in place of the usual one. Run by hand, not part of a make target.
 - Not built: dashed lines, which are logged and not reported as possible, and GetInfo, which answers that there is nothing.
+- The [visible run](logs/d3d8/visible.log) passes on CrossOver, on x86 and x64, with fullscreen and a lost device. Visible runs on the other two engines are missing.
 - No game yet.
 - The probe found a fault in Direct3D 9. A new device with its own depth buffer started with the depth test off, and only a Reset turned it on. Halo and TrackMania set it themselves. It is fixed and checked in both probes.
 
