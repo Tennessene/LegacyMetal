@@ -830,6 +830,15 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         at[2]*=w;
         at[3]=w;
     }
+    // With LEGACYMETAL_TRACE=1 every kind of instruction is written to the log once.
+    static void traceInstruction(const D3DINSTRUCTION &i,const BYTE *from) {
+        static bool seen[256][3];
+        // Vertices are processed in three ways: lit, only transformed, or copied.
+        const DWORD way=i.bOpcode==D3DOP_PROCESSVERTICES && i.wCount ? *reinterpret_cast<const DWORD *>(from) & D3DPROCESSVERTICES_OPMASK : 0;
+        if (way>2 || seen[i.bOpcode][way]) return;
+        seen[i.bOpcode][way]=true;
+        std::fprintf(stderr,"trace execute buffer instruction %u way %lu count=%u\n",i.bOpcode,way,i.wCount);
+    }
     HRESULT WINAPI Execute(IDirect3DExecuteBuffer *buffer,IDirect3DViewport *viewport,DWORD how) override {
         auto b=static_cast<ExecuteBuffer *>(buffer);
         if (!b) return DDERR_INVALIDPARAMS;
@@ -877,6 +886,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
             }
             flush(now,type);
         };
+        static const bool trace=[] { char value[2]; return GetEnvironmentVariableA("LEGACYMETAL_TRACE",value,2)==1 && value[0]=='1'; }();
         for (DWORD steps=0;at+4<=end && steps<1u<<20;steps++) {
             const D3DINSTRUCTION &i=*reinterpret_cast<const D3DINSTRUCTION *>(at);
             const BYTE *from=at+4;
@@ -886,6 +896,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
             const BYTE *next=from+size_t(size)*count;
             static constexpr BYTE least[]={0,4,4,8,8,12,8,8,8,16,8,0,16,4,24};
             if (i.bOpcode<sizeof least && count && size<least[i.bOpcode]) return D3DERR_EXECUTE_FAILED;
+            if (trace) traceInstruction(i,from);
             switch (i.bOpcode) {
                 case D3DOP_TRIANGLE: shape(D3DPT_TRIANGLELIST,3,from,size,count); break;
                 case D3DOP_LINE: shape(D3DPT_LINELIST,2,from,size,count); break;

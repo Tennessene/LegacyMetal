@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 71 finished the test runs of early Direct3D and merged it into main. The Tomb Raider II demo runs on Direct3D 2 without any change and looks like CrossOver's own. No game has used execute buffers yet.",
+  "session": "Session 71 finished the test runs of early Direct3D and merged it into main. The Tomb Raider II demo runs on Direct3D 2 and the Monster Truck Madness trial races in fullscreen with execute buffers, both on CrossOver without a change to the drawing.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:37+00:00"
+      "recorded": "2026-12-23T18:01:18+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -12,7 +12,7 @@
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T16:25:20+00:00"
+      "recorded": "2026-12-23T18:01:40+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:26:55+00:00"
+      "recorded": "2026-12-23T18:02:27+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,11 +56,11 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:27:28+00:00"
+      "recorded": "2026-12-23T18:02:53+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:26:46+00:00"
+      "recorded": "2026-12-23T18:02:06+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -120,15 +120,15 @@
     },
     "stock-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:27:51+00:00"
+      "recorded": "2026-12-23T18:01:56+00:00"
     },
     "crossover-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:27:58+00:00"
+      "recorded": "2026-12-23T18:02:10+00:00"
     },
     "schnitzel-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:32:15+00:00"
+      "recorded": "2026-12-23T18:02:40+00:00"
     },
     "crossover-d3d7": {
       "status": "pass",
@@ -144,15 +144,15 @@
     },
     "stock-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:25:43+00:00"
+      "recorded": "2026-12-23T18:01:49+00:00"
     },
     "crossover-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:25:49+00:00"
+      "recorded": "2026-12-23T18:01:56+00:00"
     },
     "schnitzel-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:26:20+00:00"
+      "recorded": "2026-12-23T18:01:52+00:00"
     },
     "crossover-d3dold": {
       "status": "pass",
@@ -1284,7 +1284,8 @@
         },
         {
           "name": "Execute-buffer game",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/monster/first-start.log"
         },
         {
           "name": "D3D7 game",

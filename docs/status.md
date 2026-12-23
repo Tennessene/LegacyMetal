@@ -7,7 +7,9 @@
 - Early Direct3D is merged into main.
 - The [Tomb Raider II demo](compatibility.md#tomb-raider-ii-demo) runs on Direct3D 2 without any change to LegacyMetal, in a window and in fullscreen on CrossOver, and looks like CrossOver's own. It uses no execute buffers.
 - The owner's own Halo still has the build from before session 65.
-- Next, a game that uses execute buffers, probably one from 1996 or early 1997. Its download needs the owner's approval. Then the two games of Stage 4 on stock Wine and Schnitzel's engine.
+- The [Monster Truck Madness trial](compatibility.md#monster-truck-madness-trial) races in fullscreen with execute buffers on CrossOver, where CrossOver's own ddraw.dll cannot switch to fullscreen. Its smoke is solid, probably as the game asks for it, but there is no working version to compare with.
+- LegacyMetal can log the kinds of execute buffer instructions. With this last change the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines. The visible ones were not rerun after it.
+- Next, the games of Stage 4 on stock Wine and Schnitzel's engine, then the missing textures of early Direct3D, and showing its pictures without fetching them back.
 
 # Session 70, stopped midway
 
