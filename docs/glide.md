@@ -1,6 +1,22 @@
 # Glide plan
 
-Written on December 23, 2026, before any code. Nothing here is built or tested. Start with Glide 2 (glide2x.dll, 32-bit), then glide3x.dll, then the early glide.dll.
+Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-as-built) and runs its first game. glide3x.dll and the early glide.dll are not begun.
+
+## Glide 2, as built
+
+- `pe/glide/glide2x.cpp` holds the state, texture memory, drawing and the frame buffer, `exports.inc` the functions, `shader.h` turns the units into ps_2_0, `textures.h` has sizes and formats. `tools/glide_exports.py` writes the list of names.
+- All 53 functions that the game imports have the same names and the same places in the list as in the DLL it was linked with. Those places also show that the original has nine more names than the published header. Which ones is a guess, see the end of `exports.inc`.
+- The picture has a window of its own over the program's, without focus and open to the pointer. Changing the program's window, as Direct3D does, made Unreal Tournament stop drawing after one picture.
+- The device is of the newer kind of Direct3D 9 (Ex), which is never lost, because Glide knows no lost device.
+- A lock for writing reads the picture first, which waits for the graphics card. A game that does this often could be slow.
+
+Written to the log as unsupported, and not built:
+
+- Smoothed edges, drawn as plain ones.
+- A depth test against the bias, frame buffer writes that go through the pixel units, blending with the color before fog, clearing alpha without color, drawing into the aux buffer, locks of the alpha plane.
+- Textures and pixels packed with RLE, files with textures (3df), other byte orders of the frame buffer, counted pixels, film functions.
+
+Dithering does nothing, since pictures have 8 bits for each color. A program sees a Voodoo2 with two texture chips of 4 MB. The list below is the plan from before, which the code follows except where this section says otherwise.
 
 ## The first game
 
@@ -28,7 +44,7 @@ A game that links to a function which is missing does not start, so every functi
 - Texture memory is an array of 4 MB for each of two chips, with addresses that the program manages. Textures of the core are made from it when they are drawn with, kept by address, size, shape and format, and made again after a write that touches them, or a new palette or NCC table.
 - The program sees two pictures of its own, front and back, that change places at grBufferSwap. The front one is copied to the display. So reading the front, drawing on it and keeping the back work as on the cards. Aux and alpha buffers come later.
 - Locks of the frame buffer give a copy in memory with 16 or 32 bits and, for 16 bits, rows of 2048 bytes. After a write lock only the pixels that differ from before are drawn back, because the cards took single pixels.
-- grSstWinOpen takes over the display, so the picture uses the fullscreen path of the core, also when the window is small.
+- grSstWinOpen takes over the display, so the picture uses the fullscreen path of the core, in a window of its own.
 - grCullMode, grClipWindow, lines, points and state records belong to the same file.
 
 ## Tests

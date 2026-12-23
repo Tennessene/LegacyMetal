@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 71 merged early Direct3D into main and finished most of it, with three games on CrossOver, stock Wine and Schnitzel's engine. Its pictures go to the display without a detour through memory. Glide is planned in docs/glide.md and not begun.",
+  "session": "Session 72 built Glide 2 on the Direct3D core. Its probe passes hidden and visible on CrossOver, stock Wine and Schnitzel's engine, and the Unreal Tournament demo of 1999 plays through it on all three. glide3x.dll and the early glide.dll are not begun.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T19:51:18+00:00"
+      "recorded": "2026-12-23T19:58:56+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T19:40:14+00:00"
+      "recorded": "2026-12-23T19:58:56+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T19:40:23+00:00"
+      "recorded": "2026-12-23T19:58:56+00:00"
     },
     "control": {
       "status": "pass",
@@ -168,19 +168,27 @@
     },
     "stock-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T19:45:56+00:00"
+      "recorded": "2026-12-23T19:59:04+00:00"
     },
     "crossover-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T19:46:02+00:00"
+      "recorded": "2026-12-23T19:59:11+00:00"
     },
     "schnitzel-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T19:45:59+00:00"
+      "recorded": "2026-12-23T19:59:12+00:00"
     },
     "crossover-glide": {
       "status": "pass",
       "recorded": "2026-12-23T19:51:34+00:00"
+    },
+    "stock-glide": {
+      "status": "pass",
+      "recorded": "2026-12-23T19:57:24+00:00"
+    },
+    "schnitzel-glide": {
+      "status": "pass",
+      "recorded": "2026-12-23T19:57:40+00:00"
     }
   },
   "milestones": [
@@ -1350,7 +1358,9 @@
       "tasks": [
         {
           "name": "glide2x.dll",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "glide3x.dll",
@@ -1362,11 +1372,15 @@
         },
         {
           "name": "Context lifecycle",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Buffer swaps",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Vertex layouts",
@@ -1374,23 +1388,33 @@
         },
         {
           "name": "Texture mapping units",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Combiners",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Chroma key",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Palettes",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "NCC tables",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Dithering",
@@ -1398,51 +1422,56 @@
         },
         {
           "name": "Depth",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "W-buffer",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Fog",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Linear framebuffer access",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Textured triangles per ABI",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Dual-TMU blending per ABI",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "LFB round trips per ABI",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Swap comparison per ABI",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Run a Windows Glide game",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/unreal-tournament.log"
         },
         {
           "name": "Stock Wine exit tests",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "CrossOver exit tests",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "Schnitzel engine exit tests",
-          "state": "untested"
+          "state": "partial"
         }
       ]
     },

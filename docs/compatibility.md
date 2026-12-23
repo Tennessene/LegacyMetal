@@ -615,6 +615,26 @@ The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their 
 - One lock guards all calls of Direct3D and of the surfaces once a program asks DirectDraw for several threads or uses Direct3D 1 to 3. Calls that wait for the display or change it stay outside. Four threads on one device pass on the three engines, and fail without the lock.
 - Not built: a depth picture behind a viewport and raster operations while drawing. The Ramp device is accepted and draws like the RGB one.
 
+## Glide 2, the first part
+
+Session 72, December 23, 2026. Logs: [CrossOver](logs/glide/crossover.log), [stock Wine](logs/glide/stock.log), [Schnitzel's engine](logs/glide/schnitzel.log).
+
+- The probe passes hidden and visible on the three engines. Wine has no Glide, so it compares with values that it calculates from the published rules.
+- It covers 792 ways to set the color and alpha units, 88 ways for the texture chips, blending, alpha test, chroma key, Z-buffer, W-buffer and bias, fog, all thirteen texture formats with palettes and NCC, perspective, levels in one chip and split over two, the detail factor, partial writes to texture memory, locks and regions of the frame buffer, swaps, both origins, saved states and a second start.
+- The [Glide page](glide.md#glide-2-as-built) lists what is missing.
+- The first run on a Mac takes longer, because Metal compiles about 1700 shaders. The hidden run is split into three parts for that.
+
+## Unreal Tournament demo of 1999
+
+Session 72, December 23, 2026. Version 348, unchanged, without its installer and without a network. [Log](logs/glide/unreal-tournament.log).
+
+- It plays through its Glide renderer in fullscreen on CrossOver, stock Wine and Schnitzel's engine: start of a match, walking, shooting, bots, messages and the menu.
+- At first it drew one picture and stopped, because its window had been changed. The picture has its own window since then.
+- Three places of one map look the same with the game's Direct3D renderer on CrossOver's own ddraw.dll. Shapes, light, textures and text agree. Direct3D has more contrast there, probably because CrossOver's own version hands its colors to the display differently. No reference with real 3dfx hardware exists here.
+- A picture took 14 to 18 milliseconds in the game's own counter on stock Wine and Schnitzel's engine, which fits its limit of about 60 a second.
+- Sound was off in all runs. Not tried: long play, losing the foreground, other sizes than 640 by 480 and 800 by 600, and most maps.
+- The game's player for recorded matches crashes with all three of its renderers, so it cannot help comparisons.
+
 ## Chicken Tournament
 
 A free 3D game by Sascha Hlusiak from 2003, made with the DirectX 7 SDK. It is the first Direct3D 7 game. On December 23, 2026 it [started on LegacyMetal](logs/chicken/first-start.log) on CrossOver at the first try.

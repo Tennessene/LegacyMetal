@@ -1,0 +1,21 @@
+Session 72, December 23, 2026. The Unreal Tournament demo of 1999 through glide2x.dll.
+
+ut99/play-glide
+LegacyMetal Glide opened 640x480 colors=1 origin=0 buffers=3
+window 00010082 [Unreal Tournament] class [UnrealTournamentUnrealWWindowsViewportWindow] 640x480
+game 00010082 focus 00010082 active 00010082 capture 00010082 front 00010082 answers 1 style 140b0000 rect 0,33,648,547
+last game window 640x480 foreground=1
+
+ut99/turb-glide
+LegacyMetal Glide opened 640x480 colors=1 origin=0 buffers=3
+window 00010082 [Unreal Tournament] class [UnrealTournamentUnrealWWindowsViewportWindow] 640x480
+last game window 640x480 foreground=1
+
+ut99-stock/play
+LegacyMetal Glide opened 800x600 colors=1 origin=0 buffers=3
+window 00010088 [Unreal Tournament] class [UnrealTournamentUnrealWWindowsViewportWindow] 640x480
+LegacyMetal attached its own view
+
+ut99-schnitzel/play
+LegacyMetal Glide opened 800x600 colors=1 origin=0 buffers=3
+window 00010082 [Unreal Tournament] class [UnrealTournamentUnrealWWindowsViewportWindow] 640x480

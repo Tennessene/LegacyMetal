@@ -1,0 +1,49 @@
+Glide 2 probe, visible, then hidden in three parts, crossover, December 23, 2026
+PASS combine units in 792 ways
+PASS two texture chips in 88 ways
+PASS ready-made functions
+PASS answers
+PASS shapes and clears
+PASS blending
+PASS alpha test and mask
+PASS chroma key
+PASS Z-buffer, W-buffer and bias
+PASS fog
+PASS texture formats
+PASS coordinates
+PASS levels in one chip and split over two
+PASS detail factor
+PASS writes to texture memory
+PASS frame buffer
+PASS swaps
+PASS saved states
+PASS forty pictures
+PASS window of the program left alone
+PASS a second start
+PASS probe
+
+PASS answers
+PASS shapes and clears
+PASS blending
+PASS alpha test and mask
+PASS chroma key
+PASS Z-buffer, W-buffer and bias
+PASS fog
+PASS texture formats
+PASS coordinates
+PASS levels in one chip and split over two
+PASS detail factor
+PASS writes to texture memory
+PASS frame buffer
+PASS swaps
+PASS saved states
+PASS forty pictures
+PASS window of the program left alone
+PASS a second start
+PASS probe
+PASS combine units in 396 ways
+PASS probe
+PASS combine units in 396 ways
+PASS two texture chips in 88 ways
+PASS ready-made functions
+PASS probe

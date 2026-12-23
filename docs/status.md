@@ -1,3 +1,13 @@
+# Session 72
+
+- Stage 5 has begun. [Glide 2](compatibility.md#glide-2-the-first-part) stands on the Direct3D core as glide2x.dll, with an export for every function in the published header and nine more.
+- Its probe passes hidden and visible on the three engines, and `make test hosts test-ddraw` passed. The core did not change, so the suites of DirectDraw and Direct3D were not rerun.
+- The [Unreal Tournament demo of 1999](compatibility.md#unreal-tournament-demo-of-1999) plays through Glide on the three engines and looks like its own Direct3D renderer. Sound, losing the foreground and long play are untried.
+- The picture of Glide has a window of its own. The game stopped drawing when its window was changed.
+- Not built in Glide 2: smoothed edges, writes to the frame buffer through the pixel units, a depth test against the bias, packed textures, texture files and smaller parts. They are written to the log when a program asks for them. The [Glide page](glide.md#glide-2-as-built) has the list.
+- glide2x.dll is not part of `make component` yet, so Schnitzel cannot offer it.
+- Next, glide3x.dll, then the early glide.dll. After Glide, one check of Halo, TrackMania and Unreal Tournament 2003, as the owner decided.
+
 # Session 71
 
 - The hidden suites that session 70 left out passed with its code: Direct3D 8 and 9 on the three engines, and Direct3D 7 on Schnitzel's engine. With session 70's runs, every hidden suite of DirectDraw and Direct3D 1 to 3, 7, 8 and 9 has passed on the three engines.

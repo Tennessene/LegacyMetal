@@ -5,7 +5,7 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**58.33% weighted** · 165 of 294 required subtasks complete
+**63.83% weighted** · 176 of 294 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
@@ -14,7 +14,7 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 | 2. D3D9 and 9Ex | 21% | 27/38 | 71.1% |
 | 3. D3D8 | 10% | 15/15 | 100.0% |
 | 4. Early Direct3D | 13% | 17/24 | 70.8% |
-| 5. Glide | 12% | 0/24 | 0.0% |
+| 5. Glide | 12% | 11/24 | 45.8% |
 | 6. Coverage | 6% | 0/18 | 0.0% |
 | 7. Scaling and release | 10% | 0/55 | 0.0% |
 
@@ -22,9 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8, stock-d3d7-offscreen, crossover-d3d7-offscreen, schnitzel-d3d7-offscreen, crossover-d3d7, stock-d3d7, schnitzel-d3d7, stock-d3dold-offscreen, crossover-d3dold-offscreen, schnitzel-d3dold-offscreen, crossover-d3dold, stock-d3dold, schnitzel-d3dold, stock-glide-offscreen, crossover-glide-offscreen, schnitzel-glide-offscreen, crossover-glide
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8, stock-d3d7-offscreen, crossover-d3d7-offscreen, schnitzel-d3d7-offscreen, crossover-d3d7, stock-d3d7, schnitzel-d3d7, stock-d3dold-offscreen, crossover-d3dold-offscreen, schnitzel-d3dold-offscreen, crossover-d3dold, stock-d3dold, schnitzel-d3dold, stock-glide-offscreen, crossover-glide-offscreen, schnitzel-glide-offscreen, crossover-glide, stock-glide, schnitzel-glide
 
-Session 71 merged early Direct3D into main and finished most of it, with three games on CrossOver, stock Wine and Schnitzel's engine. Its pictures go to the display without a detour through memory. Glide is planned in docs/glide.md and not begun.
+Session 72 built Glide 2 on the Direct3D core. Its probe passes hidden and visible on CrossOver, stock Wine and Schnitzel's engine, and the Unreal Tournament demo of 1999 plays through it on all three. glide3x.dll and the early glide.dll are not begun.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
