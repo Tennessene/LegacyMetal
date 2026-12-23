@@ -202,6 +202,11 @@ static int rest(void) {
     SHOWS("the picture before",5,5,0xff0000);
     grSstPassthruMode(0);
     grSstPassthruMode(1);
+    for (int i=0;i<30 && !hidden;i++) { // macOS takes a moment to bring the picture back
+        MSG m;
+        while (PeekMessageA(&m,NULL,0,0,PM_REMOVE)) DispatchMessageA(&m);
+        Sleep(10);
+    }
     puts("PASS saved states and swaps");
     return 1;
 }

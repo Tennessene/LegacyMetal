@@ -1,4 +1,4 @@
-Glide 2 and 3 probes, visible, then hidden with Glide 2 in three parts, stock, December 23, 2026
+Probes of early Glide, Glide 2 and Glide 3, visible, then hidden with Glide 2 in three parts, stock, December 23, 2026
 PASS combine units in 792 ways
 PASS two texture chips in 88 ways
 PASS ready-made functions
@@ -15,6 +15,7 @@ PASS levels in one chip and split over two
 PASS detail factor
 PASS writes to texture memory
 PASS frame buffer
+PASS frame buffer through the pixel units
 PASS swaps
 PASS saved states
 PASS forty pictures
@@ -31,6 +32,14 @@ PASS fog
 PASS frame buffer
 PASS swaps
 PASS saved states
+PASS forty pictures
+PASS a second start
+PASS probe
+PASS triangles, textures and two chips
+PASS pointers into the frame buffer
+PASS writes through the pixel units
+PASS regions
+PASS saved states and swaps
 PASS forty pictures
 PASS a second start
 PASS probe
@@ -48,9 +57,13 @@ PASS saved states
 PASS forty pictures
 PASS a second start
 PASS probe
-PASS combine units in 396 ways
-PASS two texture chips in 88 ways
-PASS ready-made functions
+PASS triangles, textures and two chips
+PASS pointers into the frame buffer
+PASS writes through the pixel units
+PASS regions
+PASS saved states and swaps
+PASS forty pictures
+PASS a second start
 PASS probe
 PASS answers
 PASS shapes and clears
@@ -65,6 +78,7 @@ PASS levels in one chip and split over two
 PASS detail factor
 PASS writes to texture memory
 PASS frame buffer
+PASS frame buffer through the pixel units
 PASS swaps
 PASS saved states
 PASS forty pictures
@@ -72,4 +86,8 @@ PASS window of the program left alone
 PASS a second start
 PASS probe
 PASS combine units in 396 ways
+PASS probe
+PASS combine units in 396 ways
+PASS two texture chips in 88 ways
+PASS ready-made functions
 PASS probe

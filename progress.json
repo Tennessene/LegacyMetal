@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 72 built Glide 2 and Glide 3 on the Direct3D core. Both probes pass on CrossOver, stock Wine and Schnitzel's engine. The Unreal Tournament demo of 1999 plays through Glide 2 on all three, and the Slave Zero demo through Glide 3 on CrossOver. The early glide.dll is not begun.",
+  "session": "Session 72 built all three versions of Glide on the Direct3D core. Their probes pass on CrossOver, stock Wine and Schnitzel's engine. The Unreal Tournament demo of 1999 plays through Glide 2 on all three, and the Slave Zero demo through Glide 3 on CrossOver. No game has used the early glide.dll yet.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T20:30:20+00:00"
+      "recorded": "2026-12-23T20:41:09+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -180,15 +180,15 @@
     },
     "crossover-glide": {
       "status": "pass",
-      "recorded": "2026-12-23T20:08:22+00:00"
+      "recorded": "2026-12-23T20:40:50+00:00"
     },
     "stock-glide": {
       "status": "pass",
-      "recorded": "2026-12-23T20:08:57+00:00"
+      "recorded": "2026-12-23T20:41:07+00:00"
     },
     "schnitzel-glide": {
       "status": "pass",
-      "recorded": "2026-12-23T20:09:16+00:00"
+      "recorded": "2026-12-23T20:41:28+00:00"
     }
   },
   "milestones": [
@@ -1370,7 +1370,7 @@
         },
         {
           "name": "Verify early glide.dll ABI",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Context lifecycle",
@@ -1446,19 +1446,27 @@
         },
         {
           "name": "Textured triangles per ABI",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Dual-TMU blending per ABI",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "LFB round trips per ABI",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Swap comparison per ABI",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Run a Windows Glide game",
@@ -1467,15 +1475,21 @@
         },
         {
           "name": "Stock Wine exit tests",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/glide/stock.log",
+          "check": "stock-glide"
         },
         {
           "name": "CrossOver exit tests",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Schnitzel engine exit tests",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/glide/schnitzel.log",
+          "check": "schnitzel-glide"
         }
       ]
     },

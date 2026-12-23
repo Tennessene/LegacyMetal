@@ -1,6 +1,6 @@
 # Glide plan
 
-Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-as-built) and runs its first game. [Glide 3](#glide-3-as-built) is built and runs its first game on CrossOver. The early glide.dll is not begun.
+Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-as-built) and runs its first game. [Glide 3](#glide-3-as-built) is built and runs its first game on CrossOver. The [early glide.dll](#early-glide-as-built) is built and passes its probe, but no game has used it.
 
 ## Glide 2, as built
 
@@ -13,10 +13,20 @@ Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-
 Written to the log as unsupported, and not built:
 
 - Smoothed edges, drawn as plain ones.
-- A depth test against the bias, frame buffer writes that go through the pixel units, blending with the color before fog, clearing alpha without color, drawing into the aux buffer, locks of the alpha plane.
+- A depth test against the bias, fog on frame buffer writes that go through the pixel units, blending with the color before fog, clearing alpha without color, drawing into the aux buffer, locks of the alpha plane.
 - Textures and pixels packed with RLE, files with textures (3df), other byte orders of the frame buffer, counted pixels, film functions.
 
 Dithering does nothing, since pictures have 8 bits for each color. A program sees a Voodoo2 with two texture chips of 4 MB. The list below is the plan from before, which the code follows except where this section says otherwise.
+
+## Early Glide, as built
+
+- `glide.dll` is the Glide before 2.3. It is Glide 2 with `exports1.inc`: grSstOpen, which has no window, grSstPassthruMode, and an older way to the frame buffer.
+- Programs get pointers there and use them between grLfbBegin and grLfbEnd. The pointers stay the same as long as the picture is open, and show the current picture after every begin. What a program wrote is drawn at the end.
+- Such writes pass the clip window, color key, alpha and depth test and blending, unless grLfbBypassMode turns that off. The same path now serves locks and regions of Glide 2 and 3 that ask for it.
+- The rules come from 3dfx's [porting guide to 2.3](https://www.gamers.org/dEngine/xf3D/glide/gpguide.htm) and [reference manual of 2.2](https://www.gamers.org/dEngine/xf3D/glide/glideref.htm). Neither lists the arguments of grSstOpen or grSstPassthruMode. Theirs are from memory, and only the size of the first, 24 bytes, was seen elsewhere.
+- No list of names of a real glide.dll was compared, so an old function could be missing. A game would show that, since it would not start.
+- The size of the record for grGlideGetState is unknown. The program's record only gets 8 bytes, and the state stays inside.
+- A program sees a first Voodoo with two texture chips.
 
 ## Glide 3, as built
 
