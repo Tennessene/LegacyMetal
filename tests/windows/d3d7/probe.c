@@ -543,7 +543,7 @@ static int run(void) {
     if (!hidden) { ShowWindow(win,SW_SHOW); SetWindowPos(win,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE); SetForegroundWindow(win); Sleep(200); }
     HR(create(NULL,(void **)&dd,&IID_IDirectDraw7,NULL));
     HR(IDirectDraw7_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
-    CHECK(start() && states() && draws() && textures() && mixed() && space() && tablefog() && planes() && stencils() && gray() && blocks() && bumps() && cubes() && targets());
+    CHECK(start() && states() && draws() && textures() && mixed() && space() && tablefog() && planes() && stencils() && gray() && blocks() && bumps() && cubes() && targets() && threads());
     // Shown through DirectDraw
     DDSURFACEDESC2 d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS};
     d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE|DDSCAPS_3DDEVICE;

@@ -600,7 +600,7 @@ ddraw.dll holds the project's Direct3D core now and adds Direct3D 7 on top, with
 - Also checked since the evening of December 23 are fog by table and by vertex, clip planes, stencil, compressed textures DXT1 to DXT5, bump maps in three formats, and cube textures with levels, by loading and by drawing on one side. CrossOver's own gives the same results in all of these. Gray and alpha textures in three formats work too, but CrossOver's own does not offer them, so only the documentation stands behind them.
 - Copying a compressed picture to a plain one unpacks it, as on CrossOver's own. Not built are packing a plain picture, and stretching, filling or mirroring compressed ones. These are logged when a program asks for them.
 - The formats that came with DirectX 6 are left out of the lists for Direct3D 1 and 2, whose programs do not expect them. CrossOver's own does the same.
-- Not built: calls from several threads at once. Not checked are spheres with other matrices.
+- Calls from several threads work when the program asks for them, see the next section. Not checked are spheres with other matrices.
 
 ## Direct3D 1 to 3, the first part
 
@@ -609,7 +609,11 @@ The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their 
 - Checked are discovery, viewports of both kinds, materials, lights, texture handles, matrices by number, execute buffers with every kind of vertex, branches and status, single vertices, the old ways to mix a texture in, color keys, loading textures, stages, vertex buffers and TransformVertices.
 - CrossOver's own ddraw.dll agrees in most shared checks. It leaves out BeginIndexed, does not work out the clip status of an execute buffer, and does not use a matrix that was multiplied inside one. For these only the documentation as remembered stands behind our behavior.
 - Textures with a color key work, also for Direct3D 7.
-- Not built: Pick, LightElements, spans, stippling, a depth picture behind a viewport, and drawing on surfaces with a palette. The Ramp device is accepted and draws like the RGB one.
+- Also built are patterns for triangles (stippling), stippled alpha, spans, picking, and drawing on surfaces with a palette or with three bytes for a pixel. [CrossOver's own](logs/d3dold/control.log) has none of these, so only the documentation as remembered stands behind them. Which end of a pattern's row comes first, and the exact pixels of stippled alpha, are our reading.
+- On a surface with a palette, a drawn color becomes the number of the nearest color. Pixels that did not change keep their number, also when several have the same color. Such a picture is converted each time it is fetched, which costs time.
+- LightElements is refused, because its documentation says that it was never there.
+- One lock guards all calls of Direct3D and of the surfaces once a program asks DirectDraw for several threads or uses Direct3D 1 to 3. Calls that wait for the display or change it stay outside. Four threads on one device pass on the three engines, and fail without the lock.
+- Not built: a depth picture behind a viewport and raster operations while drawing. The Ramp device is accepted and draws like the RGB one.
 
 ## Chicken Tournament
 

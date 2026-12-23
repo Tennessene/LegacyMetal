@@ -322,3 +322,49 @@ static int cubes(void) {
     puts("PASS cube textures");
     return 1;
 }
+// Four threads make, fill, copy, draw with and drop their own things on one device.
+enum { THREADS=4, ROUNDS=150 };
+typedef struct { int number, failed; } Job;
+static DWORD WINAPI work(void *p) {
+    Job *job=p;
+    const DDPIXELFORMAT rgb=color(32,0,0xff0000,0xff00,0xff);
+    const DWORD tint=0x305070u<<job->number&0xffffff;
+    for (int i=0;i<ROUNDS && !job->failed;i++) {
+        Surf *a=surface(DDSCAPS_TEXTURE,0,16,16,&rgb,0), *b=surface(DDSCAPS_TEXTURE,0,16,16,&rgb,0);
+        IDirect3DVertexBuffer7 *v=NULL;
+        D3DVERTEXBUFFERDESC d={sizeof d,0,FLAT,4};
+        void *to;
+        DWORD value;
+        job->failed=!a || !b || !fill(a,tint,tint) || FAILED(IDirectDrawSurface7_Blt(b,NULL,a,NULL,DDBLT_WAIT,NULL)) || FAILED(IDirect3DDevice7_PreLoad(dev,b)) ||
+            read_at(b,7,7)!=tint || FAILED(IDirect3D7_CreateVertexBuffer(d3d,&d,&v,0)) || FAILED(IDirect3DVertexBuffer7_Lock(v,DDLOCK_WAIT,&to,NULL));
+        if (!job->failed) {
+            quad(to,job->number*16.f,0,job->number*16.f+16,32,0.5f,0xff000000|tint);
+            job->failed=FAILED(IDirect3DVertexBuffer7_Unlock(v)) || FAILED(IDirect3DDevice7_DrawPrimitiveVB(dev,D3DPT_TRIANGLESTRIP,v,0,4,0)) ||
+                FAILED(IDirect3DDevice7_GetRenderState(dev,D3DRENDERSTATE_CULLMODE,&value)) || value!=D3DCULL_NONE;
+        }
+        if (v) IDirect3DVertexBuffer7_Release(v);
+        if (a) job->failed|=IDirectDrawSurface7_Release(a)!=0;
+        if (b) job->failed|=IDirectDrawSurface7_Release(b)!=0;
+    }
+    return 0;
+}
+static int threads(void) {
+    Job jobs[THREADS];
+    HANDLE all[THREADS];
+    HR(IDirectDraw7_SetCooperativeLevel(dd,win,DDSCL_NORMAL|DDSCL_MULTITHREADED));
+    HR(IDirect3DDevice7_BeginScene(dev));
+    WIPE(0);
+    STATE(D3DRENDERSTATE_CULLMODE,D3DCULL_NONE);
+    STATE(D3DRENDERSTATE_ZENABLE,FALSE);
+    for (int i=0;i<THREADS;i++) { jobs[i]=(Job){i,0}; all[i]=CreateThread(NULL,0,work,jobs+i,0,NULL); CHECK(all[i]); }
+    CHECK(WaitForMultipleObjects(THREADS,all,TRUE,40000)<THREADS);
+    HR(IDirect3DDevice7_EndScene(dev));
+    for (int i=0;i<THREADS;i++) {
+        CloseHandle(all[i]);
+        CHECK(!jobs[i].failed);
+        SHOWS("what a thread drew",i*16+8,20,(0x305070u<<i)&0xffffff);
+    }
+    STATE(D3DRENDERSTATE_ZENABLE,TRUE);
+    puts("PASS four threads on one device");
+    return 1;
+}

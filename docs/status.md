@@ -14,7 +14,11 @@
 - With this code the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines, and the visible ones of Direct3D 1 to 3 and 7 as well. One DirectDraw check expected no compressed formats. It expects five now. The visible suites of DirectDraw were not rerun. The three games look the same as before on stock Wine and were not rerun on the other two.
 - The exit tests of Stage 4 are met on the three engines: branches in execute buffers, indexed draws, fog, 2D and 3D on one surface, a game with execute buffers and one with Direct3D 7.
 - The owner wants to compare with real Windows, for every version of DirectX. The PC for it is out of reach for now, so this comes later.
-- Next, what early Direct3D still misses: Pick, LightElements, spans, stippling, drawing on surfaces with a palette and calls from several threads. Then showing its pictures without fetching them back.
+- Built the rest of the rare parts of [Direct3D 1 to 3](compatibility.md#direct3d-1-to-3-the-first-part): patterns, stippled alpha, spans, picking, drawing on surfaces with a palette, and calls from several threads.
+- The last code passed `make test hosts test-ddraw`, all fifteen hidden suites on the three engines, the visible ones of Direct3D 1 to 3 and 7 on the three engines, and those of DirectDraw, Direct3D 8 and 9 on CrossOver. The activation suites and the visible suites of DirectDraw, Direct3D 8 and 9 on the other two engines were not rerun.
+- With it the three games of Stage 4 run on stock Wine and Schnitzel's engine, and the Tomb Raider II demo and Monster Truck Madness on CrossOver. In one of three starts on stock Wine the first key for Tomb Raider II was lost. Halo, TrackMania and the Unreal Tournament 2003 demo were not rerun.
+- Left in Stage 4: a depth picture behind a viewport, raster operations while drawing, packing compressed textures, and showing pictures without fetching them back.
+- Next, showing the pictures of early Direct3D without fetching them back, or Stage 5, Glide, which needs a game first.
 
 # Session 70, stopped midway
 

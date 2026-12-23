@@ -52,6 +52,7 @@ PASS compressed textures
 PASS bump maps
 PASS cube textures
 PASS drawn textures and two devices
+PASS four threads on one device
 PASS thirty pictures in a window
 PASS fullscreen, flips and a view as large as the window
 PASS probe
@@ -99,6 +100,7 @@ PASS compressed textures
 PASS bump maps
 PASS cube textures
 PASS drawn textures and two devices
+PASS four threads on one device
 PASS thirty pictures in a window
 PASS fullscreen, flips and a view as large as the window
 PASS probe

@@ -72,13 +72,13 @@ struct Light final : Object<Light,IDirect3DLight,&IID_IDirect3DLight> {
     explicit Light(Direct3D *p) : parent(p) { data.dwSize=sizeof data; data.dltType=D3DLIGHT_POINT; parent->AddRef(); }
     ~Light() { parent->Release(); }
     HRESULT WINAPI Initialize(IDirect3D *) override { return DDERR_ALREADYINITIALIZED; }
-    HRESULT WINAPI SetLight(D3DLIGHT *d) override {
+    HRESULT WINAPI SetLight(D3DLIGHT *d) override { Hold turn;
         if (!d || (d->dwSize!=sizeof(D3DLIGHT) && d->dwSize!=sizeof(D3DLIGHT2))) return DDERR_INVALIDPARAMS;
         memcpy(static_cast<void *>(&data),d,d->dwSize);
         if (d->dwSize==sizeof(D3DLIGHT)) data.dwFlags=D3DLIGHT_ACTIVE; // The first kind had no switch
         return D3D_OK;
     }
-    HRESULT WINAPI GetLight(D3DLIGHT *d) override {
+    HRESULT WINAPI GetLight(D3DLIGHT *d) override { Hold turn;
         return d && (d->dwSize==sizeof(D3DLIGHT) || d->dwSize==sizeof(D3DLIGHT2)) && give(data,reinterpret_cast<D3DLIGHT2 *>(d),sizeof(D3DLIGHT)) ? D3D_OK : DDERR_INVALIDPARAMS;
     }
     bool shines() const { return data.dwFlags & D3DLIGHT_ACTIVE; }
@@ -106,7 +106,7 @@ struct Material final : IDirect3DMaterial, IDirect3DMaterial2, IDirect3DMaterial
     D3DMATERIAL data{};
     explicit Material(Direct3D *p) : parent(p) { data.dwSize=sizeof data; parent->AddRef(); }
     ~Material() { parent->forget(handle); parent->Release(); }
-    HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { Hold turn;
         if (!out) return E_POINTER;
         *out=id==IID_IDirect3DMaterial || id==IID_IUnknown ? static_cast<void *>(static_cast<IDirect3DMaterial *>(this)) :
             id==IID_IDirect3DMaterial2 ? static_cast<void *>(static_cast<IDirect3DMaterial2 *>(this)) :
@@ -116,14 +116,14 @@ struct Material final : IDirect3DMaterial, IDirect3DMaterial2, IDirect3DMaterial
         return S_OK;
     }
     ULONG WINAPI AddRef() override { return InterlockedIncrement(&refs); }
-    ULONG WINAPI Release() override { const ULONG n=InterlockedDecrement(&refs); if (!n) delete this; return n; }
+    ULONG WINAPI Release() override { Hold turn; const ULONG n=InterlockedDecrement(&refs); if (!n) delete this; return n; }
     HRESULT WINAPI Initialize(IDirect3D *) override { return DDERR_ALREADYINITIALIZED; }
-    HRESULT WINAPI SetMaterial(D3DMATERIAL *m) override {
+    HRESULT WINAPI SetMaterial(D3DMATERIAL *m) override { Hold turn;
         if (!m || m->dwSize!=sizeof *m) return DDERR_INVALIDPARAMS;
         data=*m;
         return D3D_OK;
     }
-    HRESULT WINAPI GetMaterial(D3DMATERIAL *m) override {
+    HRESULT WINAPI GetMaterial(D3DMATERIAL *m) override { Hold turn;
         if (!m || m->dwSize!=sizeof *m) return DDERR_INVALIDPARAMS;
         *m=data;
         return D3D_OK;
@@ -134,9 +134,9 @@ struct Material final : IDirect3DMaterial, IDirect3DMaterial2, IDirect3DMaterial
         *out=handle;
         return D3D_OK;
     }
-    HRESULT WINAPI GetHandle(IDirect3DDevice *d,D3DMATERIALHANDLE *out) override { return number(d,out); }
-    HRESULT WINAPI GetHandle(IDirect3DDevice2 *d,D3DMATERIALHANDLE *out) override { return number(d,out); }
-    HRESULT WINAPI GetHandle(IDirect3DDevice3 *d,D3DMATERIALHANDLE *out) override { return number(d,out); }
+    HRESULT WINAPI GetHandle(IDirect3DDevice *d,D3DMATERIALHANDLE *out) override { Hold turn; return number(d,out); }
+    HRESULT WINAPI GetHandle(IDirect3DDevice2 *d,D3DMATERIALHANDLE *out) override { Hold turn; return number(d,out); }
+    HRESULT WINAPI GetHandle(IDirect3DDevice3 *d,D3DMATERIALHANDLE *out) override { Hold turn; return number(d,out); }
     HRESULT WINAPI Reserve() override { return DDERR_UNSUPPORTED; } // Never did anything
     HRESULT WINAPI Unreserve() override { return DDERR_UNSUPPORTED; }
 };
@@ -158,7 +158,7 @@ struct Viewport final : IDirect3DViewport3 {
         if (behind) behind->Release();
         parent->Release();
     }
-    HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { Hold turn;
         if (!out) return E_POINTER;
         *out=nullptr;
         if (id!=IID_IUnknown && id!=IID_IDirect3DViewport && id!=IID_IDirect3DViewport2 && id!=IID_IDirect3DViewport3) return E_NOINTERFACE;
@@ -167,10 +167,10 @@ struct Viewport final : IDirect3DViewport3 {
         return S_OK;
     }
     ULONG WINAPI AddRef() override { return InterlockedIncrement(&refs); }
-    ULONG WINAPI Release() override { const ULONG n=InterlockedDecrement(&refs); if (!n) delete this; return n; }
+    ULONG WINAPI Release() override { Hold turn; const ULONG n=InterlockedDecrement(&refs); if (!n) delete this; return n; }
     HRESULT WINAPI Initialize(IDirect3D *) override { return DDERR_ALREADYINITIALIZED; }
     HRESULT place(DWORD l,DWORD t,DWORD w,DWORD h);
-    HRESULT WINAPI SetViewport(D3DVIEWPORT *v) override {
+    HRESULT WINAPI SetViewport(D3DVIEWPORT *v) override { Hold turn;
         if (!v || v->dwSize!=sizeof *v) return DDERR_INVALIDPARAMS;
         const HRESULT hr=place(v->dwX,v->dwY,v->dwWidth,v->dwHeight);
         if (FAILED(hr)) return hr;
@@ -180,14 +180,14 @@ struct Viewport final : IDirect3DViewport3 {
         depth[0]=v->dvMinZ; depth[1]=v->dvMaxZ;
         return D3D_OK;
     }
-    HRESULT WINAPI GetViewport(D3DVIEWPORT *v) override {
+    HRESULT WINAPI GetViewport(D3DVIEWPORT *v) override { Hold turn;
         if (!v || v->dwSize!=sizeof *v) return DDERR_INVALIDPARAMS;
         if (!set) return D3DERR_VIEWPORTDATANOTSET;
         const float sx=boxed ? width/clip[2] : scale[0], sy=boxed ? height/clip[3] : scale[1];
         *v={sizeof *v,x,y,width,height,sx,sy,sx ? width/(2*sx) : 0,sy ? height/(2*sy) : 0,depth[0],depth[1]};
         return D3D_OK;
     }
-    HRESULT WINAPI SetViewport2(D3DVIEWPORT2 *v) override {
+    HRESULT WINAPI SetViewport2(D3DVIEWPORT2 *v) override { Hold turn;
         if (!v || v->dwSize!=sizeof *v || !v->dvClipWidth || !v->dvClipHeight) return DDERR_INVALIDPARAMS;
         const HRESULT hr=place(v->dwX,v->dwY,v->dwWidth,v->dwHeight);
         if (FAILED(hr)) return hr;
@@ -196,7 +196,7 @@ struct Viewport final : IDirect3DViewport3 {
         depth[0]=v->dvMinZ; depth[1]=v->dvMaxZ;
         return D3D_OK;
     }
-    HRESULT WINAPI GetViewport2(D3DVIEWPORT2 *v) override {
+    HRESULT WINAPI GetViewport2(D3DVIEWPORT2 *v) override { Hold turn;
         if (!v || v->dwSize!=sizeof *v) return DDERR_INVALIDPARAMS;
         if (!set) return D3DERR_VIEWPORTDATANOTSET;
         const float w=boxed ? clip[2] : scale[0] ? width/scale[0] : 0, h=boxed ? clip[3] : scale[1] ? height/scale[1] : 0;
@@ -221,45 +221,45 @@ struct Viewport final : IDirect3DViewport3 {
     }
     HRESULT WINAPI TransformVertices(DWORD count,D3DTRANSFORMDATA *d,DWORD flags,DWORD *offscreen) override;
     HRESULT WINAPI LightElements(DWORD,D3DLIGHTDATA *) override { return DDERR_UNSUPPORTED; } // The documentation says that it was never there
-    HRESULT WINAPI SetBackground(D3DMATERIALHANDLE h) override {
+    HRESULT WINAPI SetBackground(D3DMATERIALHANDLE h) override { Hold turn;
         if (h && !parent->find(Direct3D::MATERIAL,h)) return DDERR_INVALIDPARAMS;
         background=h;
         return D3D_OK;
     }
-    HRESULT WINAPI GetBackground(D3DMATERIALHANDLE *h,WINBOOL *valid) override {
+    HRESULT WINAPI GetBackground(D3DMATERIALHANDLE *h,WINBOOL *valid) override { Hold turn;
         if (h) *h=background;
         if (valid) *valid=background!=0;
         return D3D_OK;
     }
-    HRESULT WINAPI SetBackgroundDepth(IDirectDrawSurface *s) override {
+    HRESULT WINAPI SetBackgroundDepth(IDirectDrawSurface *s) override { Hold turn;
         if (s) { missing("a depth picture behind a viewport"); s->AddRef(); }
         if (behind) behind->Release();
         behind=s;
         return D3D_OK;
     }
-    HRESULT WINAPI GetBackgroundDepth(IDirectDrawSurface **s,WINBOOL *valid) override {
+    HRESULT WINAPI GetBackgroundDepth(IDirectDrawSurface **s,WINBOOL *valid) override { Hold turn;
         if (s && (*s=behind)) behind->AddRef();
         if (valid) *valid=behind!=nullptr;
         return D3D_OK;
     }
-    HRESULT WINAPI SetBackgroundDepth2(IDirectDrawSurface4 *s) override {
+    HRESULT WINAPI SetBackgroundDepth2(IDirectDrawSurface4 *s) override { Hold turn;
         Surface *found=s ? parent->draw->find(s) : nullptr;
         return s && !found ? DDERR_INVALIDPARAMS : SetBackgroundDepth(found);
     }
-    HRESULT WINAPI GetBackgroundDepth2(IDirectDrawSurface4 **s,WINBOOL *valid) override {
+    HRESULT WINAPI GetBackgroundDepth2(IDirectDrawSurface4 **s,WINBOOL *valid) override { Hold turn;
         if (s) { *s=nullptr; if (behind) { behind->AddRef(); *s=parent->draw->view<IDirectDrawSurface4>(behind); } }
         if (valid) *valid=behind!=nullptr;
         return D3D_OK;
     }
-    HRESULT WINAPI Clear(DWORD count,D3DRECT *rects,DWORD flags) override {
+    HRESULT WINAPI Clear(DWORD count,D3DRECT *rects,DWORD flags) override { Hold turn;
         auto m=static_cast<Material *>(parent->find(Direct3D::MATERIAL,background));
         DWORD color=0;
         if (m) for (float c : {m->data.diffuse.a,m->data.diffuse.r,m->data.diffuse.g,m->data.diffuse.b}) color=color<<8|DWORD(std::min(std::max(c,0.f),1.f)*255+0.5f);
         return wipe(count,rects,flags & (D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER),color,1,0,true);
     }
-    HRESULT WINAPI Clear2(DWORD count,D3DRECT *rects,DWORD flags,DWORD color,D3DVALUE z,DWORD stencil) override { return wipe(count,rects,flags,color,z,stencil,false); }
+    HRESULT WINAPI Clear2(DWORD count,D3DRECT *rects,DWORD flags,DWORD color,D3DVALUE z,DWORD stencil) override { Hold turn; return wipe(count,rects,flags,color,z,stencil,false); }
     HRESULT wipe(DWORD count,D3DRECT *rects,DWORD flags,DWORD color,float z,DWORD stencil,bool kind);
-    HRESULT WINAPI AddLight(IDirect3DLight *light) override {
+    HRESULT WINAPI AddLight(IDirect3DLight *light) override { Hold turn;
         auto l=static_cast<Light *>(light);
         if (!l || l->owner) return DDERR_INVALIDPARAMS;
         l->AddRef();
@@ -267,7 +267,7 @@ struct Viewport final : IDirect3DViewport3 {
         lights.push_back(l);
         return D3D_OK;
     }
-    HRESULT WINAPI DeleteLight(IDirect3DLight *light) override {
+    HRESULT WINAPI DeleteLight(IDirect3DLight *light) override { Hold turn;
         auto at=std::find(lights.begin(),lights.end(),static_cast<Light *>(light));
         if (at==lights.end()) return DDERR_INVALIDPARAMS;
         lights.erase(at);
@@ -275,7 +275,7 @@ struct Viewport final : IDirect3DViewport3 {
         light->Release();
         return D3D_OK;
     }
-    HRESULT WINAPI NextLight(IDirect3DLight *from,IDirect3DLight **out,DWORD flags) override {
+    HRESULT WINAPI NextLight(IDirect3DLight *from,IDirect3DLight **out,DWORD flags) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out=nextOf(lights,static_cast<Light *>(from),flags);
         if (*out) (*out)->AddRef();
@@ -298,7 +298,7 @@ struct ExecuteBuffer final : Object<ExecuteBuffer,IDirect3DExecuteBuffer,&IID_ID
     bool locked=false;
     ExecuteBuffer(DWORD n,void *given) : own(given ? 0 : n), bytes(given ? static_cast<BYTE *>(given) : own.data()), size(n) { data.dwSize=sizeof data; }
     HRESULT WINAPI Initialize(IDirect3DDevice *,D3DEXECUTEBUFFERDESC *) override { return DDERR_ALREADYINITIALIZED; }
-    HRESULT WINAPI Lock(D3DEXECUTEBUFFERDESC *d) override {
+    HRESULT WINAPI Lock(D3DEXECUTEBUFFERDESC *d) override { Hold turn;
         if (!d || d->dwSize!=sizeof *d) return DDERR_INVALIDPARAMS;
         if (locked) return D3DERR_EXECUTE_LOCKED;
         locked=true;
@@ -308,19 +308,19 @@ struct ExecuteBuffer final : Object<ExecuteBuffer,IDirect3DExecuteBuffer,&IID_ID
         d->lpData=bytes;
         return D3D_OK;
     }
-    HRESULT WINAPI Unlock() override {
+    HRESULT WINAPI Unlock() override { Hold turn;
         if (!locked) return D3DERR_EXECUTE_NOT_LOCKED;
         locked=false;
         return D3D_OK;
     }
-    HRESULT WINAPI SetExecuteData(D3DEXECUTEDATA *d) override {
+    HRESULT WINAPI SetExecuteData(D3DEXECUTEDATA *d) override { Hold turn;
         if (!d || d->dwSize!=sizeof *d) return DDERR_INVALIDPARAMS;
         if (d->dwVertexOffset>size || uint64_t(d->dwVertexCount)*32>size-d->dwVertexOffset || d->dwInstructionOffset>size ||
             d->dwInstructionLength>size-d->dwInstructionOffset) return DDERR_INVALIDPARAMS;
         data=*d;
         return D3D_OK;
     }
-    HRESULT WINAPI GetExecuteData(D3DEXECUTEDATA *d) override {
+    HRESULT WINAPI GetExecuteData(D3DEXECUTEDATA *d) override { Hold turn;
         if (!d || d->dwSize!=sizeof *d) return DDERR_INVALIDPARAMS;
         *d=data;
         return D3D_OK;
@@ -333,9 +333,9 @@ struct VertexBuffer1 final : Object<VertexBuffer1,IDirect3DVertexBuffer,&IID_IDi
     VertexBuffer7 *const inner;
     explicit VertexBuffer1(VertexBuffer7 *b) : inner(b) {}
     ~VertexBuffer1() { inner->Release(); }
-    HRESULT WINAPI Lock(DWORD flags,void **data,DWORD *size) override { return inner->Lock(flags,data,size); }
-    HRESULT WINAPI Unlock() override { return inner->Unlock(); }
-    HRESULT WINAPI GetVertexBufferDesc(D3DVERTEXBUFFERDESC *d) override { return inner->GetVertexBufferDesc(d); }
+    HRESULT WINAPI Lock(DWORD flags,void **data,DWORD *size) override { Hold turn; return inner->Lock(flags,data,size); }
+    HRESULT WINAPI Unlock() override { Hold turn; return inner->Unlock(); }
+    HRESULT WINAPI GetVertexBufferDesc(D3DVERTEXBUFFERDESC *d) override { Hold turn; return inner->GetVertexBufferDesc(d); }
     HRESULT WINAPI Optimize(IDirect3DDevice3 *device,DWORD) override;
     HRESULT WINAPI ProcessVertices(DWORD op,DWORD at,DWORD count,IDirect3DVertexBuffer *from,DWORD first,IDirect3DDevice3 *device,DWORD flags) override;
 };
@@ -358,6 +358,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
     bool blends=true; // The texture is mixed in as TEXTUREMAPBLEND says, and not by stages
     D3DMATRIX product3=unit(); // All three and the viewport, from the last draw
     OldDevice(Device7 *d,REFGUID id) : inner(d), parent(d->parent), kind(id) {
+        Hold::needed=1;
         inner->old=true;
         inner->take();
         inner->state(D3DRENDERSTATE_SPECULARENABLE,TRUE);
@@ -374,7 +375,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         for (auto v : viewports) { v->device=nullptr; v->Release(); }
         inner->Release();
     }
-    HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { Hold turn;
         if (!out) return E_POINTER;
         *out=id==IID_IDirect3DDevice || id==IID_IUnknown ? static_cast<void *>(static_cast<IDirect3DDevice *>(this)) :
             id==IID_IDirect3DDevice2 ? static_cast<void *>(static_cast<IDirect3DDevice2 *>(this)) :
@@ -385,29 +386,29 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         return S_OK;
     }
     ULONG WINAPI AddRef() override { return InterlockedIncrement(&refs); }
-    ULONG WINAPI Release() override { const ULONG n=InterlockedDecrement(&refs); if (!n) delete this; return n; }
+    ULONG WINAPI Release() override { Hold turn; const ULONG n=InterlockedDecrement(&refs); if (!n) delete this; return n; }
     HRESULT WINAPI Initialize(IDirect3D *,GUID *,D3DDEVICEDESC *) override { return DDERR_ALREADYINITIALIZED; }
-    HRESULT WINAPI GetCaps(D3DDEVICEDESC *card,D3DDEVICEDESC *memory) override {
+    HRESULT WINAPI GetCaps(D3DDEVICEDESC *card,D3DDEVICEDESC *memory) override { Hold turn;
         D3DDEVICEDESC a, b;
         describeOld(kind,&a,&b);
         return give(a,card,172) && give(b,memory,172) ? D3D_OK : DDERR_INVALIDPARAMS;
     }
-    HRESULT WINAPI GetStats(D3DSTATS *s) override {
+    HRESULT WINAPI GetStats(D3DSTATS *s) override { Hold turn;
         if (!s || s->dwSize!=sizeof *s) return DDERR_INVALIDPARAMS;
         *s={};
         s->dwSize=sizeof *s;
         return D3D_OK;
     }
-    HRESULT WINAPI BeginScene() override { return inner->BeginScene(); }
-    HRESULT WINAPI EndScene() override { return inner->EndScene(); }
+    HRESULT WINAPI BeginScene() override { Hold turn; return inner->BeginScene(); }
+    HRESULT WINAPI EndScene() override { Hold turn; return inner->EndScene(); }
     template<class I> HRESULT parentAs(I **out);
-    HRESULT WINAPI GetDirect3D(IDirect3D **out) override { return parentAs(out); }
-    HRESULT WINAPI GetDirect3D(IDirect3D2 **out) override { return parentAs(out); }
-    HRESULT WINAPI GetDirect3D(IDirect3D3 **out) override { return parentAs(out); }
+    HRESULT WINAPI GetDirect3D(IDirect3D **out) override { Hold turn; return parentAs(out); }
+    HRESULT WINAPI GetDirect3D(IDirect3D2 **out) override { Hold turn; return parentAs(out); }
+    HRESULT WINAPI GetDirect3D(IDirect3D3 **out) override { Hold turn; return parentAs(out); }
 
     // Texture formats
-    HRESULT WINAPI EnumTextureFormats(LPD3DENUMPIXELFORMATSCALLBACK callback,void *context) override { return inner->EnumTextureFormats(callback,context); }
-    HRESULT WINAPI EnumTextureFormats(LPD3DENUMTEXTUREFORMATSCALLBACK callback,void *context) override {
+    HRESULT WINAPI EnumTextureFormats(LPD3DENUMPIXELFORMATSCALLBACK callback,void *context) override { Hold turn; return inner->EnumTextureFormats(callback,context); }
+    HRESULT WINAPI EnumTextureFormats(LPD3DENUMTEXTUREFORMATSCALLBACK callback,void *context) override { Hold turn;
         if (!callback) return DDERR_INVALIDPARAMS;
         struct Call { LPD3DENUMTEXTUREFORMATSCALLBACK callback; void *context; } call={callback,context};
         return inner->EnumTextureFormats([](DDPIXELFORMAT *f,void *p) CALLBACK -> HRESULT {
@@ -432,21 +433,21 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         if (raw[1]==x->handle || raw[1]==y->handle) chooseTexture(raw[1]);
         return D3D_OK;
     }
-    HRESULT WINAPI SwapTextureHandles(IDirect3DTexture *a,IDirect3DTexture *b) override { return swapTextures(a,b); }
-    HRESULT WINAPI SwapTextureHandles(IDirect3DTexture2 *a,IDirect3DTexture2 *b) override { return swapTextures(a,b); }
+    HRESULT WINAPI SwapTextureHandles(IDirect3DTexture *a,IDirect3DTexture *b) override { Hold turn; return swapTextures(a,b); }
+    HRESULT WINAPI SwapTextureHandles(IDirect3DTexture2 *a,IDirect3DTexture2 *b) override { Hold turn; return swapTextures(a,b); }
     HRESULT chooseTexture(DWORD handle) {
         auto s=static_cast<Surface *>(parent->find(Direct3D::TEXTURE,handle));
         if (handle && !s) return DDERR_INVALIDPARAMS;
         raw[D3DRENDERSTATE_TEXTUREHANDLE]=handle;
         return inner->SetTexture(0,s ? &s->version7 : nullptr);
     }
-    HRESULT WINAPI SetTexture(DWORD stage,IDirect3DTexture2 *t) override {
+    HRESULT WINAPI SetTexture(DWORD stage,IDirect3DTexture2 *t) override { Hold turn;
         Surface *s=surfaceOf(t);
         if (t && !s) return DDERR_INVALIDPARAMS;
         if (!stage) raw[D3DRENDERSTATE_TEXTUREHANDLE]=s ? s->handle : 0;
         return inner->SetTexture(stage,s ? &s->version7 : nullptr);
     }
-    HRESULT WINAPI GetTexture(DWORD stage,IDirect3DTexture2 **out) override {
+    HRESULT WINAPI GetTexture(DWORD stage,IDirect3DTexture2 **out) override { Hold turn;
         if (stage>7 || !out) return DDERR_INVALIDPARAMS;
         Surface *s=inner->bound[stage];
         *out=s ? &s->texture2 : nullptr;
@@ -479,15 +480,15 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         if (*out) (*out)->AddRef();
         return *out ? D3D_OK : DDERR_INVALIDPARAMS;
     }
-    HRESULT WINAPI AddViewport(IDirect3DViewport *v) override { return add(v); }
-    HRESULT WINAPI AddViewport(IDirect3DViewport2 *v) override { return add(v); }
-    HRESULT WINAPI AddViewport(IDirect3DViewport3 *v) override { return add(v); }
-    HRESULT WINAPI DeleteViewport(IDirect3DViewport *v) override { return remove(v); }
-    HRESULT WINAPI DeleteViewport(IDirect3DViewport2 *v) override { return remove(v); }
-    HRESULT WINAPI DeleteViewport(IDirect3DViewport3 *v) override { return remove(v); }
-    HRESULT WINAPI NextViewport(IDirect3DViewport *v,IDirect3DViewport **out,DWORD f) override { return next(v,out,f); }
-    HRESULT WINAPI NextViewport(IDirect3DViewport2 *v,IDirect3DViewport2 **out,DWORD f) override { return next(v,out,f); }
-    HRESULT WINAPI NextViewport(IDirect3DViewport3 *v,IDirect3DViewport3 **out,DWORD f) override { return next(v,out,f); }
+    HRESULT WINAPI AddViewport(IDirect3DViewport *v) override { Hold turn; return add(v); }
+    HRESULT WINAPI AddViewport(IDirect3DViewport2 *v) override { Hold turn; return add(v); }
+    HRESULT WINAPI AddViewport(IDirect3DViewport3 *v) override { Hold turn; return add(v); }
+    HRESULT WINAPI DeleteViewport(IDirect3DViewport *v) override { Hold turn; return remove(v); }
+    HRESULT WINAPI DeleteViewport(IDirect3DViewport2 *v) override { Hold turn; return remove(v); }
+    HRESULT WINAPI DeleteViewport(IDirect3DViewport3 *v) override { Hold turn; return remove(v); }
+    HRESULT WINAPI NextViewport(IDirect3DViewport *v,IDirect3DViewport **out,DWORD f) override { Hold turn; return next(v,out,f); }
+    HRESULT WINAPI NextViewport(IDirect3DViewport2 *v,IDirect3DViewport2 **out,DWORD f) override { Hold turn; return next(v,out,f); }
+    HRESULT WINAPI NextViewport(IDirect3DViewport3 *v,IDirect3DViewport3 **out,DWORD f) override { Hold turn; return next(v,out,f); }
     HRESULT choose(IDirect3DViewport *viewport) {
         auto v=static_cast<Viewport *>(static_cast<IDirect3DViewport3 *>(viewport));
         if (!v || v->device!=this) return DDERR_INVALIDPARAMS;
@@ -501,27 +502,27 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         current->AddRef();
         return D3D_OK;
     }
-    HRESULT WINAPI SetCurrentViewport(IDirect3DViewport2 *v) override { return choose(v); }
-    HRESULT WINAPI SetCurrentViewport(IDirect3DViewport3 *v) override { return choose(v); }
-    HRESULT WINAPI GetCurrentViewport(IDirect3DViewport2 **out) override { return chosen(out); }
-    HRESULT WINAPI GetCurrentViewport(IDirect3DViewport3 **out) override { return chosen(out); }
+    HRESULT WINAPI SetCurrentViewport(IDirect3DViewport2 *v) override { Hold turn; return choose(v); }
+    HRESULT WINAPI SetCurrentViewport(IDirect3DViewport3 *v) override { Hold turn; return choose(v); }
+    HRESULT WINAPI GetCurrentViewport(IDirect3DViewport2 **out) override { Hold turn; return chosen(out); }
+    HRESULT WINAPI GetCurrentViewport(IDirect3DViewport3 **out) override { Hold turn; return chosen(out); }
 
     // Render target
-    HRESULT WINAPI SetRenderTarget(IDirectDrawSurface *s,DWORD flags) override {
+    HRESULT WINAPI SetRenderTarget(IDirectDrawSurface *s,DWORD flags) override { Hold turn;
         Surface *found=parent->draw->anyVersion(s);
         return found ? inner->SetRenderTarget(&found->version7,flags) : DDERR_INVALIDPARAMS;
     }
-    HRESULT WINAPI SetRenderTarget(IDirectDrawSurface4 *s,DWORD flags) override {
+    HRESULT WINAPI SetRenderTarget(IDirectDrawSurface4 *s,DWORD flags) override { Hold turn;
         Surface *found=parent->draw->anyVersion(s);
         return found ? inner->SetRenderTarget(&found->version7,flags) : DDERR_INVALIDPARAMS;
     }
-    HRESULT WINAPI GetRenderTarget(IDirectDrawSurface **out) override {
+    HRESULT WINAPI GetRenderTarget(IDirectDrawSurface **out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         inner->target->AddRef();
         *out=inner->target;
         return D3D_OK;
     }
-    HRESULT WINAPI GetRenderTarget(IDirectDrawSurface4 **out) override {
+    HRESULT WINAPI GetRenderTarget(IDirectDrawSurface4 **out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         inner->target->AddRef();
         inner->target->view(out);
@@ -545,7 +546,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
                               {D3DTSS_ALPHAOP,second},{D3DTSS_ALPHAARG1,D3DTA_TEXTURE},{D3DTSS_ALPHAARG2,D3DTA_CURRENT}};
         for (auto &s : all) stage(s[0],s[1]);
     }
-    HRESULT WINAPI SetRenderState(D3DRENDERSTATETYPE n,DWORD v) override {
+    HRESULT WINAPI SetRenderState(D3DRENDERSTATETYPE n,DWORD v) override { Hold turn;
         const DWORD s=n;
         if (!s || s>D3DRENDERSTATE_CLIPPLANEENABLE) return DDERR_INVALIDPARAMS;
         if (s==D3DRENDERSTATE_TEXTUREHANDLE) return chooseTexture(v);
@@ -579,7 +580,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         if (s>=D3DRENDERSTATE_STIPPLEPATTERN00 && s<96) return D3D_OK;
         return inner->SetRenderState(n,v);
     }
-    HRESULT WINAPI GetRenderState(D3DRENDERSTATETYPE n,DWORD *out) override {
+    HRESULT WINAPI GetRenderState(D3DRENDERSTATETYPE n,DWORD *out) override { Hold turn;
         const DWORD s=n;
         if (!out || !s || s>D3DRENDERSTATE_CLIPPLANEENABLE) return DDERR_INVALIDPARAMS;
         switch (s) {
@@ -592,16 +593,16 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         if (s>=D3DRENDERSTATE_STIPPLEPATTERN00 && s<96) { *out=raw[s]; return D3D_OK; }
         return inner->GetRenderState(n,out);
     }
-    HRESULT WINAPI SetTextureStageState(DWORD i,D3DTEXTURESTAGESTATETYPE n,DWORD v) override {
+    HRESULT WINAPI SetTextureStageState(DWORD i,D3DTEXTURESTAGESTATETYPE n,DWORD v) override { Hold turn;
         if (!i && blends && (n==D3DTSS_COLOROP || n==D3DTSS_ALPHAOP)) {
             mix(raw[D3DRENDERSTATE_TEXTUREMAPBLEND]);
             blends=false; // Stages have the say from here on
         }
         return inner->SetTextureStageState(i,n,v);
     }
-    HRESULT WINAPI GetTextureStageState(DWORD i,D3DTEXTURESTAGESTATETYPE n,DWORD *out) override { return inner->GetTextureStageState(i,n,out); }
-    HRESULT WINAPI ValidateDevice(DWORD *passes) override { return inner->ValidateDevice(passes); }
-    HRESULT WINAPI SetLightState(D3DLIGHTSTATETYPE n,DWORD v) override {
+    HRESULT WINAPI GetTextureStageState(DWORD i,D3DTEXTURESTAGESTATETYPE n,DWORD *out) override { Hold turn; return inner->GetTextureStageState(i,n,out); }
+    HRESULT WINAPI ValidateDevice(DWORD *passes) override { Hold turn; return inner->ValidateDevice(passes); }
+    HRESULT WINAPI SetLightState(D3DLIGHTSTATETYPE n,DWORD v) override { Hold turn;
         const DWORD s=n;
         if (!s || s>8) return DDERR_INVALIDPARAMS;
         if (s==D3DLIGHTSTATE_MATERIAL) {
@@ -620,27 +621,27 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         }
         return D3D_OK;
     }
-    HRESULT WINAPI GetLightState(D3DLIGHTSTATETYPE n,DWORD *out) override {
+    HRESULT WINAPI GetLightState(D3DLIGHTSTATETYPE n,DWORD *out) override { Hold turn;
         const DWORD s=n;
         if (!out || !s || s>8) return DDERR_INVALIDPARAMS;
         *out=light[s];
         return D3D_OK;
     }
     static int which(D3DTRANSFORMSTATETYPE t) { return DWORD(t)>=1 && DWORD(t)<=3 ? int(t)-1 : -1; }
-    HRESULT WINAPI SetTransform(D3DTRANSFORMSTATETYPE t,D3DMATRIX *m) override {
+    HRESULT WINAPI SetTransform(D3DTRANSFORMSTATETYPE t,D3DMATRIX *m) override { Hold turn;
         const int i=which(t);
         if (!m || i<0) return DDERR_INVALIDPARAMS;
         own[i]=*m;
         handles[i]=0;
         return D3D_OK;
     }
-    HRESULT WINAPI GetTransform(D3DTRANSFORMSTATETYPE t,D3DMATRIX *m) override {
+    HRESULT WINAPI GetTransform(D3DTRANSFORMSTATETYPE t,D3DMATRIX *m) override { Hold turn;
         const int i=which(t);
         if (!m || i<0) return DDERR_INVALIDPARAMS;
         *m=matrix(i);
         return D3D_OK;
     }
-    HRESULT WINAPI MultiplyTransform(D3DTRANSFORMSTATETYPE t,D3DMATRIX *m) override {
+    HRESULT WINAPI MultiplyTransform(D3DTRANSFORMSTATETYPE t,D3DMATRIX *m) override { Hold turn;
         const int i=which(t);
         if (!m || i<0) return DDERR_INVALIDPARAMS;
         own[i]=product(*m,matrix(i));
@@ -651,29 +652,29 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         auto m=static_cast<D3DMATRIX *>(parent->find(Direct3D::MATRIX,handles[i]));
         return m ? *m : own[i];
     }
-    HRESULT WINAPI SetClipStatus(D3DCLIPSTATUS *s) override { return inner->SetClipStatus(s); }
-    HRESULT WINAPI GetClipStatus(D3DCLIPSTATUS *s) override { return inner->GetClipStatus(s); }
+    HRESULT WINAPI SetClipStatus(D3DCLIPSTATUS *s) override { Hold turn; return inner->SetClipStatus(s); }
+    HRESULT WINAPI GetClipStatus(D3DCLIPSTATUS *s) override { Hold turn; return inner->GetClipStatus(s); }
 
     // Matrices by number
-    HRESULT WINAPI CreateMatrix(D3DMATRIXHANDLE *out) override {
+    HRESULT WINAPI CreateMatrix(D3DMATRIXHANDLE *out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out=parent->name(Direct3D::MATRIX,new D3DMATRIX(unit()));
         return D3D_OK;
     }
     D3DMATRIX *numbered(DWORD h) const { return static_cast<D3DMATRIX *>(parent->find(Direct3D::MATRIX,h)); }
-    HRESULT WINAPI SetMatrix(D3DMATRIXHANDLE h,D3DMATRIX *m) override {
+    HRESULT WINAPI SetMatrix(D3DMATRIXHANDLE h,D3DMATRIX *m) override { Hold turn;
         auto to=numbered(h);
         if (!to || !m) return DDERR_INVALIDPARAMS;
         *to=*m;
         return D3D_OK;
     }
-    HRESULT WINAPI GetMatrix(D3DMATRIXHANDLE h,D3DMATRIX *m) override {
+    HRESULT WINAPI GetMatrix(D3DMATRIXHANDLE h,D3DMATRIX *m) override { Hold turn;
         auto from=numbered(h);
         if (!from || !m) return DDERR_INVALIDPARAMS;
         *m=*from;
         return D3D_OK;
     }
-    HRESULT WINAPI DeleteMatrix(D3DMATRIXHANDLE h) override {
+    HRESULT WINAPI DeleteMatrix(D3DMATRIXHANDLE h) override { Hold turn;
         auto m=numbered(h);
         if (!m) return DDERR_INVALIDPARAMS;
         for (int i=0;i<3;i++) if (handles[i]==h) { own[i]=*m; handles[i]=0; }
@@ -726,34 +727,34 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         const HRESULT hr=prepare(fvf,flags);
         return FAILED(hr) ? hr : inner->DrawIndexedPrimitive(type,fvf,vertices,count,list,n,0);
     }
-    HRESULT WINAPI DrawPrimitive(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,void *v,DWORD n,DWORD f) override { return draw(t,layoutOf(k),v,n,f); }
-    HRESULT WINAPI DrawPrimitive(D3DPRIMITIVETYPE t,DWORD fvf,void *v,DWORD n,DWORD f) override { return draw(t,fvf,v,n,f); }
-    HRESULT WINAPI DrawIndexedPrimitive(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,void *v,DWORD n,WORD *i,DWORD c,DWORD f) override { return drawIndexed(t,layoutOf(k),v,n,i,c,f); }
-    HRESULT WINAPI DrawIndexedPrimitive(D3DPRIMITIVETYPE t,DWORD fvf,void *v,DWORD n,WORD *i,DWORD c,DWORD f) override { return drawIndexed(t,fvf,v,n,i,c,f); }
-    HRESULT WINAPI DrawPrimitiveStrided(D3DPRIMITIVETYPE t,DWORD fvf,D3DDRAWPRIMITIVESTRIDEDDATA *d,DWORD n,DWORD f) override {
+    HRESULT WINAPI DrawPrimitive(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,void *v,DWORD n,DWORD f) override { Hold turn; return draw(t,layoutOf(k),v,n,f); }
+    HRESULT WINAPI DrawPrimitive(D3DPRIMITIVETYPE t,DWORD fvf,void *v,DWORD n,DWORD f) override { Hold turn; return draw(t,fvf,v,n,f); }
+    HRESULT WINAPI DrawIndexedPrimitive(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,void *v,DWORD n,WORD *i,DWORD c,DWORD f) override { Hold turn; return drawIndexed(t,layoutOf(k),v,n,i,c,f); }
+    HRESULT WINAPI DrawIndexedPrimitive(D3DPRIMITIVETYPE t,DWORD fvf,void *v,DWORD n,WORD *i,DWORD c,DWORD f) override { Hold turn; return drawIndexed(t,fvf,v,n,i,c,f); }
+    HRESULT WINAPI DrawPrimitiveStrided(D3DPRIMITIVETYPE t,DWORD fvf,D3DDRAWPRIMITIVESTRIDEDDATA *d,DWORD n,DWORD f) override { Hold turn;
         if (!d || !validLayout(fvf)) return DDERR_INVALIDPARAMS;
         const HRESULT hr=prepare(fvf,f);
         return FAILED(hr) ? hr : inner->DrawPrimitiveStrided(t,fvf,d,n,0);
     }
-    HRESULT WINAPI DrawIndexedPrimitiveStrided(D3DPRIMITIVETYPE t,DWORD fvf,D3DDRAWPRIMITIVESTRIDEDDATA *d,DWORD n,WORD *i,DWORD c,DWORD f) override {
+    HRESULT WINAPI DrawIndexedPrimitiveStrided(D3DPRIMITIVETYPE t,DWORD fvf,D3DDRAWPRIMITIVESTRIDEDDATA *d,DWORD n,WORD *i,DWORD c,DWORD f) override { Hold turn;
         if (!d || !validLayout(fvf)) return DDERR_INVALIDPARAMS;
         const HRESULT hr=prepare(fvf,f);
         return FAILED(hr) ? hr : inner->DrawIndexedPrimitiveStrided(t,fvf,d,n,i,c,0);
     }
-    HRESULT WINAPI DrawPrimitiveVB(D3DPRIMITIVETYPE t,IDirect3DVertexBuffer *b,DWORD first,DWORD n,DWORD f) override {
+    HRESULT WINAPI DrawPrimitiveVB(D3DPRIMITIVETYPE t,IDirect3DVertexBuffer *b,DWORD first,DWORD n,DWORD f) override { Hold turn;
         auto v=static_cast<VertexBuffer1 *>(b);
         if (!v) return DDERR_INVALIDPARAMS;
         const HRESULT hr=prepare(v->inner->desc.dwFVF,f);
         return FAILED(hr) ? hr : inner->DrawPrimitiveVB(t,v->inner,first,n,0);
     }
-    HRESULT WINAPI DrawIndexedPrimitiveVB(D3DPRIMITIVETYPE t,IDirect3DVertexBuffer *b,WORD *i,DWORD c,DWORD f) override {
+    HRESULT WINAPI DrawIndexedPrimitiveVB(D3DPRIMITIVETYPE t,IDirect3DVertexBuffer *b,WORD *i,DWORD c,DWORD f) override { Hold turn;
         auto v=static_cast<VertexBuffer1 *>(b);
         if (!v) return DDERR_INVALIDPARAMS;
         const HRESULT hr=prepare(v->inner->desc.dwFVF,f);
         return FAILED(hr) ? hr : inner->DrawIndexedPrimitiveVB(t,v->inner,0,v->inner->desc.dwNumVertices,i,c,0);
     }
     // The answers have other names here than in Direct3D 7.
-    HRESULT WINAPI ComputeSphereVisibility(D3DVECTOR *centers,D3DVALUE *radii,DWORD count,DWORD flags,DWORD *out) override {
+    HRESULT WINAPI ComputeSphereVisibility(D3DVECTOR *centers,D3DVALUE *radii,DWORD count,DWORD flags,DWORD *out) override { Hold turn;
         if (!centers || !radii || !count || !out) return DDERR_INVALIDPARAMS;
         HRESULT hr=prepare(0,0);
         if (SUCCEEDED(hr)) hr=inner->ComputeSphereVisibility(centers,radii,count,flags,out);
@@ -784,23 +785,23 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         if (indexed) piece.vertices.assign(static_cast<BYTE *>(vertices),static_cast<BYTE *>(vertices)+size_t(count)*strideOf(fvf));
         return D3D_OK;
     }
-    HRESULT WINAPI Begin(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,DWORD f) override { return begin(t,layoutOf(k),f,nullptr,0,false); }
-    HRESULT WINAPI Begin(D3DPRIMITIVETYPE t,DWORD fvf,DWORD f) override { return begin(t,fvf,f,nullptr,0,false); }
-    HRESULT WINAPI BeginIndexed(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,void *v,DWORD n,DWORD f) override { return begin(t,layoutOf(k),f,v,n,true); }
-    HRESULT WINAPI BeginIndexed(D3DPRIMITIVETYPE t,DWORD fvf,void *v,DWORD n,DWORD f) override { return begin(t,fvf,f,v,n,true); }
-    HRESULT WINAPI Vertex(void *v) override {
+    HRESULT WINAPI Begin(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,DWORD f) override { Hold turn; return begin(t,layoutOf(k),f,nullptr,0,false); }
+    HRESULT WINAPI Begin(D3DPRIMITIVETYPE t,DWORD fvf,DWORD f) override { Hold turn; return begin(t,fvf,f,nullptr,0,false); }
+    HRESULT WINAPI BeginIndexed(D3DPRIMITIVETYPE t,D3DVERTEXTYPE k,void *v,DWORD n,DWORD f) override { Hold turn; return begin(t,layoutOf(k),f,v,n,true); }
+    HRESULT WINAPI BeginIndexed(D3DPRIMITIVETYPE t,DWORD fvf,void *v,DWORD n,DWORD f) override { Hold turn; return begin(t,fvf,f,v,n,true); }
+    HRESULT WINAPI Vertex(void *v) override { Hold turn;
         if (!v) return DDERR_INVALIDPARAMS;
         if (!piece.open || piece.indexed) return D3DERR_NOTINBEGIN;
         piece.vertices.insert(piece.vertices.end(),static_cast<BYTE *>(v),static_cast<BYTE *>(v)+strideOf(piece.fvf));
         piece.count++;
         return D3D_OK;
     }
-    HRESULT WINAPI Index(WORD i) override {
+    HRESULT WINAPI Index(WORD i) override { Hold turn;
         if (!piece.open || !piece.indexed) return D3DERR_NOTINBEGIN;
         piece.list.push_back(i);
         return D3D_OK;
     }
-    HRESULT WINAPI End(DWORD) override {
+    HRESULT WINAPI End(DWORD) override { Hold turn;
         if (!piece.open) return D3DERR_NOTINBEGIN;
         piece.open=false;
         if (!piece.count || (piece.indexed && piece.list.empty())) return D3D_OK;
@@ -809,7 +810,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
     }
 
     // Lists of instructions
-    HRESULT WINAPI CreateExecuteBuffer(D3DEXECUTEBUFFERDESC *d,IDirect3DExecuteBuffer **out,IUnknown *outer) override {
+    HRESULT WINAPI CreateExecuteBuffer(D3DEXECUTEBUFFERDESC *d,IDirect3DExecuteBuffer **out,IUnknown *outer) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out=nullptr;
         if (outer) return CLASS_E_NOAGGREGATION;
@@ -843,7 +844,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         seen[i.bOpcode][way]=true;
         std::fprintf(stderr,"trace execute buffer instruction %u way %lu count=%u\n",i.bOpcode,way,i.wCount);
     }
-    HRESULT WINAPI Execute(IDirect3DExecuteBuffer *buffer,IDirect3DViewport *viewport,DWORD how) override {
+    HRESULT WINAPI Execute(IDirect3DExecuteBuffer *buffer,IDirect3DViewport *viewport,DWORD how) override { Hold turn;
         auto b=static_cast<ExecuteBuffer *>(buffer);
         if (!b) return DDERR_INVALIDPARAMS;
         if (b->locked) return D3DERR_EXECUTE_LOCKED;
@@ -1008,7 +1009,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
     }
     // Runs a list without drawing and notes the triangles that cover one place of the screen.
     struct { bool on=false; float x=0, y=0; std::vector<D3DPICKRECORD> found; } picking;
-    HRESULT WINAPI Pick(IDirect3DExecuteBuffer *buffer,IDirect3DViewport *viewport,DWORD how,D3DRECT *place) override {
+    HRESULT WINAPI Pick(IDirect3DExecuteBuffer *buffer,IDirect3DViewport *viewport,DWORD how,D3DRECT *place) override { Hold turn;
         auto b=static_cast<ExecuteBuffer *>(buffer);
         if (!b || !viewport || !place) return DDERR_INVALIDPARAMS;
         const auto kept=b->data;
@@ -1023,7 +1024,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         b->data=kept;
         return hr;
     }
-    HRESULT WINAPI GetPickRecords(DWORD *count,D3DPICKRECORD *out) override {
+    HRESULT WINAPI GetPickRecords(DWORD *count,D3DPICKRECORD *out) override { Hold turn;
         if (!count) return DDERR_INVALIDPARAMS;
         const DWORD room=*count, have=DWORD(picking.found.size());
         *count=have;
@@ -1077,7 +1078,7 @@ HRESULT Viewport::wipe(DWORD count,D3DRECT *rects,DWORD flags,DWORD color,float 
     }
     return inner->Clear(count,rects,flags,color,z,stencil);
 }
-HRESULT WINAPI Viewport::TransformVertices(DWORD count,D3DTRANSFORMDATA *d,DWORD flags,DWORD *offscreen) {
+HRESULT WINAPI Viewport::TransformVertices(DWORD count,D3DTRANSFORMDATA *d,DWORD flags,DWORD *offscreen) { Hold turn;
     if (!d || d->dwSize!=sizeof *d || (flags!=D3DTRANSFORM_CLIPPED && flags!=D3DTRANSFORM_UNCLIPPED)) return DDERR_INVALIDPARAMS;
     if (!device) return D3DERR_VIEWPORTHASNODEVICE;
     const bool clipped=flags==D3DTRANSFORM_CLIPPED;
@@ -1111,10 +1112,10 @@ HRESULT WINAPI Viewport::TransformVertices(DWORD count,D3DTRANSFORMDATA *d,DWORD
     if (offscreen) *offscreen=count ? each : 0;
     return D3D_OK;
 }
-HRESULT WINAPI VertexBuffer1::Optimize(IDirect3DDevice3 *device,DWORD) {
+HRESULT WINAPI VertexBuffer1::Optimize(IDirect3DDevice3 *device,DWORD) { Hold turn;
     return device ? inner->Optimize(static_cast<OldDevice *>(device)->inner,0) : DDERR_INVALIDPARAMS;
 }
-HRESULT WINAPI VertexBuffer1::ProcessVertices(DWORD op,DWORD at,DWORD count,IDirect3DVertexBuffer *from,DWORD first,IDirect3DDevice3 *device,DWORD flags) {
+HRESULT WINAPI VertexBuffer1::ProcessVertices(DWORD op,DWORD at,DWORD count,IDirect3DVertexBuffer *from,DWORD first,IDirect3DDevice3 *device,DWORD flags) { Hold turn;
     auto s=static_cast<VertexBuffer1 *>(from);
     auto d=static_cast<OldDevice *>(device);
     if (!s || !d) return DDERR_INVALIDPARAMS;
@@ -1126,11 +1127,11 @@ struct OldDirect3D final : IDirect3D, IDirect3D2, IDirect3D3 {
     Direct3D *const parent;
     const DWORD described; // The size of a description in this version
     OldDirect3D(Direct3D *p,DWORD size) : parent(p), described(size) {}
-    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { return parent->QueryInterface(id,out); }
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { Hold turn; return parent->QueryInterface(id,out); }
     ULONG WINAPI AddRef() override { return parent->AddRef(); }
-    ULONG WINAPI Release() override { return parent->Release(); }
+    ULONG WINAPI Release() override { Hold turn; return parent->Release(); }
     HRESULT WINAPI Initialize(REFIID) override { return DDERR_ALREADYINITIALIZED; }
-    HRESULT WINAPI EnumDevices(LPD3DENUMDEVICESCALLBACK callback,void *context) override {
+    HRESULT WINAPI EnumDevices(LPD3DENUMDEVICESCALLBACK callback,void *context) override { Hold turn;
         if (!callback) return DDERR_INVALIDPARAMS;
         static const struct { const GUID *id; const char *text, *name; } all[]={
             {&IID_IDirect3DRGBDevice,"LegacyMetal without hardware features","RGB Emulation"},
@@ -1147,7 +1148,7 @@ struct OldDirect3D final : IDirect3D, IDirect3D2, IDirect3D3 {
         }
         return D3D_OK;
     }
-    HRESULT WINAPI FindDevice(D3DFINDDEVICESEARCH *s,D3DFINDDEVICERESULT *r) override {
+    HRESULT WINAPI FindDevice(D3DFINDDEVICESEARCH *s,D3DFINDDEVICERESULT *r) override { Hold turn;
         if (!s || !r || s->dwSize!=sizeof *s) return DDERR_INVALIDPARAMS;
         if ((s->dwFlags & D3DFDS_COLORMODEL) && s->dcmColorModel!=D3DCOLOR_RGB) return DDERR_NOTFOUND;
         GUID id=(s->dwFlags & D3DFDS_HARDWARE) && !s->bHardware ? IID_IDirect3DRGBDevice : IID_IDirect3DHALDevice;
@@ -1173,13 +1174,13 @@ struct OldDirect3D final : IDirect3D, IDirect3D2, IDirect3D3 {
         *out=new T(parent);
         return D3D_OK;
     }
-    HRESULT WINAPI CreateLight(IDirect3DLight **out,IUnknown *u) override { return create<Light>(out,u); }
-    HRESULT WINAPI CreateMaterial(IDirect3DMaterial **out,IUnknown *u) override { return create<Material>(out,u); }
-    HRESULT WINAPI CreateMaterial(IDirect3DMaterial2 **out,IUnknown *u) override { return create<Material>(out,u); }
-    HRESULT WINAPI CreateMaterial(IDirect3DMaterial3 **out,IUnknown *u) override { return create<Material>(out,u); }
-    HRESULT WINAPI CreateViewport(IDirect3DViewport **out,IUnknown *u) override { return create<Viewport>(out,u); }
-    HRESULT WINAPI CreateViewport(IDirect3DViewport2 **out,IUnknown *u) override { return create<Viewport>(out,u); }
-    HRESULT WINAPI CreateViewport(IDirect3DViewport3 **out,IUnknown *u) override { return create<Viewport>(out,u); }
+    HRESULT WINAPI CreateLight(IDirect3DLight **out,IUnknown *u) override { Hold turn; return create<Light>(out,u); }
+    HRESULT WINAPI CreateMaterial(IDirect3DMaterial **out,IUnknown *u) override { Hold turn; return create<Material>(out,u); }
+    HRESULT WINAPI CreateMaterial(IDirect3DMaterial2 **out,IUnknown *u) override { Hold turn; return create<Material>(out,u); }
+    HRESULT WINAPI CreateMaterial(IDirect3DMaterial3 **out,IUnknown *u) override { Hold turn; return create<Material>(out,u); }
+    HRESULT WINAPI CreateViewport(IDirect3DViewport **out,IUnknown *u) override { Hold turn; return create<Viewport>(out,u); }
+    HRESULT WINAPI CreateViewport(IDirect3DViewport2 **out,IUnknown *u) override { Hold turn; return create<Viewport>(out,u); }
+    HRESULT WINAPI CreateViewport(IDirect3DViewport3 **out,IUnknown *u) override { Hold turn; return create<Viewport>(out,u); }
     static bool known(REFGUID id) {
         for (auto k : {&IID_IDirect3DHALDevice,&IID_IDirect3DRGBDevice,&IID_IDirect3DMMXDevice,&IID_IDirect3DRampDevice,&IID_IDirect3DRefDevice}) if (id==*k) return true;
         return false;
@@ -1195,11 +1196,11 @@ struct OldDirect3D final : IDirect3D, IDirect3D2, IDirect3D3 {
         *out=new OldDevice(inner,id==IID_IDirect3DHALDevice ? IID_IDirect3DHALDevice : IID_IDirect3DRGBDevice);
         return D3D_OK;
     }
-    HRESULT WINAPI CreateDevice(REFCLSID id,IDirectDrawSurface *s,IDirect3DDevice2 **out) override { return device(id,parent->draw->anyVersion(s),out); }
-    HRESULT WINAPI CreateDevice(REFCLSID id,IDirectDrawSurface4 *s,IDirect3DDevice3 **out,IUnknown *u) override {
+    HRESULT WINAPI CreateDevice(REFCLSID id,IDirectDrawSurface *s,IDirect3DDevice2 **out) override { Hold turn; return device(id,parent->draw->anyVersion(s),out); }
+    HRESULT WINAPI CreateDevice(REFCLSID id,IDirectDrawSurface4 *s,IDirect3DDevice3 **out,IUnknown *u) override { Hold turn;
         return u ? CLASS_E_NOAGGREGATION : device(id,parent->draw->anyVersion(s),out);
     }
-    HRESULT WINAPI CreateVertexBuffer(D3DVERTEXBUFFERDESC *d,IDirect3DVertexBuffer **out,DWORD flags,IUnknown *u) override {
+    HRESULT WINAPI CreateVertexBuffer(D3DVERTEXBUFFERDESC *d,IDirect3DVertexBuffer **out,DWORD flags,IUnknown *u) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out=nullptr;
         if (u) return CLASS_E_NOAGGREGATION;
@@ -1208,7 +1209,7 @@ struct OldDirect3D final : IDirect3D, IDirect3D2, IDirect3D3 {
         if (SUCCEEDED(hr)) *out=new VertexBuffer1(static_cast<VertexBuffer7 *>(made));
         return hr;
     }
-    HRESULT WINAPI EnumZBufferFormats(REFCLSID id,LPD3DENUMPIXELFORMATSCALLBACK callback,void *context) override {
+    HRESULT WINAPI EnumZBufferFormats(REFCLSID id,LPD3DENUMPIXELFORMATSCALLBACK callback,void *context) override { Hold turn;
         return known(id) ? parent->EnumZBufferFormats(IID_IDirect3DHALDevice,callback,context) : DDERR_INVALIDPARAMS;
     }
     HRESULT WINAPI EvictManagedTextures() override { return D3D_OK; }

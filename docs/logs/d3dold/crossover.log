@@ -19,6 +19,12 @@ transformed 32 24 0.5 1, sides 0 0, off 0
 PASS Direct3D 2, single vertices, ways to mix, color keys, viewports
 spheres 0 11 22
 PASS Direct3D 3, lights, stages and vertex buffers
+references: pixels for half, a quarter, full and no alpha 128 64 256 0 of 256
+PASS patterns for triangles and for alpha
+references: picking gives 00000000
+PASS spans and picking
+references: numbers of drawn colors 3 9 20 21
+PASS drawing on surfaces with a palette and with three bytes for a pixel
 PASS probe
 device RGB Emulation, LegacyMetal without hardware features, a4665c60 models 0 2 sizes 172 172
 device Direct3D HAL, LegacyMetal on the graphics card, 84e63de0 models 2 0 sizes 172 172
@@ -31,4 +37,10 @@ transformed 32 24 0.5 1, sides 0 0, off 0
 PASS Direct3D 2, single vertices, ways to mix, color keys, viewports
 spheres 0 11 22
 PASS Direct3D 3, lights, stages and vertex buffers
+references: pixels for half, a quarter, full and no alpha 128 64 256 0 of 256
+PASS patterns for triangles and for alpha
+references: picking gives 00000000
+PASS spans and picking
+references: numbers of drawn colors 3 9 20 21
+PASS drawing on surfaces with a palette and with three bytes for a pixel
 PASS probe

@@ -43,10 +43,24 @@ UnixLibrary ownLibrary;
 static LONG WINAPI ownCall(Frame *f) { return (*ownLibrary.dispatch)(ownLibrary.handle,0,f); }
 
 // Each class has one COM identity. No extra virtual methods in SDK vtables.
+// One lock for every call that reads or changes something shared. Only programs that say so call from several
+// threads, and those of Direct3D 1 to 3, which had no way to say it. Others never take it. Calls that wait for
+// the display or change it stay outside, because another thread may have to answer them.
+struct Hold {
+    static inline volatile LONG needed=0;
+    static CRITICAL_SECTION &section() {
+        static struct Made { CRITICAL_SECTION value; Made() { InitializeCriticalSection(&value); } } made;
+        return made.value;
+    }
+    const bool held=needed;
+    Hold() { if (held) EnterCriticalSection(&section()); }
+    ~Hold() { if (held) LeaveCriticalSection(&section()); }
+    Hold(const Hold &)=delete;
+};
 template<class Derived, class Interface, const IID *iid>
 struct Object : Interface {
     LONG refs = 1;
-    HRESULT WINAPI QueryInterface(REFIID id, void **out) override {
+    HRESULT WINAPI QueryInterface(REFIID id, void **out) override { Hold turn;
         if (!out) return E_POINTER;
         *out = nullptr;
         if (id != IID_IUnknown && id != *iid) return E_NOINTERFACE;
@@ -55,7 +69,7 @@ struct Object : Interface {
         return S_OK;
     }
     ULONG WINAPI AddRef() override { return InterlockedIncrement(&refs); }
-    ULONG WINAPI Release() override {
+    ULONG WINAPI Release() override { Hold turn;
         ULONG count = InterlockedDecrement(&refs);
         if (!count) delete static_cast<Derived *>(this);
         return count;
@@ -68,7 +82,7 @@ static void unknownInterface(const char *object,REFIID id) {
         std::fprintf(stderr,"LegacyMetal unsupported %s interface %08lx\n",object,(unsigned long)id.Data1);
 }
 
-#define STUB(method, ...) HRESULT WINAPI method(__VA_ARGS__) override { \
+#define STUB(method, ...) HRESULT WINAPI method(__VA_ARGS__) override { Hold turn; \
     static LONG seen; \
     if (!InterlockedExchange(&seen,1)) std::fprintf(stderr,"LegacyMetal unsupported %s\n",#method); \
     return DDERR_UNSUPPORTED; }
@@ -88,7 +102,7 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
     HRGN previous = nullptr;
     ~Clipper() { if (previous) DeleteObject(previous); }
 
-    HRESULT WINAPI SetHWnd(DWORD flags, HWND window) override {
+    HRESULT WINAPI SetHWnd(DWORD flags, HWND window) override { Hold turn;
         if (flags || (window && !IsWindow(window))) return DDERR_INVALIDPARAMS;
         if (hwnd != window) {
             changed = true;
@@ -98,7 +112,7 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         hwnd = window;
         return DD_OK;
     }
-    HRESULT WINAPI GetHWnd(HWND *out) override {
+    HRESULT WINAPI GetHWnd(HWND *out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out = hwnd;
         return DD_OK;
@@ -108,7 +122,7 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
     DWORD count = 0;
     bool hasList = false;
 
-    HRESULT WINAPI SetClipList(RGNDATA *data, DWORD flags) override {
+    HRESULT WINAPI SetClipList(RGNDATA *data, DWORD flags) override { Hold turn;
         if (hwnd) return DDERR_CLIPPERISUSINGHWND;
         if (flags) return DDERR_INVALIDPARAMS;
         if (!data) {
@@ -177,7 +191,7 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         DeleteObject(region);
         return hr;
     }
-    HRESULT WINAPI GetClipList(RECT *filter, RGNDATA *out, DWORD *bytes) override {
+    HRESULT WINAPI GetClipList(RECT *filter, RGNDATA *out, DWORD *bytes) override { Hold turn;
         if (!bytes) return DDERR_INVALIDPARAMS;
         if (hwnd) return windowList(filter,out,bytes);
         if (!hasList) return DDERR_NOCLIPLIST;
@@ -212,7 +226,7 @@ struct Clipper final : Object<Clipper,IDirectDrawClipper,&IID_IDirectDrawClipper
         ready = true;
         return DD_OK;
     }
-    HRESULT WINAPI IsClipListChanged(BOOL *out) override {
+    HRESULT WINAPI IsClipListChanged(BOOL *out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         if (hwnd) {
             HRGN current;
@@ -251,17 +265,17 @@ struct Palette final : Object<Palette,IDirectDrawPalette,&IID_IDirectDrawPalette
     Palette(Draw *draw,DWORD caps);
     ~Palette();
     HRESULT changed();
-    HRESULT WINAPI GetCaps(DWORD *out) override {
+    HRESULT WINAPI GetCaps(DWORD *out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out = flags;
         return DD_OK;
     }
-    HRESULT WINAPI GetEntries(DWORD options,DWORD first,DWORD count,PALETTEENTRY *out) override {
+    HRESULT WINAPI GetEntries(DWORD options,DWORD first,DWORD count,PALETTEENTRY *out) override { Hold turn;
         if (options || !out || first>=256 || count>256-first) return DDERR_INVALIDPARAMS;
         memcpy(out,colors+first,count*sizeof(*out));
         return DD_OK;
     }
-    HRESULT WINAPI SetEntries(DWORD options,DWORD first,DWORD count,PALETTEENTRY *entries) override {
+    HRESULT WINAPI SetEntries(DWORD options,DWORD first,DWORD count,PALETTEENTRY *entries) override { Hold turn;
         if (options || !entries || first>=256 || count>256-first) return DDERR_INVALIDPARAMS;
         memcpy(colors+first,entries,count*sizeof(*entries));
         static LONG serial=0;
@@ -280,7 +294,7 @@ static_assert(sizeof(PALETTEENTRY)*256==LM_PALETTE_BYTES);
 
 struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     // Both SDK vtables share the original device's IUnknown and lifetime.
-    HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { Hold turn;
         if (!out) return E_POINTER;
         if (id==IID_IDirectDraw2) *out=static_cast<IDirectDraw2 *>(this);
         else if (id==IID_IDirectDraw4) *out=static_cast<IDirectDraw4 *>(&version4);
@@ -312,7 +326,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     bool primaryBusy() const;
     void losePrimary();
     ULONG WINAPI AddRef() override { return Object::AddRef(); }
-    ULONG WINAPI Release() override { return Object::Release(); }
+    ULONG WINAPI Release() override { Hold turn; return Object::Release(); }
 
     HWND hwnd = nullptr;
     Surface *primary = nullptr;
@@ -420,7 +434,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     }
     HRESULT WINAPI SetCooperativeLevel(HWND window, DWORD flags) override {
         // Display modes are logical and rendering leaves the FPU alone, so these need no work.
-        // MULTITHREADED concerns Direct3D calls, which do not exist yet.
+        if (flags & DDSCL_MULTITHREADED) Hold::needed=1;
         if (!ready) return DDERR_NOTINITIALIZED;
         constexpr DWORD hints=DDSCL_ALLOWREBOOT|DDSCL_ALLOWMODEX|DDSCL_NOWINDOWCHANGES|
                               DDSCL_FPUSETUP|DDSCL_FPUPRESERVE|DDSCL_MULTITHREADED;
@@ -449,14 +463,14 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         leveled=true;
         return DD_OK;
     }
-    HRESULT WINAPI CreateClipper(DWORD flags, IDirectDrawClipper **out, IUnknown *outer) override {
+    HRESULT WINAPI CreateClipper(DWORD flags, IDirectDrawClipper **out, IUnknown *outer) override { Hold turn;
         return DirectDrawCreateClipper(flags,out,outer);
     }
     HRESULT WINAPI CreateSurface(DDSURFACEDESC *, IDirectDrawSurface **, IUnknown *) override;
     HRESULT createPlain(DDSURFACEDESC *, IDirectDrawSurface **, IUnknown *);
     HRESULT WINAPI Compact() override { return DD_OK; } // Video memory never fragments here.
     HRESULT WINAPI CreatePalette(DWORD flags,PALETTEENTRY *entries,IDirectDrawPalette **out,
-                                 IUnknown *outer) override {
+                                 IUnknown *outer) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out=nullptr;
         if (outer) return CLASS_E_NOAGGREGATION;
@@ -482,7 +496,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     // memory. Report the amount of a good period card and count what surfaces ask for.
     static constexpr DWORD videoMemory=64u<<20;
     DWORD freeVideoMemory() const;
-    HRESULT WINAPI GetCaps(DDCAPS *driver,DDCAPS *software) override {
+    HRESULT WINAPI GetCaps(DDCAPS *driver,DDCAPS *software) override { Hold turn;
         auto valid=[](const DDCAPS *out) {
             return !out || out->dwSize==sizeof(DDCAPS_DX3) || out->dwSize==sizeof(DDCAPS_DX5) ||
                    out->dwSize==sizeof(DDCAPS_DX6) || out->dwSize==sizeof(DDCAPS_DX7);
@@ -531,7 +545,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         *out=current.describe();
         return DD_OK;
     }
-    HRESULT WINAPI GetFourCCCodes(DWORD *count,DWORD *codes) override {
+    HRESULT WINAPI GetFourCCCodes(DWORD *count,DWORD *codes) override { Hold turn;
         if (!count) return DDERR_INVALIDPARAMS;
         for (DWORD i=0;codes && i<std::min(*count,5ul);i++) codes[i]=MAKEFOURCC('D','X','T','1'+i);
         *count=5;
@@ -644,7 +658,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         }
         return DD_OK;
     }
-    HRESULT WINAPI GetAvailableVidMem(DDSCAPS *caps,DWORD *total,DWORD *available) override {
+    HRESULT WINAPI GetAvailableVidMem(DDSCAPS *caps,DWORD *total,DWORD *available) override { Hold turn;
         if (!caps || (!total && !available)) return DDERR_INVALIDPARAMS;
         if (caps->dwCaps & DDSCAPS_SYSTEMMEMORY) return DDERR_UNSUPPORTED;
         if (total) *total=videoMemory;
@@ -868,7 +882,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     void view(IDirectDrawSurface3 **out) { *out=&version3; }
     void view(IDirectDrawSurface4 **out) { *out=&version4; }
     void view(IDirectDrawSurface7 **out) { *out=&version7; }
-    HRESULT WINAPI QueryInterface(REFIID id,void **out) override {
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { Hold turn;
         if (!out) return E_POINTER;
         if (id==IID_IDirectDrawSurface2) *out=static_cast<IDirectDrawSurface2 *>(&version2);
         else if (id==IID_IDirectDrawSurface3) *out=static_cast<IDirectDrawSurface3 *>(&version3);
@@ -887,7 +901,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (root) InterlockedIncrement(&root->chainRefs);
         return InterlockedIncrement(&refs);
     }
-    ULONG WINAPI Release() override {
+    ULONG WINAPI Release() override { Hold turn;
         if (!root) return Object::Release();
         ULONG count=InterlockedDecrement(&refs);
         Surface *first=root;
@@ -934,17 +948,17 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!InterlockedDecrement(&pixels->refs)) delete pixels;
         draw->Release();
     }
-    HRESULT WINAPI GetSurfaceDesc(DDSURFACEDESC *out) override {
+    HRESULT WINAPI GetSurfaceDesc(DDSURFACEDESC *out) override { Hold turn;
         if (!out || out->dwSize != sizeof desc) return DDERR_INVALIDPARAMS;
         *out = desc;
         return DD_OK;
     }
-    HRESULT WINAPI GetPixelFormat(DDPIXELFORMAT *out) override {
+    HRESULT WINAPI GetPixelFormat(DDPIXELFORMAT *out) override { Hold turn;
         if (!out || out->dwSize != sizeof *out) return DDERR_INVALIDPARAMS;
         *out = desc.ddpfPixelFormat;
         return DD_OK;
     }
-    HRESULT WINAPI GetCaps(DDSCAPS *out) override {
+    HRESULT WINAPI GetCaps(DDSCAPS *out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out = desc.ddsCaps;
         return DD_OK;
@@ -968,7 +982,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         f->stampLo=uint32_t(value);
         f->stampHi=uint32_t(value>>32);
     }
-    HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override {
+    HRESULT WINAPI Lock(RECT *rect, DDSURFACEDESC *out, DWORD flags, HANDLE event) override { Hold turn;
         if (surfaceLost()) return DDERR_SURFACELOST;
         // There is no system lock to skip.
         if (event || (flags & ~(DDLOCK_WAIT|DDLOCK_READONLY|DDLOCK_WRITEONLY|DDLOCK_NOSYSLOCK)))
@@ -1010,7 +1024,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return DD_OK;
     }
     // Versions 1 to 3 name a lock by its pointer. A single lock needs no name.
-    HRESULT WINAPI Unlock(void *ptr) override {
+    HRESULT WINAPI Unlock(void *ptr) override { Hold turn;
         if (!locks) return DDERR_NOTLOCKED;
         if (!ptr && locks==1) return unlock(0);
         for (DWORD i=0;i<locks;i++) if (held[i].bits==ptr) return unlock(i);
@@ -1039,13 +1053,13 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         const bool writable=done.writable;
         return writable || pending ? publish() : DD_OK;
     }
-    HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override {
+    HRESULT WINAPI SetClipper(IDirectDrawClipper *value) override { Hold turn;
         if (value) value->AddRef();
         if (clipper) clipper->Release();
         clipper = value;
         return DD_OK;
     }
-    HRESULT WINAPI GetClipper(IDirectDrawClipper **out) override {
+    HRESULT WINAPI GetClipper(IDirectDrawClipper **out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out = clipper;
         if (!clipper) return DDERR_NOCLIPPERATTACHED;
@@ -1068,7 +1082,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     Pixel *pixel(LONG x, LONG y) const {
         return reinterpret_cast<Pixel *>(reinterpret_cast<BYTE *>(pixels->frame+1)+y*pixels->frame->pitch)+x;
     }
-    HRESULT WINAPI SetColorKey(DWORD flags, DDCOLORKEY *key) override {
+    HRESULT WINAPI SetColorKey(DWORD flags, DDCOLORKEY *key) override { Hold turn;
         const DWORD type = flags & ~DDCKEY_COLORSPACE;
         if (type == DDCKEY_SRCOVERLAY || type == DDCKEY_DESTOVERLAY) return DDERR_UNSUPPORTED;
         if (type != DDCKEY_SRCBLT && type != DDCKEY_DESTBLT) return DDERR_INVALIDPARAMS;
@@ -1087,7 +1101,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         desc.dwFlags |= bit;
         return DD_OK;
     }
-    HRESULT WINAPI GetColorKey(DWORD flags, DDCOLORKEY *out) override {
+    HRESULT WINAPI GetColorKey(DWORD flags, DDCOLORKEY *out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         if (flags == DDCKEY_SRCOVERLAY || flags == DDCKEY_DESTOVERLAY) return DDERR_UNSUPPORTED;
         if (flags != DDCKEY_SRCBLT && flags != DDCKEY_DESTBLT) return DDERR_INVALIDPARAMS;
@@ -1375,7 +1389,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         *out = source;
         return DD_OK;
     }
-    HRESULT WINAPI BltFast(DWORD x,DWORD y,IDirectDrawSurface *src,RECT *rect,DWORD flags) override {
+    HRESULT WINAPI BltFast(DWORD x,DWORD y,IDirectDrawSurface *src,RECT *rect,DWORD flags) override { Hold turn;
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (flags & ~(DDBLTFAST_WAIT|DDBLTFAST_SRCCOLORKEY|DDBLTFAST_DESTCOLORKEY)) REJECT("BltFast flags",flags);
         if (clipper) return DDERR_BLTFASTCANTCLIP;
@@ -1394,7 +1408,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         hr=resolveKeys(source,keys,nullptr,key,destKey);
         return FAILED(hr) ? hr : presentRect(&to,source,&from,0,key,destKey);
     }
-    HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override {
+    HRESULT WINAPI Blt(RECT *dst, IDirectDrawSurface *src, RECT *rect, DWORD flags, DDBLTFX *fx) override { Hold turn;
         if (surfaceLost()) return DDERR_SURFACELOST;
         constexpr DWORD keys = DDBLT_KEYSRC|DDBLT_KEYDEST|DDBLT_KEYSRCOVERRIDE|DDBLT_KEYDESTOVERRIDE;
         if (flags & DDBLT_DEPTHFILL) {
@@ -1888,7 +1902,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     HRESULT WINAPI IsLost() override { return surfaceLost() ? DDERR_SURFACELOST : DD_OK; }
     // Only depth buffers can be attached.
-    HRESULT WINAPI AddAttachedSurface(IDirectDrawSurface *other) override {
+    HRESULT WINAPI AddAttachedSurface(IDirectDrawSurface *other) override { Hold turn;
         if (!other) return DDERR_INVALIDPARAMS;
         Surface *s=draw->surfaces;
         while (s && s!=other) s=s->following;
@@ -1901,7 +1915,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     STUB(AddOverlayDirtyRect,RECT *)
     STUB(BltBatch,DDBLTBATCH *,DWORD,DWORD)
     // Members of a flip chain and levels of a texture were attached by DirectDraw itself and stay together.
-    HRESULT WINAPI DeleteAttachedSurface(DWORD flags,IDirectDrawSurface *other) override {
+    HRESULT WINAPI DeleteAttachedSurface(DWORD flags,IDirectDrawSurface *other) override { Hold turn;
         if (flags) return DDERR_INVALIDPARAMS;
         if (depth && (!other || other==depth)) {
             depth->Release();
@@ -1919,7 +1933,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (root==this) for (auto s=side;s;s=s->side) if (!use(s)) return;
         if (depth) use(depth);
     }
-    HRESULT WINAPI EnumAttachedSurfaces(void *ctx,LPDDENUMSURFACESCALLBACK callback) override {
+    HRESULT WINAPI EnumAttachedSurfaces(void *ctx,LPDDENUMSURFACESCALLBACK callback) override { Hold turn;
         if (!callback) return DDERR_INVALIDPARAMS;
         eachAttached([&](Surface *s) {
             DDSURFACEDESC attached=s->desc;
@@ -1940,7 +1954,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         } while (member && member!=this);
         return false;
     }
-    HRESULT WINAPI Flip(IDirectDrawSurface *target,DWORD flags) override { return flip(target,flags); }
+    HRESULT WINAPI Flip(IDirectDrawSurface *target,DWORD flags) override { Hold turn; return flip(target,flags); }
     HRESULT flip(IDirectDrawSurface *target,DWORD flags) {
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (root!=this || !flips()) return DDERR_NOTFLIPPABLE;
@@ -1964,7 +1978,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             member->swapStorage(member->next);
         return publish(DD_OK,paced);
     }
-    HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override { return attached(caps,0,out); }
+    HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override { Hold turn; return attached(caps,0,out); }
     HRESULT attached(DDSCAPS *caps,DWORD further,IDirectDrawSurface **out) {
         if (!caps || !out) return DDERR_INVALIDPARAMS;
         *out=nullptr;
@@ -2086,7 +2100,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         *out=dc=handle;
         return DD_OK;
     }
-    HRESULT WINAPI GetDC(HDC *out) override {
+    HRESULT WINAPI GetDC(HDC *out) override { Hold turn;
         if (surfaceLost()) return DDERR_SURFACELOST;
         if (!out) return DDERR_INVALIDPARAMS;
         if (dc) return DDERR_DCALREADYCREATED;
@@ -2117,7 +2131,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         *out=dc=next;
         return DD_OK;
     }
-    HRESULT WINAPI ReleaseDC(HDC value) override {
+    HRESULT WINAPI ReleaseDC(HDC value) override { Hold turn;
         if (!dc) return DDERR_NODC;
         if (dc!=value) return DDERR_INVALIDPARAMS;
         if (!pixels->frame) {
@@ -2145,14 +2159,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     }
     STUB(GetOverlayPosition,LONG *,LONG *)
     bool indexed() const { return pixels->frame && pixels->frame->format==LM_INDEX8 && !pixels->special; }
-    HRESULT WINAPI GetPalette(IDirectDrawPalette **out) override {
+    HRESULT WINAPI GetPalette(IDirectDrawPalette **out) override { Hold turn;
         if (!out) return DDERR_INVALIDPARAMS;
         *out=palette;
         if (!palette) return DDERR_NOPALETTEATTACHED;
         palette->AddRef();
         return DD_OK;
     }
-    HRESULT WINAPI SetPalette(IDirectDrawPalette *value) override {
+    HRESULT WINAPI SetPalette(IDirectDrawPalette *value) override { Hold turn;
         if (!indexed()) return DDERR_INVALIDPIXELFORMAT;
         if (value) {
             DWORD caps=0;
@@ -2217,7 +2231,7 @@ static bool matchesSurface(const DDSURFACEDESC &d,const DDSURFACEDESC &filter) {
 }
 
 HRESULT WINAPI Draw::EnumSurfaces(DWORD flags,DDSURFACEDESC *filter,void *ctx,
-                                  LPDDENUMSURFACESCALLBACK callback) {
+                                  LPDDENUMSURFACESCALLBACK callback) { Hold turn;
     const DWORD kind=flags & (DDENUMSURFACES_DOESEXIST|DDENUMSURFACES_CANBECREATED);
     const DWORD match=flags & ~kind;
     if (!callback || (kind!=DDENUMSURFACES_DOESEXIST && kind!=DDENUMSURFACES_CANBECREATED) ||
@@ -2261,7 +2275,7 @@ HRESULT WINAPI Draw::EnumSurfaces(DWORD flags,DDSURFACEDESC *filter,void *ctx,
     return DD_OK;
 }
 
-HRESULT WINAPI Draw::DuplicateSurface(IDirectDrawSurface *src, IDirectDrawSurface **out) {
+HRESULT WINAPI Draw::DuplicateSurface(IDirectDrawSurface *src, IDirectDrawSurface **out) { Hold turn;
     if (!out) return DDERR_INVALIDPARAMS;
     *out=nullptr;
     if (!src) return DDERR_INVALIDPARAMS;
@@ -2326,7 +2340,7 @@ HRESULT Draw::testLevel() {
     return exclusiveOwner && exclusiveOwner!=this ? DDERR_EXCLUSIVEMODEALREADYSET : DD_OK;
 }
 
-HRESULT WINAPI Draw::GetGDISurface(IDirectDrawSurface **out) {
+HRESULT WINAPI Draw::GetGDISurface(IDirectDrawSurface **out) { Hold turn;
     if (!out) return DDERR_INVALIDPARAMS;
     *out=nullptr;
     if (!primary) return DDERR_NOTFOUND;
@@ -2338,7 +2352,7 @@ HRESULT WINAPI Draw::GetGDISurface(IDirectDrawSurface **out) {
     return DD_OK;
 }
 
-HRESULT WINAPI Draw::FlipToGDISurface() {
+HRESULT WINAPI Draw::FlipToGDISurface() { Hold turn;
     if (!primary) return DDERR_NOTFOUND;
     if (primary->surfaceLost()) return DDERR_SURFACELOST;
     if (!primary->next || primary->pixels==primary->gdi) return DD_OK;
@@ -2517,7 +2531,7 @@ struct Factory final : Object<Factory,IClassFactory,&IID_IClassFactory> {
         made->Release();
         return hr;
     }
-    HRESULT WINAPI CreateInstance(IUnknown *outer,REFIID id,void **out) override {
+    HRESULT WINAPI CreateInstance(IUnknown *outer,REFIID id,void **out) override { Hold turn;
         if (!out) return E_POINTER;
         *out=nullptr;
         if (outer) return CLASS_E_NOAGGREGATION;

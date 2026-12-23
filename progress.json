@@ -1,50 +1,50 @@
 {
   "schema": 1,
-  "session": "Session 71 merged early Direct3D into main, ran three games with it on CrossOver, stock Wine and Schnitzel's engine, and added compressed, gray, bump and cube textures. The exit tests of Stage 4 are met on the three engines.",
+  "session": "Session 71 merged early Direct3D into main and finished most of it: three games on CrossOver, stock Wine and Schnitzel's engine, all texture types, patterns, spans, picking, palette surfaces and several threads. What is left is listed in docs/status.md.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T18:26:20+00:00"
+      "recorded": "2026-12-23T18:38:07+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T16:25:20+00:00"
+      "recorded": "2026-12-23T18:33:06+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T18:01:40+00:00"
+      "recorded": "2026-12-23T18:33:08+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:11+00:00"
+      "recorded": "2026-12-23T18:37:41+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:11+00:00"
+      "recorded": "2026-12-23T18:37:41+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:11+00:00"
+      "recorded": "2026-12-23T18:37:41+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:11+00:00"
+      "recorded": "2026-12-23T18:37:41+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:11+00:00"
+      "recorded": "2026-12-23T18:37:41+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:11+00:00"
+      "recorded": "2026-12-23T18:37:41+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:11+00:00"
+      "recorded": "2026-12-23T18:37:41+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:22:49+00:00"
+      "recorded": "2026-12-23T18:33:53+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,11 +56,11 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:23:22+00:00"
+      "recorded": "2026-12-23T18:34:22+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:22:42+00:00"
+      "recorded": "2026-12-23T18:33:35+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -72,7 +72,7 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-23T16:41:10+00:00"
+      "recorded": "2026-12-23T18:38:40+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
@@ -84,31 +84,31 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:31:21+00:00"
+      "recorded": "2026-12-23T18:33:57+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:32:04+00:00"
+      "recorded": "2026-12-23T18:34:51+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:31:34+00:00"
+      "recorded": "2026-12-23T18:34:29+00:00"
     },
     "stock-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:31:13+00:00"
+      "recorded": "2026-12-23T18:33:43+00:00"
     },
     "crossover-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:31:19+00:00"
+      "recorded": "2026-12-23T18:34:08+00:00"
     },
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:31:52+00:00"
+      "recorded": "2026-12-23T18:34:34+00:00"
     },
     "crossover-d3d8": {
       "status": "pass",
-      "recorded": "2026-12-23T16:40:35+00:00"
+      "recorded": "2026-12-23T18:38:05+00:00"
     },
     "stock-d3d8": {
       "status": "pass",
@@ -120,51 +120,51 @@
     },
     "stock-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:21:18+00:00"
+      "recorded": "2026-12-23T18:33:25+00:00"
     },
     "crossover-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:21:32+00:00"
+      "recorded": "2026-12-23T18:33:37+00:00"
     },
     "schnitzel-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:22:02+00:00"
+      "recorded": "2026-12-23T18:34:09+00:00"
     },
     "crossover-d3d7": {
       "status": "pass",
-      "recorded": "2026-12-23T18:23:48+00:00"
+      "recorded": "2026-12-23T18:35:23+00:00"
     },
     "stock-d3d7": {
       "status": "pass",
-      "recorded": "2026-12-23T18:25:52+00:00"
+      "recorded": "2026-12-23T18:35:37+00:00"
     },
     "schnitzel-d3d7": {
       "status": "pass",
-      "recorded": "2026-12-23T18:26:08+00:00"
+      "recorded": "2026-12-23T18:35:54+00:00"
     },
     "stock-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:21:11+00:00"
+      "recorded": "2026-12-23T18:33:17+00:00"
     },
     "crossover-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:21:17+00:00"
+      "recorded": "2026-12-23T18:33:23+00:00"
     },
     "schnitzel-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:21:51+00:00"
+      "recorded": "2026-12-23T18:33:58+00:00"
     },
     "crossover-d3dold": {
       "status": "pass",
-      "recorded": "2026-12-23T18:24:06+00:00"
+      "recorded": "2026-12-23T18:36:11+00:00"
     },
     "stock-d3dold": {
       "status": "pass",
-      "recorded": "2026-12-23T18:26:18+00:00"
+      "recorded": "2026-12-23T18:36:21+00:00"
     },
     "schnitzel-d3dold": {
       "status": "pass",
-      "recorded": "2026-12-23T18:26:32+00:00"
+      "recorded": "2026-12-23T18:36:35+00:00"
     }
   },
   "milestones": [
@@ -1198,7 +1198,9 @@
       "tasks": [
         {
           "name": "DirectDraw device discovery",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3dold/crossover.log",
+          "check": "crossover-d3dold"
         },
         {
           "name": "Immediate mode 1",
@@ -1218,11 +1220,15 @@
         },
         {
           "name": "Device enumeration",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3dold/crossover.log",
+          "check": "crossover-d3dold"
         },
         {
           "name": "Execute buffers",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3dold/crossover.log",
+          "check": "crossover-d3dold"
         },
         {
           "name": "Viewports",
@@ -1230,7 +1236,9 @@
         },
         {
           "name": "Materials",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3dold/crossover.log",
+          "check": "crossover-d3dold"
         },
         {
           "name": "Lights",
@@ -1238,7 +1246,9 @@
         },
         {
           "name": "Texture handles",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3dold/crossover.log",
+          "check": "crossover-d3dold"
         },
         {
           "name": "Transformed vertices",
