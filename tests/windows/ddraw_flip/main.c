@@ -279,6 +279,7 @@ int test_unclipped(HWND win,IDirectDraw *dd,IDirectDrawSurface *primary,IDirectD
 int test_startup(HMODULE dll,IDirectDraw *dd);
 int test_memory(HMODULE dll,IDirectDraw *dd);
 int test_version7(HMODULE dll,HWND win,IDirectDraw *dd);
+int test_gamma(HWND win,IDirectDraw *dd,int own);
 int test_virtual(HWND win,IDirectDraw *dd);
 int test_delayed_show(HWND win,IDirectDraw *dd);
 int test_modes(IDirectDraw *dd,int project);
@@ -452,6 +453,7 @@ int main(int argc, char **argv) {
     if (source) IDirectDrawSurface_Release(source);
     if (primary) IDirectDrawSurface_Release(primary);
     if (clipper) IDirectDrawClipper_Release(clipper);
+    if (ok && !metal && !stress) ok=test_gamma(win,dd,project);
     if (ok && project && !stress) ok=test_virtual(win,dd);
     RECT before,after;
     LONG style=GetWindowLongW(win,GWL_STYLE),ex=GetWindowLongW(win,GWL_EXSTYLE);

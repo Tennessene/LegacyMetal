@@ -21,17 +21,17 @@ run() {
     tail -4 "$base/$label.log"
     grep -q 'PASS probe' "$base/$label.log"
     if [[ $offscreen == 1 && $label == ddraw-* ]]; then
-        local targets=132
+        local targets=142
         if [[ $hidden == 1 ]]; then
             grep -q 'PASS hidden mode leaves window unchanged' "$base/$label.log"
-            targets=127
+            targets=137
         fi
         test "$(grep -c '^offscreen ' "$base/$label.log")" = "$targets"
         test "$(awk '/^offscreen / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
         ! grep -Eq '^(presented|updated) ' "$base/$label.log" || return 1
     elif [[ $label == metal* || $label == ddraw-* ]]; then
         local frames=30
-        if [[ $label == ddraw-* ]]; then frames=93; fi
+        if [[ $label == ddraw-* ]]; then frames=103; fi
         test "$(grep -c '^presented ' "$base/$label.log")" = "$frames"
         test "$(awk '/^presented / {print $3}' "$base/$label.log" | sort -u | wc -l)" -ge 2
     fi
@@ -118,7 +118,7 @@ run() {
         grep -q 'PASS rectangular lock, color fill and BltFast' "$base/$label.log"
     fi
     if [[ $label == ddraw-* ]]; then
-        test "$(grep -c 'upload=0$' "$base/$label.log")" = 34
+        test "$(grep -c 'upload=0$' "$base/$label.log")" = 38
         test "$(grep -c 'upload=76800$' "$base/$label.log")" = 3
         local full=offscreen edits=8 count=9 restored="" delayed=""
         if [[ $hidden == 0 ]]; then
@@ -166,6 +166,9 @@ run() {
         grep -q 'PASS virtual indexed primary' "$base/$label.log"
         grep -q 'PASS DirectDraw 2 shared logical mode, refresh and flags' "$base/$label.log"
         grep -q 'PASS virtual RGB modes' "$base/$label.log"
+        grep -q 'PASS brightness curve in 32 and 16 bits' "$base/$label.log"
+        # 204060 with red turned around and green doubled
+        test "$(grep -c 'first=ffdf8060' "$base/$label.log")" -ge 2
         local colors
         colors=$(awk -v full="$full" '$1==full {print $5}' "$base/$label.log" | tail -n "$count" | paste -sd ' ' -)
         test "$colors" = "first=ff08111a first=ff153d78 first=ff974d1c first=ffc94184 first=ff352c23$restored first=ff08111a first=ff00ff00 first=ff563412 first=ff563412$delayed"

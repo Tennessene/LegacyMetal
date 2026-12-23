@@ -358,6 +358,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         f->width = client.right-client.left;
         f->height = client.bottom-client.top;
         f->verify = verify;
+        sendCurve();
         if (!valid_frame(f) || call(f)) return DDERR_GENERIC;
         if (f->op!=LM_READ) showChildren(client.right-client.left,client.bottom-client.top);
         return DD_OK;
@@ -408,6 +409,35 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         if (count) shape=std::move(next);
         else shape.reset();
     }
+    // The brightness curve of the display, which only counts in fullscreen
+    DDGAMMARAMP ramp=straight();
+    static DDGAMMARAMP straight() {
+        DDGAMMARAMP r;
+        for (int i=0;i<256;i++) r.red[i]=r.green[i]=r.blue[i]=WORD(i*257);
+        return r;
+    }
+    bool bent=false, curveSent=false, curveNew=false; // Not a straight line, known to the host, and changed since
+    void setRamp(const DDGAMMARAMP &next) {
+        ramp=next;
+        bent=false;
+        for (int i=0;i<256;i++) bent|=ramp.red[i]!=i*257 || ramp.green[i]!=i*257 || ramp.blue[i]!=i*257;
+        curveNew=true;
+    }
+    void sendCurve() {
+        const bool on=bent && exclusive && mode.width;
+        if (on==curveSent && !(on && curveNew)) return;
+        struct { Frame header; DDGAMMARAMP ramp; } f{};
+        static_assert(sizeof f==sizeof(Frame)+LM_RAMP_BYTES);
+        f.header.version=LM_FRAME_VERSION;
+        f.header.size=sizeof f;
+        f.header.op=LM_GAMMA;
+        f.header.hwnd=uint32_t(uintptr_t(hwnd));
+        f.header.src_width=on;
+        f.ramp=ramp;
+        if (call(&f.header)) return;
+        curveSent=on;
+        curveNew=false;
+    }
     bool releaseFrame(DWORD op) {
         Frame f{};
         f.version = LM_FRAME_VERSION;
@@ -418,6 +448,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     }
     void detach() {
         shape.reset();
+        curveSent=false;
         if (!releaseFrame(LM_DETACH)) std::fprintf(stderr,"LegacyMetal detach failed\n");
         call=nullptr;
         if (module) FreeLibrary(module);
@@ -507,7 +538,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         DDCAPS_DX7 caps{};
         caps.dwCaps=DDCAPS_3D|DDCAPS_BLTDEPTHFILL|DDCAPS_BLT|DDCAPS_BLTCOLORFILL|DDCAPS_BLTSTRETCH|DDCAPS_COLORKEY|
                     DDCAPS_CANBLTSYSMEM|DDCAPS_PALETTE;
-        caps.dwCaps2=DDCAPS2_CANRENDERWINDOWED;
+        caps.dwCaps2=DDCAPS2_CANRENDERWINDOWED|DDCAPS2_PRIMARYGAMMA;
         caps.dwCKeyCaps=DDCKEYCAPS_SRCBLT|DDCKEYCAPS_DESTBLT;
         caps.dwFXCaps=DDFXCAPS_BLTSHRINKX|DDFXCAPS_BLTSHRINKY|DDFXCAPS_BLTSTRETCHX|DDFXCAPS_BLTSTRETCHY;
         caps.dwPalCaps=DDPCAPS_8BIT|DDPCAPS_ALLOW256;
@@ -879,6 +910,27 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     SurfaceView3<Surface> version3{this};
     SurfaceView4<Surface> version4{this};
     SurfaceView7<Surface> version7{this};
+    struct GammaView final : IDirectDrawGammaControl {
+        Surface *const core;
+        explicit GammaView(Surface *s) : core(s) {}
+        HRESULT WINAPI QueryInterface(REFIID id,void **out) override { Hold turn; return core->QueryInterface(id,out); }
+        ULONG WINAPI AddRef() override { return core->AddRef(); }
+        ULONG WINAPI Release() override { Hold turn; return core->Release(); }
+        HRESULT WINAPI GetGammaRamp(DWORD,DDGAMMARAMP *out) override { Hold turn;
+            if (!out) return DDERR_INVALIDPARAMS;
+            *out=core->draw->ramp;
+            return DD_OK;
+        }
+        // There is no calibration, so the flag for it changes nothing.
+        HRESULT WINAPI SetGammaRamp(DWORD,DDGAMMARAMP *next) override { Hold turn;
+            if (!next) return DDERR_INVALIDPARAMS;
+            auto draw=core->draw;
+            draw->setRamp(*next);
+            // It counts for the picture that is on the display already.
+            if (draw->primary && draw->primary->published) draw->primary->publish();
+            return DD_OK;
+        }
+    } gamma{this};
     void view(IDirectDrawSurface2 **out) { *out=&version2; }
     void view(IDirectDrawSurface3 **out) { *out=&version3; }
     void view(IDirectDrawSurface4 **out) { *out=&version4; }
@@ -889,6 +941,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         else if (id==IID_IDirectDrawSurface3) *out=static_cast<IDirectDrawSurface3 *>(&version3);
         else if (id==IID_IDirectDrawSurface4) *out=static_cast<IDirectDrawSurface4 *>(&version4);
         else if (id==IID_IDirectDrawSurface7) *out=static_cast<IDirectDrawSurface7 *>(&version7);
+        else if (id==IID_IDirectDrawGammaControl) *out=static_cast<IDirectDrawGammaControl *>(&gamma);
         else {
             HRESULT hr=Object::QueryInterface(id,out);
             if (FAILED(hr) && (hr=oldInterface(id,out))!=E_NOINTERFACE) return hr;

@@ -4,7 +4,8 @@
 
 // Stage 1. One window and one submitting thread per process for now.
 static id<MTLLibrary> frameLibrary;
-static id<MTLRenderPipelineState> pipelines[4][LM_FORMAT_COUNT];
+static id<MTLRenderPipelineState> pipelines[5][LM_FORMAT_COUNT]; // By color keys, and the last ones with a brightness curve
+static struct { bool on; uint16_t ramp[3][256]; } curve; // Of a fullscreen program. Retained pictures do not have it.
 struct Upload {
     id<MTLBuffer> buffer;
     id<MTLCommandBuffer> last;
@@ -34,6 +35,12 @@ static bool createFrameLibrary() {
         }
         constant bool keyed [[function_constant(0)]];
         constant bool destKeyed [[function_constant(1)]];
+        constant bool curved [[function_constant(2)]];
+        float4 bend(float3 c, constant ushort *ramp) {
+            if (!curved) return float4(c,1);
+            uint3 i = uint3(round(c*255.0f));
+            return float4(float3(ramp[i.r],ramp[256+i.g],ramp[512+i.b])/65535.0f,1);
+        }
         void test_key(uint value, constant uint4 *params, float4 prior) {
             if (destKeyed) {
                 uint3 rgb = uint3(round(prior.rgb*255.0f));
@@ -50,38 +57,39 @@ static bool createFrameLibrary() {
         }
         fragment float4 indexedStretch(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
                                 device const uchar *indices [[buffer(0)]],
-                                       constant uint4 *params [[buffer(1)]], constant uchar4 *palette [[buffer(2)]]) {
+                                       constant uint4 *params [[buffer(1)]], constant uchar4 *palette [[buffer(2)]],
+                                constant ushort *ramp [[buffer(3),function_constant(curved)]]) {
             uchar i = indices[source_index(p,params)];
             test_key(i,params,destKeyed ? prior : float4(0));
-            return float4(float3(palette[i].rgb)/255.0f,1.0f);
+            return bend(float3(palette[i].rgb)/255.0f,ramp);
         }
         fragment float4 bgr24(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
                                 device const uchar *src [[buffer(0)]],
-                              constant uint4 *params [[buffer(1)]]) {
+                              constant uint4 *params [[buffer(1)]], constant ushort *ramp [[buffer(3),function_constant(curved)]]) {
             uint i = 3 * source_index(p,params);
             test_key(uint(src[i]) | uint(src[i+1])<<8 | uint(src[i+2])<<16,params,destKeyed ? prior : float4(0));
-            return float4(src[i+2],src[i+1],src[i],255) / 255.0f;
+            return bend(float3(src[i+2],src[i+1],src[i]) / 255.0f,ramp);
         }
         fragment float4 rgb555(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
                                 device const ushort *src [[buffer(0)]],
-                               constant uint4 *params [[buffer(1)]]) {
+                               constant uint4 *params [[buffer(1)]], constant ushort *ramp [[buffer(3),function_constant(curved)]]) {
             uint c = src[source_index(p,params)];
             test_key(c & 0xffffffu,params,destKeyed ? prior : float4(0));
-            return float4(float3((c >> 10) & 31, (c >> 5) & 31, c & 31) / 31.0f, 1.0f);
+            return bend(float3((c >> 10) & 31, (c >> 5) & 31, c & 31) / 31.0f,ramp);
         }
         fragment float4 rgb565(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
                                 device const ushort *src [[buffer(0)]],
-                               constant uint4 *params [[buffer(1)]]) {
+                               constant uint4 *params [[buffer(1)]], constant ushort *ramp [[buffer(3),function_constant(curved)]]) {
             uint c = src[source_index(p,params)];
             test_key(c & 0xffffffu,params,destKeyed ? prior : float4(0));
-            return float4(float3(c >> 11, (c >> 5) & 63, c & 31) / float3(31,63,31), 1.0f);
+            return bend(float3(c >> 11, (c >> 5) & 63, c & 31) / float3(31,63,31),ramp);
         }
         fragment float4 stretch(float4 p [[position]], float4 prior [[color(0),function_constant(destKeyed)]],
                                 device const uint *src [[buffer(0)]],
-                                constant uint4 *params [[buffer(1)]]) {
+                                constant uint4 *params [[buffer(1)]], constant ushort *ramp [[buffer(3),function_constant(curved)]]) {
             uint c = src[source_index(p,params)];
             test_key(c & 0xffffffu,params,destKeyed ? prior : float4(0));
-            return float4((c >> 16) & 255, (c >> 8) & 255, c & 255, 255) / 255.0f;
+            return bend(float3((c >> 16) & 255, (c >> 8) & 255, c & 255) / 255.0f,ramp);
         }
     )msl";
     NSError *error = nil;
@@ -91,8 +99,9 @@ static bool createFrameLibrary() {
 }
 
 // Only create pipelines for formats the application actually presents.
-static id<MTLRenderPipelineState> pipelineFor(uint32_t format,uint32_t flags) {
+static id<MTLRenderPipelineState> pipelineFor(uint32_t format,uint32_t flags,bool curved) {
     bool keyed=flags & LM_SOURCE_KEY, destKeyed=flags & LM_DEST_KEY;
+    if (curved) flags = 4; // Whole pictures have no keys
     if (pipelines[flags][format]) return pipelines[flags][format];
     static NSString *const names[] = {@"stretch",@"indexedStretch",@"rgb555",@"rgb565",@"bgr24"};
     static_assert(sizeof(names)/sizeof(names[0])==LM_FORMAT_COUNT);
@@ -102,6 +111,7 @@ static id<MTLRenderPipelineState> pipelineFor(uint32_t format,uint32_t flags) {
     auto values = [MTLFunctionConstantValues new];
     [values setConstantValue:&keyed type:MTLDataTypeBool atIndex:0];
     [values setConstantValue:&destKeyed type:MTLDataTypeBool atIndex:1];
+    [values setConstantValue:&curved type:MTLDataTypeBool atIndex:2];
     desc.fragmentFunction = [frameLibrary newFunctionWithName:names[format] constantValues:values error:&error];
     if (!desc.fragmentFunction) { NSLog(@"LegacyMetal %@",error); return nil; }
     desc.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
@@ -127,8 +137,8 @@ static Box targetBox(const Frame &f) {
 }
 
 static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> buffer,
-                 const Frame &f, const uint8_t *palette, MTLLoadAction load) {
-    auto pipeline = pipelineFor(f.format,f.keys.flags);
+                 const Frame &f, const uint8_t *palette, MTLLoadAction load, bool curved=false) {
+    auto pipeline = pipelineFor(f.format,f.keys.flags,curved);
     if (!pipeline) return false;
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     auto color = pass.colorAttachments[0];
@@ -154,6 +164,7 @@ static bool draw(id<MTLCommandBuffer> cmd, id<MTLTexture> target, id<MTLBuffer> 
     // Metal copies inline bytes at encode time. Palette updates never overwrite in-flight indices.
     if (indexed) [encoder setFragmentBytes:palette length:LM_PALETTE_BYTES atIndex:2];
     [encoder setFragmentBytes:sizes length:sizeof sizes atIndex:1];
+    if (curved) [encoder setFragmentBytes:curve.ramp length:sizeof curve.ramp atIndex:3];
     [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [encoder endEncoding];
     return true;
@@ -306,7 +317,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     packed.src_width=src.width;
     packed.src_height=src.height;
     if (!draw(cmd,renderTarget,slot.buffer,packed,palette,patch ? MTLLoadActionLoad :
-              letterboxed(*f) ? MTLLoadActionClear : MTLLoadActionDontCare))
+              letterboxed(*f) ? MTLLoadActionClear : MTLLoadActionDontCare,!patch && curve.on))
         return false;
     if (patch && !transfer(cmd,renderTarget,target)) return false;
 
@@ -367,6 +378,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
             fprintf(stderr,"picture %ux%u at %u,%u in %ux%u\n",box.width,box.height,box.x,box.y,f->width,f->height);
         }
     }
+    std::vector<uint32_t> plain(f->width*f->height); // Without the curve, as later partial draws find it
     unsigned stepX=(src.width<<16)/box.width, stepY=(src.height<<16)/box.height;
     for (unsigned y=0;y<f->height;y++) {
         for (unsigned x=0;x<f->width;x++) {
@@ -402,6 +414,14 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
                     if (dest<f->keys.destLow || dest>f->keys.destHigh) expected=background;
                 }
             }
+            plain[y*f->width+x] = expected;
+            if (!patch && curve.on && x>=box.x && x-box.x<box.width && y>=box.y && y-box.y<box.height) {
+                // Worked out on its own, with one step for rounding
+                const uint32_t got = actual[y*stride+x];
+                bool near = true;
+                for (int i=0;i<3;i++) near &= abs(int(got>>(16-8*i)&255)-int((curve.ramp[i][expected>>(16-8*i)&255]*255u+32767)/65535))<=1;
+                if (near) expected = got;
+            }
             if (actual[y*stride+x]!=expected) {
                 fprintf(stderr,"Mismatched pixel %u,%u: %08x expected %08x\n",x,y,actual[y*stride+x],expected);
                 return false;
@@ -410,9 +430,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     }
     refWidth=f->width;
     refHeight=f->height;
-    reference.resize(refWidth*refHeight);
-    for (unsigned y=0;y<refHeight;y++)
-        memcpy(reference.data()+y*refWidth,actual+y*stride,refWidth*4);
+    reference.swap(plain);
     fprintf(stderr,"%s %.6f %ux%u exact=%u first=%08x upload=%u\n",
             !drawable?"offscreen":patch?"updated":"presented",
             time,f->width,f->height,f->width*f->height,actual[patch ? 0 : box.y*stride+box.x],uploaded+(indexed ? LM_PALETTE_BYTES : 0));
@@ -443,6 +461,11 @@ static bool submitFrame(Frame *f) {
         if (view) applyShape();
         return true;
     }
+    if (f->op == LM_GAMMA) {
+        curve.on = f->src_width;
+        memcpy(curve.ramp,f+1,sizeof curve.ramp);
+        return true;
+    }
     if (f->op == LM_RESET_PRIMARY) {
         // In-flight commands retain their resources. The next primary starts
         // with no readable history, but can reuse this window's view and queue.
@@ -465,6 +488,7 @@ static bool submitFrame(Frame *f) {
         closeView();
         shape.clear();
         shapeChanged = false;
+        curve.on = false;
         for (auto &group : pipelines) for (auto &pipeline : group) pipeline = nil;
         frameLibrary = nil;
         queue = nil;
