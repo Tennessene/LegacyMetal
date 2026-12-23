@@ -1,7 +1,8 @@
 Brightness curve of DirectDraw and defaults of Direct3D 3, schnitzel, December 23, 2026
-schnitzel 6 times PASS probe, 0 times the curve
-schnitzel-offscreen 3 times PASS probe, 0 times the curve
-schnitzel-d3dold 2 times PASS probe, 0 times the curve
-schnitzel-d3dold-offscreen 2 times PASS probe, 0 times the curve
-schnitzel-d3d7 2 times PASS probe, 0 times the curve
-schnitzel-d3d7-offscreen 2 times PASS probe, 0 times the curve
+schnitzel 6 times PASS probe
+schnitzel-offscreen 3 times PASS probe
+schnitzel-d3dold 2 times PASS probe
+schnitzel-d3dold-offscreen 2 times PASS probe
+schnitzel-d3d7 2 times PASS probe
+schnitzel-d3d7-offscreen 2 times PASS probe
+The DirectDraw suites fail unless every DirectDraw probe also passes 'brightness curve in 32 and 16 bits' and shows its colors, see tools/crossover.sh.
