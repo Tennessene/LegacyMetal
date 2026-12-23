@@ -583,6 +583,16 @@ static int two_devices(IDirect3D9 *d3d,IDirect3DDevice9 *dev) {
     IDirect3DDevice9 *second;
     IDirect3DSurface9 *back;
     D3DPRESENT_PARAMETERS p=windowed(0,0);
+    DWORD tested;
+    // The depth test is on from the start when the device brings a depth buffer, and off without one.
+    for (int i=0;i<2;i++) {
+        p.EnableAutoDepthStencil=i;
+        p.AutoDepthStencilFormat=D3DFMT_D24S8;
+        HR(IDirect3D9_CreateDevice(d3d,0,D3DDEVTYPE_HAL,other,D3DCREATE_HARDWARE_VERTEXPROCESSING,&p,&second));
+        HR(IDirect3DDevice9_GetRenderState(second,D3DRS_ZENABLE,&tested));
+        CHECK(tested==(DWORD)i && IDirect3DDevice9_Release(second)==0);
+    }
+    p=windowed(0,0);
     HR(IDirect3DDevice9_Clear(dev,0,NULL,D3DCLEAR_TARGET,0xff13579b,1,0));
     HR(IDirect3D9_CreateDevice(d3d,0,D3DDEVTYPE_HAL,other,D3DCREATE_SOFTWARE_VERTEXPROCESSING,&p,&second));
     CHECK(processor_shaders(second,dev) && shown(second,0xff900000,2));

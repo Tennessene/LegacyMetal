@@ -1,0 +1,21 @@
+Direct3D 8 probe, hidden, crossover, December 22, 2026, x86 then x64
+caps vs fffe0101 ps ffff0104 constants 256 raster 00336190
+PASS adapter, modes and capabilities
+PASS objects and references
+PASS vertices, indices, textures and bias
+PASS shaders by number
+PASS copies of parts
+smallest point 00000000
+PASS state blocks by number
+PASS vertices, indices, textures and bias
+PASS probe presents=2
+caps vs fffe0101 ps ffff0104 constants 256 raster 00336190
+PASS adapter, modes and capabilities
+PASS objects and references
+PASS vertices, indices, textures and bias
+PASS shaders by number
+PASS copies of parts
+smallest point 00000000
+PASS state blocks by number
+PASS vertices, indices, textures and bias
+PASS probe presents=2

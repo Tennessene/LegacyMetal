@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 64 drove TrackMania Nations Forever through a solo race. It matches CrossOver's own Direct3D 9 after four fixes to what LegacyMetal reports about itself, and counts as the fixed-function game. Pixel counts no longer split the work of a picture. Schnitzel's choice of LegacyMetal is open.",
+  "session": "Session 64 drove TrackMania Nations Forever through a race that matches CrossOver's own Direct3D 9, and checked Halo again. Both games of Stage 2 run. Stage 3 has begun: a first d3d8.dll passes its probe on the three engines and agrees with Wine's own. It has no game yet.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T01:22:49+00:00"
+      "recorded": "2026-12-23T01:34:40+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T01:21:54+00:00"
+      "recorded": "2026-12-23T01:34:45+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T01:21:54+00:00"
+      "recorded": "2026-12-23T01:34:45+00:00"
     },
     "control": {
       "status": "pass",
@@ -84,15 +84,27 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T00:49:58+00:00"
+      "recorded": "2026-12-23T01:34:30+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T00:50:40+00:00"
+      "recorded": "2026-12-23T01:34:33+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T00:50:04+00:00"
+      "recorded": "2026-12-23T01:34:36+00:00"
+    },
+    "stock-d3d8-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T01:32:38+00:00"
+    },
+    "crossover-d3d8-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T01:32:44+00:00"
+    },
+    "schnitzel-d3d8-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T01:33:18+00:00"
     }
   },
   "milestones": [
@@ -1029,43 +1041,53 @@
       "tasks": [
         {
           "name": "d3d8.dll exports",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/crossover.log",
+          "check": "crossover-d3d8-offscreen"
         },
         {
           "name": "Shader handles",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/crossover.log",
+          "check": "crossover-d3d8-offscreen"
         },
         {
           "name": "Vertex declarations",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Texture stages",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Streams",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/crossover.log",
+          "check": "crossover-d3d8-offscreen"
         },
         {
           "name": "CopyRects",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/crossover.log",
+          "check": "crossover-d3d8-offscreen"
         },
         {
           "name": "State blocks",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/crossover.log",
+          "check": "crossover-d3d8-offscreen"
         },
         {
           "name": "Reset",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "x86 fixed-function reference scene without project d3d9.dll",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "x86 shader 1.x reference scene without project d3d9.dll",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Run a D3D8 game",

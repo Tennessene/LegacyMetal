@@ -1509,6 +1509,8 @@ HRESULT WINAPI Direct3D::CreateDevice(UINT adapter,D3DDEVTYPE type,HWND focus,DW
     Device *made=flags & D3DCREATE_MULTITHREADED ? new(std::nothrow) Direct3DDevice9ExGuard<Device>(this,how) : new(std::nothrow) Device(this,how);
     if (!made) return E_OUTOFMEMORY;
     HRESULT hr=made->host.open() ? made->start(p) : D3DERR_NOTAVAILABLE;
+    // A depth buffer that comes with the device is used from the start.
+    if (SUCCEEDED(hr)) made->states[D3DRS_ZENABLE]=made->depth ? D3DZB_TRUE : D3DZB_FALSE;
     if (FAILED(hr)) made->Release();
     else *out=made;
     return hr;

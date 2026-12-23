@@ -567,6 +567,17 @@ Left out, with the reason:
 | Displacement maps, D3DRS_ADAPTIVETESS_Y | Optional, not reported as available |
 | VCACHE and the developer queries | Optional. Cards answer that they are not available, and so does LegacyMetal |
 
+## Direct3D 8, the first part
+
+d3d8.dll holds the project's Direct3D core and adds the older interface on top. It loads no d3d9.dll. The probe passes hidden on [CrossOver](logs/d3d8/crossover.log), [stock Wine 11.23](logs/d3d8/stock.log) and [Schnitzel's engine](logs/d3d8/schnitzel.log), on x86 and x64. CrossOver's own d3d8.dll gives [the same results](logs/d3d8/control.log) in every check that both take.
+
+- Checked are the device, modes and capabilities, objects and their references, fixed-function squares with textures, indices with a base, depth bias, a vertex and a pixel shader by number, constants inside a vertex layout, two streams, copies of parts between memory, targets and textures, state blocks, and a reset in a window.
+- One step of the old depth bias is one part in 65536 here. Only its direction was compared, not its size.
+- Written but not checked: cube and volume textures, lights, patches, palettes, several samples, fullscreen, more windows, cursors, gamma, several threads and shaders of models 1.2 to 1.4.
+- Not built: tessellated normals and dashed lines, which are logged, and GetInfo, which answers that there is nothing.
+- No game and no visible run yet, and it is not part of the component folder.
+- The probe found a fault in Direct3D 9. A new device with its own depth buffer started with the depth test off, and only a Reset turned it on. Halo and TrackMania set it themselves. It is fixed and checked in both probes.
+
 ## Halo: Combat Evolved
 
 The first real Direct3D 9 game. On December 22, 2026 it started on CrossOver with LegacyMetal at the first try, in a window of 800x600. The owner played into the first mission and reported that it works pretty well.

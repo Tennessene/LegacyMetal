@@ -9,7 +9,8 @@
 - The final build was seen in a race and matches CrossOver's picture. TrackMania counts as the fixed-function game.
 - Its speed did not improve with low power mode off. The battery was nearly empty, so measure again.
 - A restart emptied /private/tmp and with it every game folder, including the owner's Halo. TrackMania and Halo are set up again in a folder that a restart does not empty.
-- Next, Direct3D 8. Open in Stage 2 are the glare at TrackMania's highest level and the choice of LegacyMetal in Schnitzel.
+- Stage 3 has begun. The [first part of Direct3D 8](compatibility.md#direct3d-8-the-first-part) passes its probe hidden on the three engines and agrees with CrossOver's own. It also uncovered a wrong starting state in Direct3D 9, now fixed. The Direct3D 9 suites passed again hidden. Halo and TrackMania were not rerun after that fix.
+- Next, the unchecked parts of Direct3D 8, a visible run, and a game for it. Open in Stage 2 are the glare at TrackMania's highest level and the choice of LegacyMetal in Schnitzel.
 
 # Session 63
 
