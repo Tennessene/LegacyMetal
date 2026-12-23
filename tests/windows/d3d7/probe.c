@@ -527,6 +527,15 @@ static int fullscreen(void) {
     return 1;
 }
 #include "more.h"
+static int on_window(Surf *primary,int x,int y,DWORD wanted) {
+    DDSURFACEDESC2 d={.dwSize=sizeof d};
+    RECT r={x,y,x+1,y+1};
+    HR(IDirectDrawSurface7_Lock(primary,&r,&d,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    const DWORD got=*(DWORD *)d.lpSurface&0xffffff;
+    HR(IDirectDrawSurface7_Unlock(primary,&r));
+    if (got!=wanted) printf("the window shows %06lx at %d,%d not %06lx\n",got,x,y,wanted);
+    return got==wanted;
+}
 static int run(void) {
     WNDCLASSA wc={.lpfnWndProc=DefWindowProcA,.hInstance=GetModuleHandleA(NULL),.lpszClassName="LegacyMetal7"};
     char path[MAX_PATH], exe[MAX_PATH];
@@ -562,6 +571,25 @@ static int run(void) {
         CHECK(square((float)i,8,(float)i+16,40,0.5f,0xffffa000));
         HR(IDirect3DDevice7_EndScene(dev));
         HR(IDirectDrawSurface7_Blt(primary,&r,target,NULL,DDBLT_WAIT,NULL));
+        // What the window shows, twice from the card and once after a change by the processor
+        if (project && i%10<3) {
+            if (i%10==2) {
+                DDBLTFX fx={.dwSize=sizeof fx,.dwFillColor=0x0000ff};
+                RECT corner={0,0,8,4};
+                HR(IDirectDrawSurface7_Blt(target,&corner,NULL,NULL,DDBLT_COLORFILL|DDBLT_WAIT,&fx));
+                HR(IDirectDrawSurface7_Blt(primary,&r,target,NULL,DDBLT_WAIT,NULL));
+            }
+            const int w=r.right-r.left, h=r.bottom-r.top;
+            CHECK(on_window(primary,r.left+(i+8)*w/W,r.top+20*h/H,0xffa000) && on_window(primary,r.left+60*w/W,r.top+44*h/H,0x203040));
+            CHECK(on_window(primary,r.left+2*w/W,r.top+2*h/H,i%10==2 ? 0x0000ff : 0x203040));
+            // A part and a mirrored picture on top
+            RECT part={r.left+w/2,r.top,r.right,r.top+h/2}, from={0,0,W/2,H/2};
+            HR(IDirectDrawSurface7_Blt(primary,&part,target,&from,DDBLT_WAIT,NULL));
+            CHECK(on_window(primary,r.left+w/2+(i+4)*w/W,r.top+20*h/H,i+4<W/2 ? 0xffa000 : 0x203040));
+            DDBLTFX fx={.dwSize=sizeof fx,.dwDDFX=DDBLTFX_MIRRORLEFTRIGHT};
+            HR(IDirectDrawSurface7_Blt(primary,&r,target,NULL,DDBLT_DDFX|DDBLT_WAIT,&fx));
+            CHECK(on_window(primary,r.left+(W-1-i-8)*w/W+1,r.top+20*h/H,0xffa000));
+        }
         if (!hidden) Sleep(16);
         MSG m;
         while (PeekMessageA(&m,NULL,0,0,PM_REMOVE)) DispatchMessageA(&m);

@@ -593,7 +593,7 @@ ddraw.dll holds the project's Direct3D core now and adds Direct3D 7 on top, with
 
 - Checked are devices and formats, starting values, states and their blocks, clears, depth, blending, alpha test, indices, vertex buffers, gathered vertices, textures in five formats and with a palette, mip levels, light, fog by distance, spheres in the view, vertices worked out in advance, drawing into a texture, two devices at once, pictures in a window, and fullscreen with flips.
 - DirectDraw keeps every surface in ordinary memory. One that Direct3D uses also has a twin on the graphics card, and only one of them is newer at a time. The probe draws in turns with Direct3D, fills, copies and GDI on one surface.
-- Every picture is fetched back from the graphics card before DirectDraw shows it. That is correct but not the fastest way.
+- A drawn picture goes to the display without a detour through memory. The graphics card copies it into the buffer that DirectDraw's own pictures use, so scaling, partial copies on top and reading the display work as before. It is still fetched when the program locks it, and before a partial, mirrored or keyed copy to the display. [Measured](logs/early-present.log), this saves 1 to 2.7 ms for each picture in the three games.
 - The window of a fullscreen game covers the desktop here, whatever mode it chose. A game that takes its size from the window gets views and positions scaled to its picture, which then fills the window.
 - Differences from CrossOver's own: a texture in use counts one more reference, TEXTUREPERSPECTIVE starts switched on as documented, and textures with a palette show their colors, which CrossOver's own did not in this test.
 - DirectDraw reports 3D now. The older versions are in the [next section](#direct3d-1-to-3-the-first-part).
@@ -626,7 +626,7 @@ A free 3D game by Sascha Hlusiak from 2003, made with the DirectX 7 SDK. It is t
 - The game shows about 200 frames per second in a window and about 120 on CrossOver's own. That one was recording every call then, so the two numbers are not a comparison.
 - It is version ct.zip from the [author's page](https://www.saschahlusiak.de/chicken-tournament/), SHA-256 db7e728167e694e6fea3fa9858f457ec2c4d076c25cc67225f0a976603eeb240.
 - It [starts again with Direct3D 1 to 3 in the same file](logs/chicken/session-71.log), in a window and in fullscreen, up to the first seconds of play. Loading took 35 to 75 seconds this time, most of it at the step Music. CrossOver's own ddraw.dll waited there as well, in the one run made with it, in a window. Why it was faster before is not known.
-- It plays in a window on [stock Wine 11.23](logs/early-games-stock.log) and [Schnitzel's engine](logs/early-games-schnitzel.log). Stock Wine shows about 400 frames per second. Schnitzel's engine showed 12 to 60 in two runs, and with its own ddraw.dll 116, then 70, then 31 in one run. The world is random, so these numbers do not compare the two. Why that engine is slow in this game is not known.
+- It plays in a window on [stock Wine 11.23](logs/early-games-stock.log) and [Schnitzel's engine](logs/early-games-schnitzel.log). Stock Wine shows 600 to 770 frames per second. Schnitzel's engine shows [2 to 50 with music and 744 to 1120 without](logs/early-present.log), so the music of that engine slows the game, not the drawing. CrossOver shows 480 to 930 without music, and loading the music takes it more than a minute.
 - Not checked yet are longer play, the harvester and weapons, other resolutions, sound and losing the foreground.
 
 ## Monster Truck Madness trial

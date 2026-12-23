@@ -144,6 +144,7 @@ static int handle(void *arg) {
             Frame *frame = (Frame *)arg;
             if (!valid_frame(frame)) return -5;
             std::lock_guard<std::mutex> hold(gate);
+            if (frame->op==LM_PICTURE && !capturePicture(frame)) return -5;
             return keepForLater(frame) || submitFrame(frame) ? 0 : -5;
         }
         if (arg && *(uint32_t *)arg == LM_GPU_VERSION) {

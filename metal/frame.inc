@@ -18,6 +18,10 @@ struct Upload {
     }
 };
 static Upload uploads[3];
+// Pictures that Direct3D drew. The graphics card copies them here, in the layout of an upload, and nobody waits.
+// A frame with one of them has this bit and its number in place of the offset.
+static Upload pictures[3];
+enum : uint32_t { CAPTURED=1u<<31 };
 static unsigned uploaded; // Pixel bytes copied by the latest draw
 static unsigned cursor;
 
@@ -247,8 +251,9 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     const bool patch = f->op==LM_PATCH;
     Box src = patch ? f->source : Box{0,0,f->src_width,f->src_height};
     const bool indexed = f->format==LM_INDEX8;
-    unsigned bpp = pixel_bytes(f->format);
-    auto pixels = (const uint8_t *)f + f->offset + src.y*f->pitch + src.x*bpp;
+    unsigned bpp = pixel_bytes(f->format), pitch = f->pitch;
+    Upload *captured = f->offset&CAPTURED ? &pictures[f->offset&~CAPTURED] : nullptr;
+    auto pixels = captured ? nullptr : (const uint8_t *)f + f->offset + src.y*pitch + src.x*bpp;
     auto palette = indexed ? (const uint8_t *)f + f->size - LM_PALETTE_BYTES : nullptr;
     unsigned rowBytes = src.width*bpp, length = rowBytes*src.height;
     // An immutable upload can be read repeatedly on the same queue. Only writers wait.
@@ -257,7 +262,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     auto retained = [&](uint32_t lo,uint32_t hi) {
         return sameLayout && (lo || hi) && lo==lastLayout.stampLo && hi==lastLayout.stampHi;
     };
-    bool reuse = retained(f->stampLo,f->stampHi);
+    bool reuse = captured || retained(f->stampLo,f->stampHi);
     unsigned first = 0, last = length;
     if (!reuse && retained(f->baseLo,f->baseHi)) {
         // One contiguous run keeps the update to a single copy command. Metal
@@ -271,7 +276,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
     // Bounded updates leave the retained upload in place while the cursor moves on.
     if (!reuse && lastFull==&uploads[cursor]) cursor = (cursor+1)%3;
     auto &fresh = uploads[cursor];
-    auto &slot = reuse || bounded ? *lastFull : fresh;
+    auto &slot = captured ? *captured : reuse || bounded ? *lastFull : fresh;
     if (!reuse) {
         unsigned bytes = (last-first+3) & ~3u;
         if (!fresh.finish()) {
@@ -282,7 +287,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         if (fresh.buffer.length < bytes)
             fresh.buffer = [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
         if (!fresh.buffer) return false;
-        packRows((uint8_t *)fresh.buffer.contents,pixels,f->pitch,rowBytes,first,last);
+        packRows((uint8_t *)fresh.buffer.contents,pixels,pitch,rowBytes,first,last);
     }
     uploaded = reuse ? 0 : last-first;
     auto cmd = [queue commandBuffer];
@@ -351,6 +356,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
         return false;
     }
     submitted();
+    if (captured) { pixels = (const uint8_t *)slot.buffer.contents; pitch = rowBytes; }
     auto actual = (const uint32_t *)result.contents;
     // Verification only. Compare the complete drawable, including untouched pixels.
     Box box = targetBox(*f);
@@ -369,7 +375,7 @@ static bool encodeFrame(Frame *f, id<MTLTexture> target, id<CAMetalDrawable> dra
             if (x>=box.x && x-box.x<box.width && y>=box.y && y-box.y<box.height) {
                 unsigned u=patch ? ((x-box.x)*stepX)>>16 : (x-box.x)*src.width/box.width;
                 unsigned v=patch ? ((y-box.y)*stepY)>>16 : (y-box.y)*src.height/box.height;
-                auto row = pixels+v*f->pitch;
+                auto row = pixels+v*pitch;
                 uint32_t background=expected;
                 if (indexed) {
                     auto rgb = palette+4*row[u];
@@ -448,9 +454,9 @@ static bool submitFrame(Frame *f) {
     }
     if (f->op == LM_DETACH) {
         bool ok = true;
-        for (auto &slot : uploads) {
-            ok &= slot.finish();
-            slot.buffer = nil;
+        for (auto group : {uploads,pictures}) for (int i=0;i<3;i++) {
+            ok &= group[i].finish();
+            group[i].buffer = nil;
         }
         lastFull = nullptr;
         history = nil;
@@ -469,8 +475,9 @@ static bool submitFrame(Frame *f) {
         return ok;
     }
     if (!frameLibrary) {
-        device = MTLCreateSystemDefaultDevice();
-        queue = [device newCommandQueue];
+        // Direct3D may have made them. Both sides need the same queue, so that the order of their work is kept.
+        if (!device) device = MTLCreateSystemDefaultDevice();
+        if (!queue) queue = [device newCommandQueue];
         if (!queue || !createFrameLibrary()) return false;
         fprintf(stderr,"LegacyMetal %s host=%s verify=%u\n",device.name.UTF8String,
 #ifdef __x86_64__

@@ -1558,6 +1558,11 @@ bool corePut(void *surface,const void *bits,LONG pitch) {
     uploadPixels(s->device->host,s->id,s->level,s->format,boxOf(s->bounds()),static_cast<const BYTE *>(bits),pitch);
     return true;
 }
+// Sends everything drawn so far and names the texture that has it, or gives zero.
+DWORD coreShown(void *surface) {
+    auto s=static_cast<Surface *>(static_cast<IDirect3DSurface9 *>(surface));
+    return !s->level && s->device->host.flush() ? s->id : 0;
+}
 bool coreGet(void *surface,void *bits,LONG pitch) {
     auto s=static_cast<Surface *>(static_cast<IDirect3DSurface9 *>(surface));
     return s->device->host.read(s->id,s->level,s->format->gpu,boxOf(s->bounds()),static_cast<BYTE *>(bits),pitch);

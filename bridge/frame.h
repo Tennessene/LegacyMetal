@@ -9,7 +9,8 @@
 // LM_SHAPE carries src_width boxes, the parts of the client where the picture is visible.
 // None means all of it.
 // LM_READ returns the requested client box in tightly packed rows.
-enum { LM_FRAME_VERSION=9, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_SHAPE=7, LM_MAX_SHAPE=256, LM_MAX_DIM=4096 };
+// LM_PICTURE is LM_BLIT without pixels. The offset names a texture of Direct3D instead, which has them.
+enum { LM_FRAME_VERSION=10, LM_BLIT=1, LM_DETACH=2, LM_PATCH=3, LM_READ=4, LM_RESET_PRIMARY=5, LM_SUSPEND_VIEW=6, LM_SHAPE=7, LM_PICTURE=8, LM_MAX_SHAPE=256, LM_MAX_DIM=4096 };
 enum { LM_XRGB32=0, LM_INDEX8=1, LM_RGB555=2, LM_RGB565=3, LM_BGR24=4, LM_FORMAT_COUNT=5, LM_PALETTE_BYTES=1024 };
 typedef struct {
     uint32_t x, y, width, height;
@@ -107,12 +108,16 @@ static inline int valid_frame(const Frame *f) {
         for (uint32_t i=0;i<f->src_width;i++) if (!inside_box(boxes[i],f->width,f->height)) return 0;
         return 1;
     }
+    const int whole = !(f->dest.x | f->dest.y | f->dest.width | f->dest.height);
     if (!f->width || !f->height || !f->src_width || !f->src_height ||
         f->width>LM_MAX_DIM || f->height>LM_MAX_DIM ||
-        f->src_width>LM_MAX_DIM || f->src_height>LM_MAX_DIM ||
+        f->src_width>LM_MAX_DIM || f->src_height>LM_MAX_DIM) return 0;
+    if (f->op==LM_PICTURE)
+        return (f->format==LM_XRGB32 || f->format==LM_RGB555 || f->format==LM_RGB565) && f->size==sizeof(Frame) && f->offset && !(f->offset>>31) &&
+               !(f->stampLo | f->stampHi | f->baseLo | f->baseHi) && (whole || inside_box(f->dest,f->width,f->height));
+    if (
         f->offset!=sizeof(Frame) || f->pitch!=row_pitch(f->format,f->src_width) ||
         f->size!=f->offset+f->pitch*f->src_height+(indexed ? LM_PALETTE_BYTES : 0)) return 0;
-    const int whole = !(f->dest.x | f->dest.y | f->dest.width | f->dest.height);
     if (f->op==LM_BLIT)
         return (whole || inside_box(f->dest,f->width,f->height)) && (!(f->baseLo || f->baseHi) ||
                ((f->stampLo || f->stampHi) && inside_box(f->dirty,f->src_width,f->src_height)));

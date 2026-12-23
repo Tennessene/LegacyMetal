@@ -500,6 +500,37 @@ static bool gpuPresent(const GpuPresent &p, uint32_t hwnd, bool verify) {
 #endif
 }
 
+// Copies a drawn picture into a buffer that the frames of DirectDraw can use like an upload.
+static bool capturePicture(Frame *f) {
+    auto source = gpuTexture(f->offset);
+    const unsigned bytes = pixel_bytes(f->format), row = f->src_width*bytes, length = (row*f->src_height+3)&~3u;
+    const bool wide = source.pixelFormat==MTLPixelFormatBGRA8Unorm;
+    if (!source || source.sampleCount>1 || source.width!=f->src_width || source.height!=f->src_height || wide!=(bytes==4) || !startWork()) return false;
+    // One can be on the display, and one can wait for its turn.
+    const uint32_t busy = waiting.empty() ? 0 : ((const Frame *)waiting.data())->offset;
+    unsigned free = 0;
+    while (free<2 && (lastFull==&pictures[free] || busy==(CAPTURED|free))) free++;
+    auto &slot = pictures[free];
+    if (slot.buffer.length<length) slot.buffer = [device newBufferWithLength:length options:MTLResourceStorageModeShared];
+    endPass();
+    auto blit = slot.buffer ? [work blitCommandEncoder] : nil;
+    if (!blit) return false;
+    [blit copyFromTexture:source sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0) sourceSize:MTLSizeMake(f->src_width,f->src_height,1)
+                 toBuffer:slot.buffer destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:row*f->src_height];
+    [blit endEncoding];
+    slot.last = work;
+#if defined(LM_NATIVE) || defined(LM_OFFSCREEN_TEST)
+    [work commit];
+    work = nil;
+    if (!startWork()) return false;
+#else
+    if (!endPicture()) return false;
+#endif
+    f->op = LM_BLIT;
+    f->offset = CAPTURED|free;
+    return true;
+}
+
 static bool runBatch(GpuBatch *batch) {
     // Asking for a count alone leaves the work of the picture together. Games ask a hundred times for one picture.
     auto question = reinterpret_cast<GpuCounted *>(batch+1);

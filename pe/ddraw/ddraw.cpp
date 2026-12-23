@@ -30,6 +30,7 @@ extern bool linePatterns;
 bool corePut(void *surface,const void *bits,LONG pitch);
 bool coreGet(void *surface,void *bits,LONG pitch);
 void coreStretch(void *device,float x,float y);
+DWORD coreShown(void *surface);
 void coreOld(void *device,DWORD keys,bool lights,const DWORD *stipple,bool stippledAlpha);
 bool coreFillDepth(void *surface,const RECT &area,float depth,DWORD stencil,DWORD flags);
 
@@ -1383,7 +1384,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (source->draw != draw || !source->pixels->frame) return DDERR_INVALIDPARAMS;
         if (source->surfaceLost()) return DDERR_SURFACELOST;
         if (busy() || source->busy()) return DDERR_SURFACEBUSY;
-        source->pixels->pull();
+        if (pixels->frame || !source->pixels->ahead) source->pixels->pull(); // The display can take it from the graphics card.
         // Only copies between surfaces with storage know these formats.
         if (source->pixels->special && !pixels->frame) REJECT("texture format on the display",source->pixels->special);
         *out = source;
@@ -1447,6 +1448,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
                     Surface *original;
                     HRESULT hr=validateSource(src,&original);
                     if (FAILED(hr)) return hr;
+                    original->pixels->pull();
                     IDirectDrawSurface *flipped=nullptr;
                     hr=original->mirrored(rect ? *rect : original->bounds(),fx->dwDDFX,&flipped);
                     if (FAILED(hr)) return hr;
@@ -1504,6 +1506,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             Surface *source;
             HRESULT hr=validateSource(src,&source);
             if (FAILED(hr)) return hr;
+            source->pixels->pull();
             DDSURFACEDESC d{};
             d.dwSize=sizeof d;
             d.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_PIXELFORMAT;
@@ -1804,20 +1807,35 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (FAILED(hr)) return hr;
         }
         pending=false;
-        pixels->arrive();
         pixels->frame->keys={};
         pixels->frame->op=LM_BLIT;
         pixels->frame->paced=flip;
         // A picture made for the shape of the window fills it.
         pixels->frame->dest=draw->windowShaped ? Box{0,0,DWORD(client.right),DWORD(client.bottom)} :
             picture_box(draw->mode.width,draw->mode.height,client.right,client.bottom);
-        stamp(pixels->frame);
-        hr=submit(pixels->frame,client);
+        if (!showDrawn(client)) {
+            pixels->arrive();
+            stamp(pixels->frame);
+            hr=submit(pixels->frame,client);
+        }
         if (SUCCEEDED(hr)) {
             published=true;
             draw->fullscreen.confine(draw->mode.width,draw->mode.height);
         }
         return hr;
+    }
+    // A picture that Direct3D drew goes to the display without a detour through memory. The frame says where to.
+    bool showDrawn(const RECT &client) {
+        auto &p=*pixels;
+        if (!p.ahead || (indexed() && (!palette || p.shownVersion!=static_cast<Palette *>(palette)->version))) return false;
+        Frame f=*p.frame;
+        f.offset=coreShown(p.twin);
+        if (!f.offset) return false;
+        f.op=LM_PICTURE;
+        f.size=sizeof f;
+        if (p.converted()) f.format=LM_XRGB32;
+        f.stampLo=f.stampHi=f.baseLo=f.baseHi=0;
+        return SUCCEEDED(submit(&f,client));
     }
     HRESULT snapshotPalette() {
         if (!palette) return DDERR_NOPALETTEATTACHED;
@@ -1830,6 +1848,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         RECT whole=bounds();
         if (!dst) dst=&whole;
         if (IsRectEmpty(dst) || (crop && !src->contains(*crop))) return DDERR_INVALIDRECT;
+        // Many programs name the whole picture as a part.
+        const RECT all=src ? src->bounds() : RECT{};
+        if (crop && EqualRect(crop,&all)) crop=nullptr;
         RECT client, visible;
         HRESULT hr = clientBounds(client);
         if (FAILED(hr)) return hr;
@@ -1849,9 +1870,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (!key && !destKey && !crop && EqualRect(dst,&client)) {
             f->op = LM_BLIT;
             f->dest = {}; // An earlier partial draw may have left a box here.
-            if (src) stamp(f);
+            if (src && src->showDrawn(client)) return DD_OK;
+            if (src) { src->pixels->arrive(); stamp(f); }
             return submit(f,client);
         }
+        if (src) src->pixels->arrive();
         RECT from = crop ? *crop : (src ? src->bounds() : RECT{0,0,1,1});
         Axis x(dst->left,dst->right,visible.left,visible.right,from.right-from.left);
         Axis y(dst->top,dst->bottom,visible.top,visible.bottom,from.bottom-from.top);

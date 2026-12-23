@@ -1,0 +1,11 @@
+Session 71, December 23, 2026. Showing pictures of early Direct3D, before and after they stopped going through memory.
+Stock Wine 11.23, on battery. Before, 200 pictures at a time, with the time spent waiting for each one:
+Tomb Raider II      200 in 6667 ms, 2.70 ms each
+Monster Truck       200 in 1037 ms, 2.27 ms each
+Chicken Tournament  200 in 550 ms, 1.03 ms each
+After, pictures shown directly and pictures fetched in three seconds:
+Tomb Raider II      direct 91, fetched 0
+Monster Truck       direct 181, fetched 521 for the game's own locks
+Chicken Tournament  direct 1801 to 2331, fetched 0
+Chicken Tournament by its own counter: Schnitzel's engine with music 1.8 to 49, without music 744 and 1120.
+CrossOver without music 486 to 931. In the first session with this game it showed about 190 to 200.
