@@ -30,7 +30,7 @@ extern bool linePatterns;
 bool corePut(void *surface,const void *bits,LONG pitch);
 bool coreGet(void *surface,void *bits,LONG pitch);
 void coreStretch(void *device,float x,float y);
-void coreOld(void *device,DWORD keys,bool lights);
+void coreOld(void *device,DWORD keys,bool lights,const DWORD *stipple,bool stippledAlpha);
 bool coreFillDepth(void *surface,const RECT &area,float depth,DWORD stencil,DWORD flags);
 
 // As a Wine builtin this DLL reaches Metal through its own Unix library. As a native
@@ -690,6 +690,11 @@ struct SurfacePixels {
     DWORD sent=0; // The version that the twin holds
     bool ahead=false; // Drawn there and not fetched yet
     bool alpha=false; // The unused bits of the format are alpha
+    // What Direct3D draws on a surface with a palette becomes numbers of the colors that counted then.
+    std::unique_ptr<PALETTEENTRY[]> shown;
+    DWORD shownVersion=0;
+    bool converted() const { return !special && frame && (frame->format==LM_INDEX8 || frame->format==LM_BGR24); }
+    void fold(const DWORD *);
     bool keyed=false; // The twin has alpha in place of a color key
     // Textures that hold more than plain colors keep the number of their Direct3D format here. The frame stores
     // their bytes as pixels of the same size. With blocks, four by four pixels share so many bytes, and a row of
@@ -704,7 +709,9 @@ struct SurfacePixels {
     void arrive() {
         if (!ahead) return;
         ahead=false;
-        if (!coreGet(twin,frame+1,frame->pitch)) std::fprintf(stderr,"LegacyMetal could not fetch a picture\n");
+        std::vector<DWORD> wide(converted() ? size_t(frame->src_width)*frame->src_height : 0);
+        if (!(wide.empty() ? coreGet(twin,frame+1,frame->pitch) : coreGet(twin,wide.data(),LONG(frame->src_width*4)))) std::fprintf(stderr,"LegacyMetal could not fetch a picture\n");
+        else if (!wide.empty()) fold(wide.data());
         syncClient<true>();
     }
     void drawnOn() {
@@ -847,6 +854,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT loadTexture(Surface *);
     HRESULT oldInterface(REFIID,void **);
     bool keyWanted=false;
+    Palette *targetColors() const;
     bool hasKey() const { return desc.dwFlags & DDSD_CKSRCBLT; }
     bool flips() const { return desc.ddsCaps.dwCaps & DDSCAPS_FLIP; }
     bool isDepth() const { return desc.ddsCaps.dwCaps & DDSCAPS_ZBUFFER; }

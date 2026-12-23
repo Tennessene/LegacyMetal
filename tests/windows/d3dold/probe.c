@@ -549,6 +549,7 @@ static int third(void) {
     puts("PASS Direct3D 3, lights, stages and vertex buffers");
     return 1;
 }
+#include "more.h"
 static int run(void) {
     WNDCLASSA wc={.lpfnWndProc=DefWindowProcA,.hInstance=GetModuleHandleA(NULL),.lpszClassName="LegacyMetalOld"};
     char path[MAX_PATH], exe[MAX_PATH];
@@ -565,7 +566,7 @@ static int run(void) {
     if (!hidden) { ShowWindow(win,SW_SHOW); SetWindowPos(win,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE); SetForegroundWindow(win); Sleep(200); }
     HR(create(NULL,&dd,NULL));
     HR(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
-    CHECK(start() && first() && second() && third());
+    CHECK(start() && first() && second() && third() && patterns() && picks() && numbered());
     // Shown through DirectDraw
     IDirectDrawSurface *primary;
     IDirectDrawClipper *clip;

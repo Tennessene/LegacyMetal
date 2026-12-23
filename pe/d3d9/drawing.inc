@@ -848,6 +848,10 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
         memcpy(&c.light[i][0],&s[D3DTSS_BUMPENVLSCALE],4);
         memcpy(&c.light[i][1],&s[D3DTSS_BUMPENVLOFFSET],4);
     }
+    if ((stipple || stippledAlpha) && d.primitive>=D3DPT_TRIANGLELIST) {
+        d.fixed.borders|=(stipple ? GPU_STIPPLE : 0)|(stippledAlpha ? GPU_STIPPLE_ALPHA : 0);
+        if (stipple) d.fixed.flags|=GPU_LIGHTING_USED;
+    }
     if (d.vertexShader) for (auto &x : drawing.vertex->program.samplers) if (x.first<4) sampler(GPU_SAMPLERS+x.first);
     if (drawing.pixel) for (auto &x : drawing.pixel->program.samplers) sampler(x.first);
     else for (DWORD i=0;i<GPU_STAGES;i++) {
@@ -1014,6 +1018,7 @@ void Device::sendLighting(const GpuDraw &d) {
         n++;
     }
     for (DWORD i=0;i<GPU_ALL_SAMPLERS;i++) if (d.fixed.borders>>i&1) colorOf(drawing.samplers[i][D3DSAMP_BORDERCOLOR],l.borders[i]);
+    if (d.fixed.borders & GPU_STIPPLE) memcpy(l.stipple,stipple,sizeof l.stipple);
     l.head={GPU_LIGHTING,sizeof l};
     if (lightingSent && !memcmp(&l,&sent,sizeof l)) return;
     lightingSent=true;

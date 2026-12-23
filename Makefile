@@ -52,7 +52,7 @@ build/%/probe8.exe: tests/windows/d3d8/probe.c tests/windows/d3d8/more.h
 build/%/probe7.exe: tests/windows/d3d7/probe.c tests/windows/d3d7/more.h
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
-build/%/probeold.exe: tests/windows/d3dold/probe.c
+build/%/probeold.exe: tests/windows/d3dold/probe.c tests/windows/d3dold/more.h
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
 build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h tests/windows/d3d9/depth.h tests/windows/d3d9/solid.h tests/windows/d3d9/light.h tests/windows/d3d9/more.h tests/windows/d3d9/shadow.h tests/windows/d3d9/ex.h tests/windows/d3d9/rest.h tests/windows/d3d9/vertices.h tests/windows/d3d9/rare.h tests/windows/d3d9/keep.h tests/windows/d3d9/curves.h

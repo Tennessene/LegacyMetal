@@ -39,6 +39,8 @@ void describeOld(REFGUID id,D3DDEVICEDESC *card,D3DDEVICEDESC *memory) {
     o.dpcLineCaps=d.dpcLineCaps;
     o.dpcTriCaps=d.dpcTriCaps;
     for (auto p : {&o.dpcLineCaps,&o.dpcTriCaps}) p->dwTextureCaps|=D3DPTEXTURECAPS_TRANSPARENCY;
+    o.dpcTriCaps.dwRasterCaps|=D3DPRASTERCAPS_STIPPLE;
+    o.dpcTriCaps.dwShadeCaps|=D3DPSHADECAPS_ALPHAFLATSTIPPLED|D3DPSHADECAPS_ALPHAGOURAUDSTIPPLED;
     o.dwDeviceRenderBitDepth=d.dwDeviceRenderBitDepth;
     o.dwDeviceZBufferBitDepth=d.dwDeviceZBufferBitDepth;
     o.dwMaxVertexCount=65536;
@@ -218,7 +220,7 @@ struct Viewport final : IDirect3DViewport3 {
         return m;
     }
     HRESULT WINAPI TransformVertices(DWORD count,D3DTRANSFORMDATA *d,DWORD flags,DWORD *offscreen) override;
-    HRESULT WINAPI LightElements(DWORD,D3DLIGHTDATA *) override { missing("LightElements"); return DDERR_UNSUPPORTED; }
+    HRESULT WINAPI LightElements(DWORD,D3DLIGHTDATA *) override { return DDERR_UNSUPPORTED; } // The documentation says that it was never there
     HRESULT WINAPI SetBackground(D3DMATERIALHANDLE h) override {
         if (h && !parent->find(Direct3D::MATERIAL,h)) return DDERR_INVALIDPARAMS;
         background=h;
@@ -570,7 +572,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
             case D3DRENDERSTATE_WRAPU: case D3DRENDERSTATE_WRAPV:
                 inner->state(D3DRENDERSTATE_WRAP0,(raw[D3DRENDERSTATE_WRAPU] ? D3DWRAP_U : 0)|(raw[D3DRENDERSTATE_WRAPV] ? D3DWRAP_V : 0));
                 return D3D_OK;
-            case D3DRENDERSTATE_STIPPLEENABLE: if (v) missing("stippled triangles"); return D3D_OK;
+            case D3DRENDERSTATE_STIPPLEENABLE: inner->stipple=v ? raw+D3DRENDERSTATE_STIPPLEPATTERN00 : nullptr; return D3D_OK;
             case D3DRENDERSTATE_ROP2: if (v!=R2_COPYPEN) missing("raster operations of early Direct3D"); return D3D_OK;
             case D3DRENDERSTATE_PLANEMASK: case D3DRENDERSTATE_MONOENABLE: case D3DRENDERSTATE_SUBPIXEL: case D3DRENDERSTATE_SUBPIXELX: return D3D_OK;
         }
@@ -883,6 +885,7 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
                     if (q!=p && good && (!q || q->fvf!=p->fvf || memcmp(q->own,p->own,sizeof p->own))) missing("triangles of differently processed vertices");
                 }
                 if (!good) continue;
+                if (picking.on) { pick(*p,work.data(),v,DWORD(from+size_t(i)*size-b->bytes)); continue; }
                 if (p!=now) { flush(now,type); now=p; }
                 list.insert(list.end(),v,v+corners);
             }
@@ -899,6 +902,8 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
             static constexpr BYTE least[]={0,4,4,8,8,12,8,8,8,16,8,0,16,4,24};
             if (i.bOpcode<sizeof least && count && size<least[i.bOpcode]) return D3DERR_EXECUTE_FAILED;
             if (trace) traceInstruction(i,from);
+            if (picking.on && (i.bOpcode==D3DOP_LINE || i.bOpcode==D3DOP_POINT || i.bOpcode==D3DOP_SPAN || i.bOpcode==D3DOP_STATELIGHT ||
+                               i.bOpcode==D3DOP_STATERENDER || i.bOpcode==D3DOP_TEXTURELOAD)) { at=next; continue; }
             switch (i.bOpcode) {
                 case D3DOP_TRIANGLE: shape(D3DPT_TRIANGLELIST,3,from,size,count); break;
                 case D3DOP_LINE: shape(D3DPT_LINELIST,2,from,size,count); break;
@@ -910,7 +915,17 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
                         shape(D3DPT_POINTLIST,1,reinterpret_cast<const BYTE *>(all.data()),2,DWORD(all.size()));
                     }
                     break;
-                case D3DOP_SPAN: missing("spans of early Direct3D"); break;
+                case D3DOP_SPAN: // Points that share a row are joined.
+                    for (DWORD n=0;n<count;n++) {
+                        const auto &p=*reinterpret_cast<const D3DSPAN *>(from+n*size);
+                        std::vector<WORD> all;
+                        for (DWORD k=0;k+1<p.wCount && p.wFirst+k+1<e.dwVertexCount;k++) {
+                            const auto height=[&](DWORD v) { return *reinterpret_cast<const float *>(work.data()+size_t(p.wFirst+v)*32+4); };
+                            if (height(k)==height(k+1)) { all.push_back(WORD(p.wFirst+k)); all.push_back(WORD(p.wFirst+k+1)); }
+                        }
+                        shape(D3DPT_LINELIST,2,reinterpret_cast<const BYTE *>(all.data()),4,DWORD(all.size()/2));
+                    }
+                    break;
                 case D3DOP_MATRIXLOAD:
                     for (DWORD n=0;n<count;n++) {
                         const auto &m=*reinterpret_cast<const D3DMATRIXLOAD *>(from+n*size);
@@ -991,8 +1006,50 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         }
         return hr;
     }
-    HRESULT WINAPI Pick(IDirect3DExecuteBuffer *,IDirect3DViewport *,DWORD,D3DRECT *) override { missing("Pick"); return DDERR_UNSUPPORTED; }
-    HRESULT WINAPI GetPickRecords(DWORD *count,D3DPICKRECORD *) override { if (count) *count=0; return D3D_OK; }
+    // Runs a list without drawing and notes the triangles that cover one place of the screen.
+    struct { bool on=false; float x=0, y=0; std::vector<D3DPICKRECORD> found; } picking;
+    HRESULT WINAPI Pick(IDirect3DExecuteBuffer *buffer,IDirect3DViewport *viewport,DWORD how,D3DRECT *place) override {
+        auto b=static_cast<ExecuteBuffer *>(buffer);
+        if (!b || !viewport || !place) return DDERR_INVALIDPARAMS;
+        const auto kept=b->data;
+        const DWORD before[]={handles[0],handles[1],handles[2]};
+        picking.found.clear();
+        picking.x=float(place->x1)+0.5f;
+        picking.y=float(place->y1)+0.5f;
+        picking.on=true;
+        const HRESULT hr=Execute(buffer,viewport,how);
+        picking.on=false;
+        for (int i=0;i<3;i++) handles[i]=before[i];
+        b->data=kept;
+        return hr;
+    }
+    HRESULT WINAPI GetPickRecords(DWORD *count,D3DPICKRECORD *out) override {
+        if (!count) return DDERR_INVALIDPARAMS;
+        const DWORD room=*count, have=DWORD(picking.found.size());
+        *count=have;
+        if (out) std::copy_n(picking.found.begin(),std::min(room,have),out);
+        return D3D_OK;
+    }
+    void pick(const Part &p,const BYTE *vertices,const WORD (&v)[3],DWORD offset) {
+        float at[3][4];
+        const D3DMATRIX all=product(product(product(p.own[0],p.own[1]),p.own[2]),current->lens());
+        for (int i=0;i<3;i++) {
+            auto from=reinterpret_cast<const float *>(vertices+size_t(v[i])*32);
+            if (p.fvf==D3DFVF_TLVERTEX) { memcpy(at[i],from,16); continue; }
+            if (outside(from,all,at[i]) & D3DCLIP_FRONT) return; // Behind the viewer it has no place.
+            onScreen(at[i]);
+        }
+        const auto side=[&](int a,int b,float x,float y) { return (at[b][0]-at[a][0])*(y-at[a][1])-(at[b][1]-at[a][1])*(x-at[a][0]); };
+        const float whole=side(0,1,at[2][0],at[2][1]);
+        if (!whole) return;
+        const float c=side(0,1,picking.x,picking.y)/whole, a=side(1,2,picking.x,picking.y)/whole, b=1-a-c;
+        if (a<0 || b<0 || c<0) return;
+        D3DPICKRECORD r{};
+        r.bOpcode=D3DOP_TRIANGLE;
+        r.dwOffset=offset;
+        r.dvZ=a*at[0][2]+b*at[1][2]+c*at[2][2];
+        picking.found.push_back(r);
+    }
 };
 
 HRESULT Viewport::place(DWORD l,DWORD t,DWORD w,DWORD h) {

@@ -582,7 +582,7 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
                            float4 constants[8], bump[8]; float2 light[8]; float4 fogColor, fog, eyeDepth, depthBias; };
         struct Light { float4 diffuse, specular, ambient, position, direction, fade, cone; };
         struct Lighting { float4x4 view; float4 normal[3]; float4x4 textures[8]; float4 ambient, diffuse, materialAmbient, specular, emissive,
-                          power, points, pointScale, planes[6], borders[20]; Light lights[8]; };
+                          power, points, pointScale, planes[6], borders[20]; uint stipple[32]; Light lights[8]; };
         static float4 sphere(float3 r) { float m = 2*length(float3(r.xy,r.z-1)); return float4(m>0 ? r.xy/m+0.5f : float2(0.5f),0,1); }
         // The same sample with a black and a white border. What differs is the part of the border.
         static float4 edged(float4 a, float4 b, float4 color) { return a+(b-a)*color; }
@@ -688,7 +688,7 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     // Both stages may define it, each with its own constants.
     if (pixel) s += "#define constantAt pixelConstantAt\n"+dxso::constantAt(*pixel);
     s += std::string("fragment ")+returned+" fs(Out in [[stage_in]], constant Constants &c [[buffer(0)]]"+registersOf;
-    if (!borders.empty()) s += ", constant Lighting &l [[buffer(4)]]";
+    if (!borders.empty() || (f.borders&GPU_STIPPLE)) s += ", constant Lighting &l [[buffer(4)]]";
     for (auto &b : borders) s += ", sampler e"+std::to_string(b.first)+" [[sampler("+std::to_string(b.second)+")]]";
     // A sprite shows the whole texture, whatever coordinates its point has.
     std::string sprite;
@@ -713,6 +713,10 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         }
         s += ") {\n"+sprite+fixedPixel(f,kinds,borders);
     }
+    if (f.borders&GPU_STIPPLE) s += "{ uint2 at = uint2(in.position.xy)&31; if (!(l.stipple[at.y]>>(31-at.x)&1)) discard_fragment(); }\n";
+    // Sixteen steps in a square of four by four pixels
+    if (f.borders&GPU_STIPPLE_ALPHA) s += "{ const float order[16] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5}; uint2 at = uint2(in.position.xy)&3;\n"
+        "if (saturate(current.a)<=(order[at.y*4+at.x]+0.5f)/16) discard_fragment(); }\n";
     static const char *const passes[] = {"","false","a<r","a==r","a<=r","a>r","a!=r","a>=r"};
     if (f.alphaTest && f.alphaTest<8)
         s += std::string("{ float a = round(saturate(current.a)*255), r = c.alphaRef; if (!(")+passes[f.alphaTest]+")) discard_fragment(); }\n";
@@ -1130,7 +1134,7 @@ static bool gpuDraw(const GpuDraw &d) {
         [pass setFragmentSamplerState:samplerFor(d.textures[i].sampler,kindAt(kinds,i)==GPU_SHADOW) atIndex:i];
     }
     const auto borders = borderSlots(d,vertex,pixel,false);
-    if (!borders.empty()) [pass setFragmentBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
+    if (!borders.empty() || (d.fixed.borders&GPU_STIPPLE)) [pass setFragmentBytes:lighting.view length:sizeof lighting-sizeof lighting.head atIndex:4];
     for (auto &b : borders)
         [pass setFragmentSamplerState:samplerFor((d.textures[b.first].sampler&~(3u<<24))|2u<<24,kindAt(kinds,b.first)==GPU_SHADOW) atIndex:b.second];
     static const MTLPrimitiveType primitives[] = {MTLPrimitiveTypePoint,MTLPrimitiveTypeLine,MTLPrimitiveTypeLineStrip,

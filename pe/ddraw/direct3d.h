@@ -154,7 +154,7 @@ nine::D3DFORMAT twinFormat(const SurfacePixels &p) {
         default: return nine::D3DFMT_X8R8G8B8; // Converted on the way
     }
 }
-bool converts(const SurfacePixels &p) { return !p.special && (p.frame->format==LM_INDEX8 || p.frame->format==LM_BGR24); }
+bool converts(const SurfacePixels &p) { return p.converted(); }
 // Gives a surface its twin. A texture gets one for each level.
 bool Direct3D::fit(Surface *s) {
     if (s->pixels->twin) return true;
@@ -167,7 +167,6 @@ bool Direct3D::fit(Surface *s) {
         return SUCCEEDED(s->fillDepth(s->bounds(),s->depthFill));
     }
     const bool target=caps & DDSCAPS_3DDEVICE;
-    if (target && converts(*s->pixels)) return false;
     if (!(caps & DDSCAPS_TEXTURE))
         return SUCCEEDED(real->CreateRenderTarget(s->desc.dwWidth,s->desc.dwHeight,twinFormat(*s->pixels),nine::D3DMULTISAMPLE_NONE,0,FALSE,&s->pixels->twin,nullptr));
     Surface *first=s->top();
@@ -203,6 +202,46 @@ void Direct3D::rekey(Surface *s) {
     s->texture=nullptr;
     fit(s);
 }
+// The palette that a drawn surface is seen with. Hidden pictures of a chain follow the visible one.
+Palette *Surface::targetColors() const {
+    auto found=palette ? palette : root && root->palette ? root->palette : draw->primary ? draw->primary->palette : nullptr;
+    return static_cast<Palette *>(found);
+}
+// Turns drawn colors into numbers of the nearest color, or into three bytes.
+void SurfacePixels::fold(const DWORD *in) {
+    const DWORD w=frame->src_width, h=frame->src_height;
+    auto row=[&](DWORD y) { return reinterpret_cast<BYTE *>(frame+1)+y*frame->pitch; };
+    if (frame->format==LM_BGR24) {
+        for (DWORD y=0;y<h;y++) for (DWORD x=0;x<w;x++) reinterpret_cast<BGR24 *>(row(y))[x]=in[size_t(y)*w+x];
+        return;
+    }
+    // One answer for each step of four in every color. The colors of the palette itself come first.
+    static std::vector<short> table;
+    static DWORD known=0;
+    const auto cell=[](DWORD r,DWORD g,DWORD b) { return (r>>2)<<12|(g>>2)<<6|b>>2; };
+    if (table.empty() || known!=shownVersion) {
+        known=shownVersion;
+        table.assign(1<<18,-1);
+        for (int i=255;i>=0;i--) table[cell(shown[i].peRed,shown[i].peGreen,shown[i].peBlue)]=short(i);
+    }
+    for (DWORD y=0;y<h;y++) for (DWORD x=0;x<w;x++) {
+        const DWORD c=in[size_t(y)*w+x];
+        const int r=c>>16&255, g=c>>8&255, b=c&255;
+        // Several numbers can have one color. A pixel that did not change keeps its own.
+        const auto &old=shown[row(y)[x]];
+        if (old.peRed==r && old.peGreen==g && old.peBlue==b) continue;
+        short &answer=table[cell(r,g,b)];
+        if (answer<0) {
+            const int red=(r&~3)+2, green=(g&~3)+2, blue=(b&~3)+2;
+            int least=INT_MAX;
+            for (int i=0;i<256;i++) {
+                const int dr=shown[i].peRed-red, dg=shown[i].peGreen-green, db=shown[i].peBlue-blue, away=dr*dr+dg*dg+db*db;
+                if (away<least) { least=away; answer=short(i); }
+            }
+        }
+        row(y)[x]=BYTE(answer);
+    }
+}
 // The color of a pixel with alpha
 DWORD fullColor(const SurfacePixels &p,const Palette *colors,const BYTE *row,DWORD x) {
     const auto wide=[](DWORD v,DWORD most) { return (v*255+most/2)/most; };
@@ -237,7 +276,7 @@ void Direct3D::refresh(Surface *s) {
     if (p.ahead) return;
     if (p.client) { p.pull(); p.version=SurfacePixels::nextVersion(); } // It may have changed without a word
     Surface *first=s->top();
-    auto colors=p.frame->format==LM_INDEX8 ? static_cast<Palette *>(first->palette) : nullptr;
+    auto colors=p.frame->format!=LM_INDEX8 ? nullptr : first->desc.ddsCaps.dwCaps & DDSCAPS_3DDEVICE ? first->targetColors() : static_cast<Palette *>(first->palette);
     const DWORD key=first->desc.ddckCKSrcBlt.dwColorSpaceLowValue;
     if (p.sent==p.version && (!colors || s->paletteSent==colors->version) && (!p.keyed || s->keySent==key)) return;
     p.sent=p.version;
@@ -295,7 +334,7 @@ void describe(REFGUID id,D3DDEVICEDESC7 *out) {
     t.dwTextureBlendCaps=D3DPTBLENDCAPS_DECAL|D3DPTBLENDCAPS_MODULATE|D3DPTBLENDCAPS_DECALALPHA|D3DPTBLENDCAPS_MODULATEALPHA|D3DPTBLENDCAPS_COPY|D3DPTBLENDCAPS_ADD;
     t.dwTextureAddressCaps=D3DPTADDRESSCAPS_WRAP|D3DPTADDRESSCAPS_MIRROR|D3DPTADDRESSCAPS_CLAMP|D3DPTADDRESSCAPS_BORDER|D3DPTADDRESSCAPS_INDEPENDENTUV;
     out->dpcLineCaps=t;
-    out->dwDeviceRenderBitDepth=DDBD_16|DDBD_32;
+    out->dwDeviceRenderBitDepth=DDBD_16|DDBD_32|(card ? 0 : DDBD_8);
     out->dwDeviceZBufferBitDepth=DDBD_16|DDBD_24|DDBD_32;
     out->dwMinTextureWidth=out->dwMinTextureHeight=1;
     out->dwMaxTextureWidth=out->dwMaxTextureHeight=LM_MAX_DIM;
@@ -433,6 +472,7 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
     DWORD nextBlock=1;
     bool recording=false, scene=false;
     bool old=false; // Made for Direct3D 1 to 3
+    const DWORD *stipple=nullptr; // Their pattern for triangles, when it is on
     nine::D3DVIEWPORT9 view{};
     POINT room; // The size that the program counts in, which is that of the target or of the window
     D3DCLIPSTATUS clipped{};
@@ -588,7 +628,7 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
     }
     static HRESULT usable(Surface *s) {
         if (!(s->desc.ddsCaps.dwCaps & DDSCAPS_3DDEVICE) || !s->pixels->frame || s->isDepth()) return DDERR_INVALIDCAPS;
-        return s->pixels->special || converts(*s->pixels) || s->pixels->frame->format==LM_ARGB4444 ? DDERR_INVALIDPIXELFORMAT : D3D_OK;
+        return s->pixels->special || s->pixels->frame->format==LM_ARGB4444 ? DDERR_INVALIDPIXELFORMAT : D3D_OK;
     }
     // Everything that a clear or a draw needs on the graphics card
     HRESULT ready(bool textures) {
@@ -596,6 +636,17 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         if (target->surfaceLost()) return DDERR_SURFACELOST;
         if (target->busy()) return DDERR_SURFACEBUSY;
         if (!parent->fit(target)) return DDERR_GENERIC;
+        if (target->indexed()) {
+            auto &p=*target->pixels;
+            auto colors=target->targetColors();
+            if (!colors) return DDERR_NOPALETTEATTACHED;
+            if (!p.shown || p.shownVersion!=colors->version) {
+                p.arrive(); // Drawn with the colors before
+                if (!p.shown) p.shown.reset(new PALETTEENTRY[256]);
+                memcpy(p.shown.get(),colors->colors,sizeof colors->colors);
+                p.shownVersion=colors->version;
+            }
+        }
         parent->refresh(target);
         nine::IDirect3DSurface9 *now=nullptr;
         real->GetRenderTarget(0,&now);
@@ -607,7 +658,9 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         if (depth && !parent->fit(depth)) return DDERR_GENERIC;
         real->SetDepthStencilSurface(depth ? depth->pixels->twin : nullptr);
         if (!textures) return D3D_OK;
-        DWORD keys=0, on=0;
+        DWORD keys=0, on=0, dotted=0, blended=0;
+        real->GetRenderState(nine::D3DRENDERSTATETYPE(D3DRENDERSTATE_STIPPLEDALPHA),&dotted);
+        real->GetRenderState(nine::D3DRS_ALPHABLENDENABLE,&blended);
         real->GetRenderState(nine::D3DRENDERSTATETYPE(D3DRENDERSTATE_COLORKEYENABLE),&on);
         for (DWORD i=0;i<8;i++) {
             Surface *t=bound[i];
@@ -620,7 +673,7 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
             t->eachLevel([&](Surface *l) { if (!l->busy()) parent->refresh(l); });
             if (t->pixels->keyed) keys|=1u<<i;
         }
-        coreOld(real,keys,old);
+        coreOld(real,keys,old,stipple,dotted && !blended);
         return D3D_OK;
     }
     HRESULT done(HRESULT hr) {
