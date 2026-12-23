@@ -1,3 +1,10 @@
+# Session 71
+
+- The hidden suites that session 70 left out passed with its code: Direct3D 8 and 9 on the three engines, and Direct3D 7 on Schnitzel's engine. With session 70's runs, every hidden suite of DirectDraw and Direct3D 1 to 3, 7, 8 and 9 has passed on the three engines.
+- Not run yet with this code: everything visible, the activation suites, and all games. Early Direct3D is still on the branch early-direct3d and not merged.
+- The owner's own Halo still has the build from before session 65.
+- Next, the visible suites, Chicken Tournament with the new build, then the merge, then a game of that time that uses execute buffers.
+
 # Session 70, stopped midway
 
 - Built [Direct3D 1 to 3](compatibility.md#direct3d-1-to-3-the-first-part) with execute buffers, and textures with a color key. The probe passes hidden on the three engines.

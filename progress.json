@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 70 built Direct3D 1 to 3 with execute buffers and color keys. Their probe passes hidden on the three engines. The session was stopped before the suites of Direct3D 8 and 9 and the visible ones ran again.",
+  "session": "Session 71 ran the hidden suites that session 70 left out. Direct3D 8 and 9 pass on the three engines and Direct3D 7 on Schnitzel's engine. The visible suites and the games have not run on this code.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T16:25:16+00:00"
+      "recorded": "2026-12-23T16:31:03+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -84,27 +84,27 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:06:47+00:00"
+      "recorded": "2026-12-23T16:31:21+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:07:24+00:00"
+      "recorded": "2026-12-23T16:32:04+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:06:56+00:00"
+      "recorded": "2026-12-23T16:31:34+00:00"
     },
     "stock-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:05:38+00:00"
+      "recorded": "2026-12-23T16:31:13+00:00"
     },
     "crossover-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:05:47+00:00"
+      "recorded": "2026-12-23T16:31:19+00:00"
     },
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:06:19+00:00"
+      "recorded": "2026-12-23T16:31:52+00:00"
     },
     "crossover-d3d8": {
       "status": "pass",
@@ -128,7 +128,7 @@
     },
     "schnitzel-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:05:13+00:00"
+      "recorded": "2026-12-23T16:32:15+00:00"
     },
     "crossover-d3d7": {
       "status": "pass",
