@@ -1,10 +1,43 @@
 // Damaged shaders must be refused or translated, never read or write outside their memory.
 // Built with the address and undefined behavior sanitizers.
 #include "../shaders/dxso.h"
+#include "../pe/glide/shader.h"
+#include "../pe/glide/textures.h"
 #include <cstdlib>
 #include <memory>
 
+// Every choice of the Glide units has to give a shader that the translator takes.
+static bool glideShaders() {
+    int count=0, chained=0;
+    const uint8_t functions[]={0,1,2,3,4,5,6,7,8,9,16}, factors[]={0,1,2,3,4,5,8,9,10,11,12,13};
+    for (uint8_t f : functions) for (uint8_t by : factors) for (int rest=0;rest<36;rest++) {
+        ShaderKey k{};
+        k.units[0]={f,by,uint8_t(rest&1 ? f : 1),by,uint8_t(rest>>1&1),0,uint8_t(rest&1),0};
+        k.units[1]={uint8_t(rest%3 ? 1 : 7),uint8_t(rest%2 ? 5 : 4),1,0,0,0,1,0};
+        k.function=f; k.factor=by; k.local=rest&1; k.other=rest%3; k.invert=rest>>2&1;
+        k.alphaFunction=f; k.alphaFactor=by; k.alphaLocal=rest%3; k.alphaOther=(rest+1)%3;
+        k.chroma=rest%5==0; k.lit=rest%7==0; k.fog=rest&3; k.multiply=rest>>3&1; k.add=rest>>4&1;
+        const auto code=ShaderWriter().write(k);
+        dxso::Program p;
+        std::string error;
+        auto why=dxso::parse(code.data(),code.size(),p);
+        if (why.empty()) { dxso::pixelBody(p,error); why=error; }
+        if (!why.empty() || p.length!=code.size() || p.samplers.count(0)!=usesTexture(k) || p.samplers.count(1)!=usesSecond(k)) {
+            fprintf(stderr,"FAIL Glide shader function %d factor %d rest %d %s\n",f,by,rest,why.c_str());
+            return false;
+        }
+        count++;
+        chained+=usesSecond(k);
+    }
+    // Sizes of textures
+    const bool sizes=levelOffset(0,9,3,TEX_P8,3)==87381 && levelOffset(0,1,0,TEX_565,3)==16384 && levelWidth(8,0)==1 && levelHeight(7,0)==1 && levelHeight(0,6)==256 && levelWidth(0,6)==32 &&
+        levelOffset(0,9,3,TEX_P8,1)+levelOffset(0,9,3,TEX_P8,2)==87381;
+    if (!sizes) { fprintf(stderr,"FAIL Glide texture sizes\n"); return false; }
+    fprintf(stderr,"PASS %d Glide shaders, %d with two texture chips\n",count,chained);
+    return true;
+}
 int main(int argc, char **argv) {
+    if (!glideShaders()) return 1;
     const int rounds=argc>1 ? atoi(argv[1]) : 500000;
     using namespace dxso;
     // One of each kind of instruction and operand, as tokens.
