@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 71 finished the test runs of early Direct3D. Every hidden suite passes on the three engines, nine visible ones pass, and Chicken Tournament starts in a window and in fullscreen. Early Direct3D is merged into main. No game has used Direct3D 1 to 3 yet.",
+  "session": "Session 71 finished the test runs of early Direct3D and merged it into main. The Tomb Raider II demo runs on Direct3D 2 without any change and looks like CrossOver's own. No game has used execute buffers yet.",
   "tests": {
     "native": {
       "status": "pass",

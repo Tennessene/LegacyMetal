@@ -4,9 +4,10 @@
 - Nine visible suites passed as well: Direct3D 1 to 3 and Direct3D 7 on the three engines, and DirectDraw, Direct3D 8 and Direct3D 9 on CrossOver.
 - [Chicken Tournament](compatibility.md#chicken-tournament) starts with this code in a window and in fullscreen, and was watched up to the first seconds of play. It loads more slowly than before, and so did the one run on CrossOver's own ddraw.dll.
 - Not run with this code: the visible suites of DirectDraw, Direct3D 8 and 9 on stock Wine and Schnitzel's engine, the activation suites, Halo, TrackMania and the Unreal Tournament 2003 demo.
-- Early Direct3D is merged into main. No game has used Direct3D 1 to 3 yet.
+- Early Direct3D is merged into main.
+- The [Tomb Raider II demo](compatibility.md#tomb-raider-ii-demo) runs on Direct3D 2 without any change to LegacyMetal, in a window and in fullscreen on CrossOver, and looks like CrossOver's own. It uses no execute buffers.
 - The owner's own Halo still has the build from before session 65.
-- Next, a game of 1996 to 1998 that uses execute buffers. Its download needs the owner's approval.
+- Next, a game that uses execute buffers, probably one from 1996 or early 1997. Its download needs the owner's approval. Then the two games of Stage 4 on stock Wine and Schnitzel's engine.
 
 # Session 70, stopped midway
 

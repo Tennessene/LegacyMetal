@@ -601,7 +601,7 @@ ddraw.dll holds the project's Direct3D core now and adds Direct3D 7 on top, with
 
 ## Direct3D 1 to 3, the first part
 
-The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their probe passes hidden and visible on CrossOver, stock Wine 11.23 and Schnitzel's engine, on x86 and x64. No game has used them.
+The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their probe passes hidden and visible on CrossOver, stock Wine 11.23 and Schnitzel's engine, on x86 and x64. The [Tomb Raider II demo](#tomb-raider-ii-demo) uses Direct3D 2. No game has used execute buffers.
 
 - Checked are discovery, viewports of both kinds, materials, lights, texture handles, matrices by number, execute buffers with every kind of vertex, branches and status, single vertices, the old ways to mix a texture in, color keys, loading textures, stages, vertex buffers and TransformVertices.
 - CrossOver's own ddraw.dll agrees in most shared checks. It leaves out BeginIndexed, does not work out the clip status of an execute buffer, and does not use a matrix that was multiplied inside one. For these only the documentation as remembered stands behind our behavior.
@@ -620,6 +620,17 @@ A free 3D game by Sascha Hlusiak from 2003, made with the DirectX 7 SDK. It is t
 - It is version ct.zip from the [author's page](https://www.saschahlusiak.de/chicken-tournament/), SHA-256 db7e728167e694e6fea3fa9858f457ec2c4d076c25cc67225f0a976603eeb240.
 - It [starts again with Direct3D 1 to 3 in the same file](logs/chicken/session-71.log), in a window and in fullscreen, up to the first seconds of play. Loading took 35 to 75 seconds this time, most of it at the step Music. CrossOver's own ddraw.dll waited there as well, in the one run made with it, in a window. Why it was faster before is not known.
 - Not checked yet are longer play, the harvester and weapons, other resolutions, sound, losing the foreground and the other two engines.
+
+## Tomb Raider II demo
+
+The first game on Direct3D 1 to 3, from 1997 and made for DirectX 5. On December 23, 2026 it [started on LegacyMetal](logs/tomb2/first-start.log) on CrossOver at the first try. No change to LegacyMetal was needed.
+
+- It uses Direct3D 2 and draws everything as single batches of finished vertices, about 180 in a picture. Its [calls](logs/tomb2/calls.log) hold no execute buffer, so that part still has no game.
+- Checked are its settings dialog, the title, the start of the level, walking, a jump, shots, the inventory, and switching the depth buffer and the smoothing of textures with F7 and F8. All in a window of 512x384, and the title, level start and inventory also in fullscreen at 640x480. LegacyMetal logged nothing as unsupported.
+- The level starts at the same spot every time. After the known difference in color handling, 0.6 percent of the pixels differ from CrossOver's own by more than 16 of 255, mostly on Lara, who breathes. The other scenes were compared by eye only.
+- Its 256-color mode shows the title in fullscreen. In a window the game refuses it with WrongBitDepth. That was not tried on CrossOver's own.
+- Not checked yet are the rest of the level, water, enemies, sound, losing the foreground, other resolutions and the other two engines.
+- The demo is Tomb2.zip from [archive.org](https://archive.org/details/TOMBRAI2), SHA-256 db20f6e76bf8c235a61f59edf958c4c5ac3865989b533978d0884f5cbfeff31e. No license for the game was found in it. The files were unpacked without its installer, the game was not changed, and Microsoft's DirectX files in it were not used. The game expects the files in a folder named tomb2 on a CD drive.
 
 ## Unreal Tournament 2003 demo
 
