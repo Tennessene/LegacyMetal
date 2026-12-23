@@ -241,4 +241,8 @@ ddraw.dll contains the core of Direct3D 9, as d3d8.dll does. A DirectDraw object
 
 SurfacePixels holds the pixels of a surface and, once Direct3D uses it, a twin on the graphics card. A version number says whether the twin is up to date, and a flag says that the card has drawn since. Every path that reads or writes the memory calls arrive or pull first, which fetches the picture when needed. Draws send changed memory first. Flips exchange the whole storage, so the twin moves along.
 
+A picture that covers the whole client goes to the display without being fetched. DirectDraw sends LM_PICTURE, new in bridge version 10, a frame without pixels that names the texture. The host lets the graphics card copy it into one of three buffers with the layout of an upload. From there on it is an ordinary frame, which can wait for the next refresh, stay as the retained picture, and lie under partial updates. Both sides use one Metal queue, so the order of draws, copies and presents is kept without waiting. Partial, keyed and mirrored copies to the display, and surfaces whose palette changed since the draw, still take the way through memory.
+
+One lock, Hold in ddraw.cpp, guards the calls once a program asks for several threads or makes a device of Direct3D 1 to 3.
+
 The desktop keeps its size in a logical mode. When a program sets a view that is larger than its target but fits its window, positions are taken as pixels of the window from then on, and the picture fills the window.
