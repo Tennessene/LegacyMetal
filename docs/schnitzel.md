@@ -14,12 +14,24 @@ The launcher was schnitzel-cli, built from a copy of the source. It uses the sam
 
 ## Component folder
 
-`make component` writes build/component. Wine loads it as a set of builtin DLLs when it searches that folder first. Nothing goes into the game or the prefix, and no DLL override is needed. Removing the setting removes LegacyMetal.
+`make component` writes build/component. Wine loads it as a set of builtin DLLs when it searches that folder first. No DLL override is needed. Nothing goes into the game or the prefix except the placeholders of Glide. Removing the setting removes LegacyMetal for DirectX.
 
     i386-windows/ddraw.dll
     x86_64-windows/ddraw.dll
     x86_64-unix/ddraw.so
     the same three for d3d9 and d3d8
+    i386-windows and x86_64-unix alone for glide, glide2x and glide3x, which are 32-bit
+    placeholders/glide.dll, glide2x.dll and glide3x.dll
+
+`make schnitzel-component-offscreen ENGINE=/path/to/engine` runs every hidden probe from this folder. [All pass](logs/component/schnitzel.log).
+
+### Glide needs a placeholder
+
+Wine looks into the folder only for names that it finds in the prefix or beside the game. New prefixes have files for ddraw, d3d8 and d3d9, but none for Glide. A program then gets no Glide at all, which the check above confirms.
+
+- Copy the files of `placeholders` into `drive_c/windows/syswow64` of the Pfanne, unless files with these names are there. They carry Wine's mark for placeholders, so they never run themselves. To remove LegacyMetal, delete them again.
+- A game that brings its own glide2x.dll needs none. LegacyMetal takes its place, because Wine searches the folder first. This was checked with glide.dll.
+- Schnitzel's import reads the new DLLs by its rules, and would copy the placeholders along without using them. That comes from reading its code. An import was not tried.
 
 Schnitzel's Wine patch 0002 already gives listed programs another builtin folder. This is how the test ran.
 
@@ -32,6 +44,7 @@ The Schnitzel project reported a first version of the first two items on its bra
 
 - A per-game LegacyMetal choice, like usesDXVK. It should use its own pair of variables with the same matching. Schnitzel already uses the pair above for programs that need Wine's own graphics, and one process cannot have both folders.
 - A LegacyMetal component type with a pinned version.
+- The placeholders of Glide in syswow64, as described above.
 - A license for LegacyMetal. None is chosen yet.
 
 ## Using the reported integration
@@ -43,7 +56,7 @@ Use a schnitzel-cli built from that branch and a separate SCHNITZEL_DATA_DIR. Im
     schnitzel-cli set PFANNE program Starcraft.exe legacyMetal
     schnitzel-cli run PFANNE /path/to/Starcraft.exe
 
-The import requires matching DLL and Unix library names and the builtin mark in each DLL. `make component` meets that. Engines through 26.3.0-11 reuse the variables above. Engine 26.3.0-12 gets a separate pair, which a game started by Steam in a D3DMetal Pfanne needs. A game that ships its own ddraw.dll still loads that one.
+The import requires matching DLL and Unix library names and the builtin mark in each DLL. `make component` meets that. Engines through 26.3.0-11 reuse the variables above. Engine 26.3.0-12 gets a separate pair, which a game started by Steam in a D3DMetal Pfanne needs. A game that ships its own DLL should get LegacyMetal all the same. That was checked with glide.dll in session 73. An earlier version of this page said the opposite for ddraw.dll, which was not rechecked.
 
 ## Open points
 

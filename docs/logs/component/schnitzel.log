@@ -1,0 +1,19 @@
+Hidden probes loaded from build/component on Schnitzel's engine 26.3.0-11, December 23, 2026. make schnitzel-component-offscreen
+Engine wine-11.0
+PASS no Glide without a placeholder
+PASS own from the component folder
+PASS probeold-x86_64 from the component folder
+PASS probe8-x86_64 from the component folder
+PASS probeold-i386 from the component folder
+PASS glide3x from the component folder
+PASS glide from the component folder
+PASS glide2x-part1 from the component folder
+PASS probe-x86_64 from the component folder
+PASS probe7-x86_64 from the component folder
+PASS probe7-i386 from the component folder
+PASS probe-i386 from the component folder
+PASS probe8-i386 from the component folder
+PASS glide2x-part3 from the component folder
+PASS probe9-x86_64 from the component folder
+PASS probe9-i386 from the component folder
+PASS glide2x-part2 from the component folder

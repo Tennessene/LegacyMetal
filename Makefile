@@ -94,6 +94,21 @@ component: windows build/wine/x86_64-unix/legacymetal.so
 	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/ddraw.so
 	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/d3d9.so
 	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/d3d8.so
+# Wine only looks into the folder for names that it finds in the prefix or beside the game. New prefixes
+# have files for DirectX, but none for Glide. The placeholders are for that and belong into syswow64.
+	mkdir -p build/component/placeholders
+	for name in glide glide2x glide3x; do \
+	    cp build/i386/$$name.dll build/component/i386-windows/$$name.dll && \
+	    printf 'Wine builtin DLL\0' | dd of=build/component/i386-windows/$$name.dll bs=1 seek=64 conv=notrunc 2>/dev/null && \
+	    cp build/i386/$$name.dll build/component/placeholders/$$name.dll && \
+	    printf 'Wine placeholder DLL\0' | dd of=build/component/placeholders/$$name.dll bs=1 seek=64 conv=notrunc 2>/dev/null && \
+	    cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/$$name.so || exit 1; \
+	done
+
+# Every hidden probe from that folder, as Schnitzel loads it. Pass ENGINE=/path/to/engine.
+.PHONY: schnitzel-component-offscreen
+schnitzel-component-offscreen: component build/offscreen/legacymetal.so
+	LM_ENGINE="$(or $(ENGINE),$(error Set ENGINE))" python3 tools/progress.py record $@ tools/component.sh
 
 # Hidden and visible probes on a Schnitzel engine. Pass ENGINE=/path/to/engine.
 .PHONY: schnitzel-offscreen schnitzel

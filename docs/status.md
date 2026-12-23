@@ -1,3 +1,14 @@
+# Session 73
+
+- The brightness curve of DirectDraw is merged into main and pushed.
+- `make component` holds the three DLLs of Glide now. Every probe [passes hidden from that folder](logs/component/schnitzel.log) on Schnitzel's engine, x86 and x64, which `make schnitzel-component-offscreen` checks in about a minute.
+- Wine only loads Glide from the folder when a file with its name is in the prefix or beside the game, since Wine has no Glide itself. So the folder has [placeholders](schnitzel.md#glide-needs-a-placeholder). Schnitzel does not put them into a Pfanne yet, and importing this folder into Schnitzel was not tried.
+- The first run of the new check failed, because it counted the unsupported calls that the DirectDraw probe makes on purpose. The check was wrong, not the DLL.
+- The hidden suites of Direct3D 8, Direct3D 9 and Glide passed on the three engines with the current build, and so did `make test hosts test-ddraw`. Session 72 had left them out after the brightness curve.
+- Not run: anything visible, activation on Schnitzel's engine, all games, and a game with Glide from the component folder.
+- The owner's own Halo still has the build from before session 65.
+- Next, the glare in TrackMania, or the placeholders in Schnitzel.
+
 # Session 72
 
 - Stage 5 has begun. [Glide 2](compatibility.md#glide-2-the-first-part) stands on the Direct3D core as glide2x.dll, with an export for every function in the published header and nine more.
@@ -7,7 +18,6 @@
 - Not built in Glide 2: smoothed edges, a depth test against the bias, packed textures, texture files and smaller parts. They are written to the log when a program asks for them. The [Glide page](glide.md#glide-2-as-built) has the list.
 - The [early glide.dll](compatibility.md#early-glide) is built as well. Its probe passes hidden and visible on the three engines. No game has used it, and its names were not compared with a real one.
 - With all three versions, the exit tests of Stage 5 are met on the three engines. Open in Stage 5 are a game for glide.dll, the rarer functions, and dithering, which has nothing to do with 8 bits for each color.
-- The three DLLs of Glide are not part of `make component` yet, so Schnitzel cannot offer them.
 - [Glide 3](compatibility.md#glide-3-the-first-part) is built on the same code, as glide3x.dll. Its probe passes hidden and visible on the three engines. The [Slave Zero demo](compatibility.md#slave-zero-demo) plays through it on CrossOver, with a test launcher that passes over two instructions of Windows 98.
 - After the code was divided between both versions, the probe of Glide 2 passed again everywhere, and Unreal Tournament was played again on CrossOver only.
 - ddraw.dll has a [brightness curve](compatibility.md#brightness-curve-of-directdraw) now, and Direct3D 3 begins without highlights. Both came from Slave Zero, whose Direct3D version looks right since then. The messages between the DLL and its Metal side have version 11, so both have to be replaced together.

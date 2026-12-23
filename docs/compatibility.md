@@ -638,6 +638,7 @@ Session 72, December 23, 2026, in the same logs as Glide 2.
 
 - The probe of glide.dll passes hidden and visible on the three engines: a start without a window, triangles, textures, two chips, pointers into the frame buffer that a program keeps, 16 and 32 bits, both origins, writes through the pixel units and past them, regions, saved states, handing the display back, and swaps.
 - The probes of Glide 2 and 3 check writes through the pixel units as well since then. Unreal Tournament and Slave Zero were played again for a short time on CrossOver with that code and look the same.
+- All three versions also pass from the [component folder](schnitzel.md#glide-needs-a-placeholder) on Schnitzel's engine since session 73.
 - No game has used glide.dll. The [Glide page](glide.md#early-glide-as-built) says what is uncertain about its names.
 
 ## Slave Zero demo

@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 72 built all three versions of Glide on the Direct3D core. Their probes pass on CrossOver, stock Wine and Schnitzel's engine. The Unreal Tournament demo of 1999 plays through Glide 2 on all three, and the Slave Zero demo through Glide 3 on CrossOver. No game has used the early glide.dll yet. Halo, TrackMania and Unreal Tournament 2003 look and run as before with this build on CrossOver. DirectDraw has a brightness curve, and Direct3D 3 begins without highlights, which Slave Zero showed.",
+  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel does not add yet. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. No games and nothing visible were run.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T21:20:25+00:00"
+      "recorded": "2026-12-23T23:39:46+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T21:09:10+00:00"
+      "recorded": "2026-12-23T23:39:49+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T21:09:06+00:00"
+      "recorded": "2026-12-23T23:39:49+00:00"
     },
     "control": {
       "status": "pass",
@@ -84,27 +84,27 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:56:57+00:00"
+      "recorded": "2026-12-23T23:42:34+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:57:51+00:00"
+      "recorded": "2026-12-23T23:42:37+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:57:31+00:00"
+      "recorded": "2026-12-23T23:42:41+00:00"
     },
     "stock-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:56:49+00:00"
+      "recorded": "2026-12-23T23:41:15+00:00"
     },
     "crossover-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:57:16+00:00"
+      "recorded": "2026-12-23T23:41:21+00:00"
     },
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T18:57:39+00:00"
+      "recorded": "2026-12-23T23:41:58+00:00"
     },
     "crossover-d3d8": {
       "status": "pass",
@@ -168,15 +168,15 @@
     },
     "stock-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T20:38:53+00:00"
+      "recorded": "2026-12-23T23:39:55+00:00"
     },
     "crossover-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T20:39:00+00:00"
+      "recorded": "2026-12-23T23:40:14+00:00"
     },
     "schnitzel-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T20:39:02+00:00"
+      "recorded": "2026-12-23T23:40:03+00:00"
     },
     "crossover-glide": {
       "status": "pass",
@@ -189,6 +189,10 @@
     "schnitzel-glide": {
       "status": "pass",
       "recorded": "2026-12-23T20:41:28+00:00"
+    },
+    "schnitzel-component-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T23:42:17+00:00"
     }
   },
   "milestones": [
@@ -1496,6 +1500,12 @@
           "state": "done",
           "evidence": "docs/logs/glide/schnitzel.log",
           "check": "schnitzel-glide"
+        },
+        {
+          "name": "Glide in the component folder",
+          "state": "done",
+          "evidence": "docs/logs/component/schnitzel.log",
+          "check": "schnitzel-component-offscreen"
         }
       ]
     },
