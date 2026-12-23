@@ -11,6 +11,7 @@
 #include "values.h"
 #include "textures.h"
 #include "shader.h"
+extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
 void missing(const char *name) {
@@ -75,7 +76,7 @@ struct Glide {
     std::vector<IDirect3DSurface9 *> pictures; // The visible one first, then the ones to draw into
     IDirect3DTexture9 *fogTable=nullptr;
     HWND window=nullptr;
-    bool ownWindow=false, frontDrawn=false;
+    bool frontDrawn=false;
     int width=0, height=0, colors=0;
     std::map<std::vector<uint8_t>,IDirect3DPixelShader9 *> shaders;
     std::vector<uint8_t> units[TMUS]={std::vector<uint8_t>(TEXTURE_MEMORY),std::vector<uint8_t>(TEXTURE_MEMORY)};
@@ -122,18 +123,43 @@ struct Glide {
         return uint16_t(std::min((e-1)*4096+int((m*2-1)*4096+0.5f),65535));
     }
 
+    // The window of the picture. It lies over that of the program, never has the focus and lets the pointer through.
+    static LRESULT CALLBACK answer(HWND w,UINT message,WPARAM a,LPARAM b) {
+        switch (message) {
+            case WM_NCHITTEST: return HTTRANSPARENT;
+            case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+            case WM_ERASEBKGND: return 1;
+        }
+        return DefWindowProcW(w,message,a,b);
+    }
+    static HWND cover(HWND owner) {
+        WNDCLASSW c{};
+        c.lpfnWndProc=answer;
+        c.hInstance=reinterpret_cast<HINSTANCE>(&__ImageBase);
+        c.lpszClassName=L"LegacyMetal Glide";
+        RegisterClassW(&c); // Fails harmlessly the second time
+        MONITORINFO m{};
+        m.cbSize=sizeof m;
+        GetMonitorInfoW(MonitorFromWindow(owner,MONITOR_DEFAULTTOPRIMARY),&m);
+        const RECT &r=m.rcMonitor;
+        const HWND made=CreateWindowExW(WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_LAYERED|WS_EX_TRANSPARENT,c.lpszClassName,L"Glide",WS_POPUP,r.left,r.top,r.right-r.left,r.bottom-r.top,
+                                        owner,nullptr,c.hInstance,nullptr);
+        char hidden[2]; // For tests that show nothing
+        if (made) SetLayeredWindowAttributes(made,0,255,LWA_ALPHA);
+        if (made && !GetEnvironmentVariableA("LEGACYMETAL_HIDDEN",hidden,2)) ShowWindow(made,SW_SHOWNOACTIVATE);
+        return made;
+    }
+
     // Opening and closing
     bool open(HWND given,int w,int h,int order,int origin,int count) {
         close();
-        if (given && (GetWindowLongW(given,GWL_STYLE)&WS_CHILD)) given=GetAncestor(given,GA_ROOT);
-        if (!given) given=GetActiveWindow();
-        if (!given) {
-            given=CreateWindowExA(0,"STATIC","Glide",WS_POPUP|WS_VISIBLE,0,0,std::max(w,1),std::max(h,1),nullptr,nullptr,GetModuleHandleA(nullptr),nullptr);
-            ownWindow=given;
-        }
-        window=given;
+        // The cards took over the monitor and left the program's window alone. Programs that see their window change
+        // can stop drawing, so the picture gets a window of its own.
+        if (given) given=GetAncestor(given,GA_ROOT);
+        else given=GetActiveWindow();
         RECT client;
-        if (!w && GetClientRect(window,&client)) { w=client.right; h=client.bottom; }
+        if (!w && GetClientRect(given,&client)) { w=client.right; h=client.bottom; }
+        window=cover(given);
         if (!window || w<=0 || h<=0 || FAILED(Direct3DCreate9Ex(D3D_SDK_VERSION,&parent))) return fail("a window");
         D3DPRESENT_PARAMETERS p{};
         p.BackBufferWidth=w;
@@ -190,8 +216,7 @@ struct Glide {
         drop(output);
         drop(device);
         drop(parent);
-        if (ownWindow) DestroyWindow(window);
-        ownWindow=false;
+        if (window && IsWindow(window)) DestroyWindow(window);
         window=nullptr;
         width=height=0;
         frontDrawn=false;

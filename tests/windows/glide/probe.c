@@ -648,11 +648,23 @@ static int buffers(void) {
     puts("PASS saved states");
     return 1;
 }
+// The cards left the window alone, and so do we. A program can take a new size for the end of fullscreen.
+static int changes;
+static LRESULT CALLBACK answer(HWND w,UINT m,WPARAM a,LPARAM b) {
+    changes+=m==WM_SIZE || m==WM_MOVE || m==WM_STYLECHANGED || m==WM_KILLFOCUS || m==WM_ACTIVATE;
+    return DefWindowProcA(w,m,a,b);
+}
 static int run(void) {
-    WNDCLASSA c={.lpfnWndProc=DefWindowProcA,.hInstance=GetModuleHandleA(NULL),.lpszClassName="glide probe"};
+    WNDCLASSA c={.lpfnWndProc=answer,.hInstance=GetModuleHandleA(NULL),.lpszClassName="glide probe"};
     RegisterClassA(&c);
     win=CreateWindowExA(hidden ? 0 : WS_EX_TOPMOST,"glide probe","LegacyMetal Glide probe",WS_OVERLAPPEDWINDOW|(hidden ? 0 : WS_VISIBLE),60,60,W,H,NULL,NULL,c.hInstance,NULL);
     CHECK(win && load());
+    if (hidden) SetEnvironmentVariableA("LEGACYMETAL_HIDDEN","1");
+    else SetForegroundWindow(win);
+    MSG m;
+    while (PeekMessageA(&m,NULL,0,0,PM_REMOVE)) DispatchMessageA(&m);
+    const HWND focus=GetFocus();
+    changes=0;
     RECT before, after;
     GetWindowRect(win,&before);
     grGlideInit();
@@ -662,7 +674,6 @@ static int run(void) {
     if (part>1) { grGlideShutdown(); return 1; }
     CHECK(basics() && shapes() && pixels() && depth() && fog() && formats() && textures() && buffers());
     for (int i=0;i<40;i++) {
-        MSG m;
         plain();
         grBufferClear(0x203040,0,0);
         quad((float)(i*10),100,(float)(i*10+100),300,0xffffa000);
@@ -670,9 +681,13 @@ static int run(void) {
         while (PeekMessageA(&m,NULL,0,0,PM_REMOVE)) DispatchMessageA(&m);
     }
     puts("PASS forty pictures");
+    GetWindowRect(win,&after);
+    CHECK(EqualRect(&before,&after) && !changes && GetFocus()==focus);
+    if (!hidden) CHECK(GetForegroundWindow()==win && focus==win);
     grSstWinClose();
     GetWindowRect(win,&after);
-    CHECK(EqualRect(&before,&after));
+    CHECK(EqualRect(&before,&after) && !changes);
+    puts("PASS window of the program left alone");
     // Once more, with the other order of colors, the other origin and another size
     CHECK(grSstWinOpen((DWORD)(uintptr_t)win,8,0,1,1,3,1) && grSstScreenWidth()==800 && grSstScreenHeight()==600);
     plain();
