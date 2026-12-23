@@ -771,7 +771,7 @@ Version 2.11.16, the free Steam edition, copied from the owner's Schnitzel Pfann
 | Orange reflections on metal | Blending was denied for formats that are only read | Allowed, except for the four formats that Wine denies |
 
 - The final build was compared in a fresh run of both. Menu, start line and metal look the same, and a metal mast has the same color, 3c3b39.
-- With a yes for those four formats as well, the game picks an even higher level, which it does not use on CrossOver. The road then has a white glare. Whether that is right is open, since nothing could be compared with it.
+- With a yes for those four formats as well, the game picks an even higher level, which it does not use on CrossOver. The road then has a white glare. That is the game's own effect. CrossOver's Direct3D 9 [draws the same](logs/trackmania/glare.log) when a DLL in between gives the game the same answers. LegacyMetal keeps saying no, as Wine does. What a real GeForce of that time answers is a question for the comparison with Windows.
 - Colors are less saturated than on CrossOver, by design. LegacyMetal shows them as sRGB, and CrossOver hands them to the display unchanged. Converting CrossOver's grass color gives ours within a few steps.
 - White specks on the corners of panels and the jagged edge of the globe are the same on CrossOver.
 - New formats: Q16W16V16U16, L6V5U5 and X8L8V8U8. They were found missing on the way and are not the reason for any difference above.

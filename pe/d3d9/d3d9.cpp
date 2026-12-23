@@ -377,7 +377,7 @@ struct Direct3D : Direct3D9ExStubs {
             return type==D3DDEVTYPE_HAL && !(usage & ~DWORD(D3DUSAGE_DEPTHSTENCIL|D3DUSAGE_QUERY_FILTER|D3DUSAGE_QUERY_VERTEXTEXTURE)) &&
                    (usage & D3DUSAGE_DEPTHSTENCIL) ? D3D_OK : D3DERR_NOTAVAILABLE;
         // A format that is only read does not stand in the way of blending. TrackMania asks and paints its metal by it.
-        // Wine says no for these four. With a yes the game picks effects that could not be compared with anything yet.
+        // Wine says no for these four. With a yes the game picks a higher level, which looks the same on both. What Windows says is not known.
         if ((usage & D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING) &&
             (format==D3DFMT_A8 || format==D3DFMT_A8L8 || format==D3DFMT_V8U8 || format==D3DFMT_Q8W8V8U8)) return D3DERR_NOTAVAILABLE;
         if (type!=D3DDEVTYPE_HAL || !possible || !f || (!f->target && (usage & D3DUSAGE_RENDERTARGET))) return D3DERR_NOTAVAILABLE;

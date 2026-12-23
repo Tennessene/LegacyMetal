@@ -1,0 +1,13 @@
+TrackMania Nations Forever at its highest level. CrossOver 26.3, December 23, 2026. Track A01, start line, 1470x956.
+A small d3d9.dll in between said yes to blending for A8, A8L8, V8U8 and Q8W8V8U8 and handed everything else on, once to CrossOver's own Direct3D 9 and once to LegacyMetal.
+
+Mean color of 6x6 pixels, as shown on the display
+                       CrossOver, yes   LegacyMetal, yes   LegacyMetal, normal answers
+glare on the road      255 255 255      255 255 255        234 190 149
+road before the glare  140 111  89      135 112  92        178 143 119
+road left of the car   165 142 114      161 143 117        135 120 100
+metal mast              46  40  40       45  40  40         60  59  57
+car body               255 255 246      255 255 247        230 206 188
+
+Whole picture, with CrossOver's colors read as sRGB: what differs are moving clouds and flags, the clock, a message on the screen, and single pixels at edges. The glare shows no difference.
+LegacyMetal logged nothing as unsupported and no failed shader.
