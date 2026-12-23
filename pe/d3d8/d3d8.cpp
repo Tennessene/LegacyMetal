@@ -18,6 +18,7 @@ namespace nine {
 #include <d3d9.h>
 }
 #pragma GCC diagnostic pop
+extern bool linePatterns; // Of the core
 // The core has classes of the same names. These here stay in this file.
 namespace {
 enum { NEVER_READ=D3DUSAGE_RENDERTARGET|D3DUSAGE_DEPTHSTENCIL };
@@ -256,8 +257,8 @@ static void capabilities(const nine::D3DCAPS9 &c,D3DCAPS8 *out) {
     out->Caps2=(out->Caps2&~0x40000000u)|D3DCAPS2_CANRENDERWINDOWED; // Without automatic mip levels
     out->CursorCaps|=D3DCURSORCAPS_LOWRES;
     out->Caps3&=0x20;
-    out->PrimitiveMiscCaps&=0xfff;
-    out->RasterCaps=(out->RasterCaps&0x00ffffff)|D3DPRASTERCAPS_ZBIAS;
+    out->PrimitiveMiscCaps=(out->PrimitiveMiscCaps&0xfff)|D3DPMISCCAPS_LINEPATTERNREP;
+    out->RasterCaps=(out->RasterCaps&0x00ffffff)|D3DPRASTERCAPS_ZBIAS|D3DPRASTERCAPS_PAT;
     out->SrcBlendCaps&=0x1fff;
     out->DestBlendCaps&=0x1fff;
     out->StencilCaps&=0xff;
@@ -742,7 +743,6 @@ struct Device : IDirect3DDevice8 {
                 keepState(state,value);
                 if (!recording) callStates();
                 return D3D_OK;
-            case D3DRS_LINEPATTERN: if (value) missing("dashed lines"); break;
         }
         // Later states have no meaning in this version.
         return DWORD(state)>D3DRS_NORMALORDER ? D3D_OK : keepState(state,value);
@@ -1110,6 +1110,7 @@ HRESULT WINAPI Direct3D::CreateDevice(UINT adapter,D3DDEVTYPE type,HWND focus,DW
 
 }
 extern "C" IDirect3D8 *WINAPI Direct3DCreate8(UINT) {
+    linePatterns=true;
     auto real=nine::Direct3DCreate9(32);
     return real ? new Direct3D(real) : nullptr;
 }

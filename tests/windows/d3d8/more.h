@@ -1,5 +1,6 @@
 // Textures of all kinds, light, curves, palettes, samples, windows, threads and shader models. Included by probe.c.
 #include <d3dcommon.h>
+#include <math.h>
 typedef HRESULT (WINAPI *Assemble)(const void *,SIZE_T,const char *,const void *,void *,UINT,ID3DBlob **,ID3DBlob **);
 #define STATE(s,v) HR(IDirect3DDevice8_SetRenderState(dev,s,v))
 #define STAGE(n,s,v) HR(IDirect3DDevice8_SetTextureStageState(dev,n,s,v))
@@ -401,6 +402,159 @@ static int layouts(IDirect3DDevice8 *dev) {
     return 1;
 }
 
+// Dashed lines. A dashed line has to have the pixels of the whole one, at the places that the pattern picks.
+typedef struct { float x, y, z; DWORD color; } Point3;
+typedef struct { float x, y, z, w; DWORD color; } Point4;
+#define PLACED (D3DFVF_XYZRHW|D3DFVF_DIFFUSE)
+#define PATTERN(times,bits) ((DWORD)(bits)<<16|(times))
+static int all_pixels(IDirect3DDevice8 *dev,DWORD *out) {
+    static POINT at[W*H];
+    IDirect3DSurface8 *target;
+    for (int i=0;i<W*H;i++) at[i]=(POINT){i%W,i/W};
+    HR(IDirect3DDevice8_GetRenderTarget(dev,&target));
+    CHECK(look(dev,target,W*H,at,out));
+    IDirect3DSurface8_Release(target);
+    return 1;
+}
+// Lines or a strip of them, each longer to the side given by its larger step. Goes along every line pixel by pixel.
+static int dashed(IDirect3DDevice8 *dev,const char *what,int strip,int lines,const void *v,UINT stride,const Point4 *on_screen,DWORD pattern) {
+    static DWORD whole[W*H], cut[W*H], wanted[W*H];
+    const D3DPRIMITIVETYPE type=strip ? D3DPT_LINESTRIP : D3DPT_LINELIST;
+    int passed=0;
+    STATE(D3DRS_LINEPATTERN,0);
+    WIPE(0);
+    HR(IDirect3DDevice8_DrawPrimitiveUP(dev,type,lines,v,stride));
+    CHECK(all_pixels(dev,whole));
+    STATE(D3DRS_LINEPATTERN,pattern);
+    WIPE(0);
+    HR(IDirect3DDevice8_DrawPrimitiveUP(dev,type,lines,v,stride));
+    CHECK(all_pixels(dev,cut));
+    STATE(D3DRS_LINEPATTERN,0);
+    memset(wanted,0,sizeof wanted);
+    for (int l=0;l<lines;l++) {
+        const Point4 *a=on_screen+(strip ? l : l*2), *b=a+1;
+        const float dx=b->x-a->x, dy=b->y-a->y;
+        const int flat=fabsf(dx)>=fabsf(dy), from=(int)floorf((flat ? a->x : a->y)+0.5f), to=(int)floorf((flat ? b->x : b->y)+0.5f), way=to<from ? -1 : 1;
+        if (!strip) passed=0;
+        // The last pixel is only there when the line ends beyond its center. In a strip the next line begins with it.
+        for (int p=from,last=strip && l+1<lines;last ? p!=to : p!=to+way;p+=way,passed++) {
+            if (!(pattern>>(16+passed/(pattern&0xffff)%16)&1)) continue;
+            // The pixel of the whole line in this row or column, near the exact place
+            const float other=flat ? a->y+dy*(p-a->x)/dx : a->x+dx*(p-a->y)/dy;
+            for (int o=(int)floorf(other);o<=(int)floorf(other)+1;o++) {
+                const int x=flat ? p : o, y=flat ? o : p;
+                if (x>=0 && y>=0 && x<W && y<H) wanted[y*W+x]=whole[y*W+x];
+            }
+        }
+    }
+    int drawn=0, wrong=0;
+    for (int i=0;i<W*H;i++) {
+        drawn+=cut[i]!=0;
+        if (!same(cut[i],wanted[i],2) && wrong++<4) printf("%s %s at %d,%d is %06lx not %06lx, whole %06lx\n",project ? "FAIL" : "differs",what,i%W,i/W,cut[i],wanted[i],whole[i]);
+    }
+    if (project) CHECK(!wrong && drawn);
+    return 1;
+}
+static int patterns(IDirect3DDevice8 *dev) {
+    static DWORD now[W*H], before[W*H];
+    const DWORD white=0xffffffff;
+    D3DCAPS8 caps;
+    DWORD value, block;
+    HR(IDirect3DDevice8_GetDeviceCaps(dev,&caps));
+    if (project) CHECK((caps.RasterCaps & D3DPRASTERCAPS_PAT) && (caps.PrimitiveMiscCaps & D3DPMISCCAPS_LINEPATTERNREP));
+    else if (!(caps.RasterCaps & D3DPRASTERCAPS_PAT)) puts("differs patterned lines are not reported");
+    HR(IDirect3DDevice8_SetVertexShader(dev,PLACED));
+    CHECK(textured(dev,0));
+    STATE(D3DRS_ZENABLE,FALSE);
+    STATE(D3DRS_LIGHTING,FALSE);
+    STATE(D3DRS_CULLMODE,D3DCULL_NONE);
+    // In all directions, with a pattern that is not symmetrical
+    const float ends[][4]={{4,10,52,10},{52,10,4,10},{8,4,8,44},{8,44,8,4},{4,4,52,30},{52,30,4,4},{50,3,30,45},{3.3f,5.7f,55.2f,20.4f},{-20,8,90,24},{30,-30,34,70}};
+    for (size_t i=0;i<sizeof ends/sizeof *ends;i++) {
+        const Point4 v[]={{ends[i][0],ends[i][1],0.5f,1,0xffff2010},{ends[i][2],ends[i][3],0.5f,1,0xff10ff80}};
+        for (int times=1;times<4;times++) CHECK(dashed(dev,"a line",0,1,v,sizeof *v,v,PATTERN(times,0x0f35)));
+        CHECK(dashed(dev,"a line of dots",0,1,v,sizeof *v,v,PATTERN(1,0xcccc)));
+        CHECK(dashed(dev,"a line with every bit",0,1,v,sizeof *v,v,PATTERN(7,0xffff)));
+    }
+    // The pattern goes on along a strip and starts again with every line of a list.
+    const Point4 bent[]={{5,5,0.5f,1,white},{26,5,0.5f,1,white},{26,35,0.5f,1,white},{7,35,0.5f,1,white}};
+    CHECK(dashed(dev,"a strip",1,3,bent,sizeof *bent,bent,PATTERN(2,0x30f1)));
+    CHECK(dashed(dev,"a list",0,2,bent,sizeof *bent,bent,PATTERN(2,0x30f1)));
+    // The same strip with indices
+    const WORD order[]={0,1,2,3};
+    STATE(D3DRS_LINEPATTERN,PATTERN(2,0x30f1));
+    WIPE(0);
+    HR(IDirect3DDevice8_DrawPrimitiveUP(dev,D3DPT_LINESTRIP,3,bent,sizeof *bent));
+    CHECK(all_pixels(dev,before));
+    WIPE(0);
+    HR(IDirect3DDevice8_DrawIndexedPrimitiveUP(dev,D3DPT_LINESTRIP,0,4,3,order,D3DFMT_INDEX16,bent,sizeof *bent));
+    CHECK(all_pixels(dev,now) && !memcmp(now,before,sizeof now));
+    // No bit set draws nothing, and no length of a bit means no pattern.
+    STATE(D3DRS_LINEPATTERN,PATTERN(1,0));
+    WIPE(0);
+    HR(IDirect3DDevice8_DrawPrimitiveUP(dev,D3DPT_LINESTRIP,3,bent,sizeof *bent));
+    if (project) SHOWS("a line without bits",10,5,0);
+    STATE(D3DRS_LINEPATTERN,PATTERN(0,0x5555));
+    HR(IDirect3DDevice8_DrawPrimitiveUP(dev,D3DPT_LINESTRIP,3,bent,sizeof *bent));
+    SHOWS("a line without a length",10,5,0xffffff);
+    SHOWS("its next pixel",11,5,0xffffff);
+    // One color for each line
+    Point4 one[]={{4,10,0.5f,1,0xffc04020},{52,10,0.5f,1,0xff20c040}};
+    STATE(D3DRS_SHADEMODE,D3DSHADE_FLAT);
+    CHECK(dashed(dev,"a flat line",0,1,one,sizeof *one,one,PATTERN(3,0x00f5)));
+    STATE(D3DRS_SHADEMODE,D3DSHADE_GOURAUD);
+    // Into the distance, where colors do not change evenly. Both ends are in front of the eye, then one is behind it.
+    const D3DMATRIX away={{{1,0,0,0,0,1,0,0,0,0,1,1,0,0,-0.1f,0}}}, still={{{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}}};
+    HR(IDirect3DDevice8_SetTransform(dev,D3DTS_WORLD,&still));
+    HR(IDirect3DDevice8_SetTransform(dev,D3DTS_VIEW,&still));
+    HR(IDirect3DDevice8_SetTransform(dev,D3DTS_PROJECTION,&away));
+    HR(IDirect3DDevice8_SetVertexShader(dev,D3DFVF_XYZ|D3DFVF_DIFFUSE));
+    const Point3 deep[]={{-0.8f,-0.5f,1,0xffff0000},{3,2,5,0xff00ff00}};
+    const Point4 seen[]={{(1-0.8f)*W/2,(1+0.5f)*H/2,0,1,0},{1.6f*W/2,0.6f*H/2,0,1,0}};
+    CHECK(dashed(dev,"a line into the distance",0,1,deep,sizeof *deep,seen,PATTERN(2,0x0f35)));
+    const Point3 behind[]={{0.3f,0.2f,2,white},{0.3f,-3,-1,white}};
+    STATE(D3DRS_LINEPATTERN,PATTERN(1,0x5555));
+    WIPE(0);
+    HR(IDirect3DDevice8_DrawPrimitiveUP(dev,D3DPT_LINELIST,1,behind,sizeof *behind));
+    CHECK(all_pixels(dev,now));
+    int lit=0;
+    for (int i=0;i<W*H;i++) lit+=now[i]!=0;
+    if (project) CHECK(lit>4 && lit<H/2+2);
+    HR(IDirect3DDevice8_SetTransform(dev,D3DTS_PROJECTION,&still));
+    // Edges of triangles. One side of them can be left out.
+    HR(IDirect3DDevice8_SetVertexShader(dev,PLACED));
+    const Point4 corner[]={{6,6,0.5f,1,white},{46,6,0.5f,1,white},{6,40,0.5f,1,white}};
+    STATE(D3DRS_FILLMODE,D3DFILL_WIREFRAME);
+    STATE(D3DRS_LINEPATTERN,PATTERN(4,0x5555));
+    for (int side=0;side<3;side++) {
+        STATE(D3DRS_CULLMODE,side==0 ? D3DCULL_NONE : side==1 ? D3DCULL_CCW : D3DCULL_CW);
+        WIPE(0);
+        HR(IDirect3DDevice8_DrawPrimitiveUP(dev,D3DPT_TRIANGLELIST,1,corner,sizeof *corner));
+        if (!project) continue;
+        SHOWS("a dash of an edge",8,6,side<2 ? 0xffffff : 0);
+        SHOWS("a gap of an edge",12,6,0);
+        SHOWS("the next dash",16,6,side<2 ? 0xffffff : 0);
+        SHOWS("the inside",12,12,0);
+    }
+    STATE(D3DRS_FILLMODE,D3DFILL_SOLID);
+    STATE(D3DRS_CULLMODE,D3DCULL_NONE);
+    WIPE(0);
+    HR(IDirect3DDevice8_DrawPrimitiveUP(dev,D3DPT_TRIANGLELIST,1,corner,sizeof *corner));
+    SHOWS("a filled triangle has no pattern",12,12,0xffffff);
+    // Blocks keep it.
+    HR(IDirect3DDevice8_CreateStateBlock(dev,D3DSBT_PIXELSTATE,&block));
+    STATE(D3DRS_LINEPATTERN,0);
+    HR(IDirect3DDevice8_ApplyStateBlock(dev,block));
+    HR(IDirect3DDevice8_GetRenderState(dev,D3DRS_LINEPATTERN,&value));
+    CHECK(value==PATTERN(4,0x5555));
+    HR(IDirect3DDevice8_DeleteStateBlock(dev,block));
+    STATE(D3DRS_LINEPATTERN,0);
+    STATE(D3DRS_ZENABLE,D3DZB_TRUE);
+    HR(IDirect3DDevice8_SetVertexShader(dev,FLAT));
+    puts("PASS dashed lines");
+    return 1;
+}
+
 // What a new device knows, and states of this version that the next one lost
 static int states(IDirect3DDevice8 *dev) {
     static const struct { DWORD state, value; } fresh[]={{D3DRS_ZBIAS,0},{D3DRS_PATCHSEGMENTS,0x3f800000},{D3DRS_POINTSIZE_MIN,0},{D3DRS_ZVISIBLE,0},{D3DRS_LINEPATTERN,0},
@@ -684,7 +838,7 @@ static int more_checks(IDirect3D8 *d3d,IDirect3DDevice8 *dev) {
     HR(IDirect3DDevice8_BeginScene(dev));
     STATE(D3DRS_LIGHTING,FALSE);
     STATE(D3DRS_CULLMODE,D3DCULL_NONE);
-    CHECK(solids(dev) && lights(dev) && stages(dev) && curves(dev) && palettes(d3d,dev) && models(dev) && layouts(dev) && small(dev));
+    CHECK(solids(dev) && lights(dev) && stages(dev) && curves(dev) && palettes(d3d,dev) && models(dev) && layouts(dev) && small(dev) && patterns(dev));
     HR(IDirect3DDevice8_EndScene(dev));
     return 1;
 }

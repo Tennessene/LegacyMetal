@@ -1,3 +1,12 @@
+# Session 68
+
+- Built [dashed lines](compatibility.md#direct3d-8-the-first-part), the last drawing feature that Direct3D 8 missed. Its rules follow OpenGL's line stipple, because CrossOver's own version ignores them and nothing else could be compared.
+- The hidden suites of Direct3D 8 and 9 passed on the three engines, the visible one of Direct3D 8 as well, and that of Direct3D 9 on CrossOver. DirectDraw was not rerun, since its code did not change.
+- The Unreal Tournament 2003 demo shows the same picture and makes the same kinds of draws with the new build. Halo and TrackMania were not rerun.
+- The owner's own Halo still has the build from before session 65.
+- Every task of Stage 3 is done. In the demo, its highest settings, sound, losing the foreground and three maps are unchecked, and no game has shown a lasting mark on a wall.
+- Next, a game for Stage 4, early Direct3D, or the open parts of Stage 2: the glare in TrackMania and choosing LegacyMetal in Schnitzel.
+
 # Session 67
 
 - The visible Direct3D 8 suite passes on stock Wine and Schnitzel's engine too, and the [demo of Unreal Tournament 2003](compatibility.md#unreal-tournament-2003-demo) runs on both with the same picture as on CrossOver. The exit tests of Stage 3 are met on all three engines.

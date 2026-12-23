@@ -300,9 +300,79 @@ bool Device::roundedDraw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UI
     return true;
 }
 
+// Patterned lines, a state of Direct3D 8. Each line becomes its dashes, cut at the centers of pixels, so that a dash has
+// exactly the pixels that the whole line has there. The low half says how many pixels a bit stands for, the high half
+// holds the bits, and the lowest one comes first. The pattern goes on along a strip and starts again with every other line.
+bool linePatterns=false; // Set by Direct3D 8. The number means nothing in Direct3D 9.
+bool Device::dashed(D3DPRIMITIVETYPE type) const {
+    const DWORD pattern=states[10];
+    return linePatterns && (pattern&0xffff) && pattern>>16!=0xffff &&
+        (type==D3DPT_LINELIST || type==D3DPT_LINESTRIP || (type>=D3DPT_TRIANGLELIST && states[D3DRS_FILLMODE]==D3DFILL_WIREFRAME));
+}
+struct Dashes {
+    DWORD pattern;
+    D3DVIEWPORT9 view;
+    UINT outputs; // Of four floats, with the place in clip space first
+    std::vector<float> &out;
+    INT64 passed=0; // Pixels since the pattern began
+
+    void put(const float *a,const float *b,double t) {
+        for (UINT i=0;i<outputs*4;i++) out.push_back(t<=0 ? a[i] : t>=1 ? b[i] : float(a[i]+(double(b[i])-a[i])*t));
+    }
+    void line(const float *a,const float *b) {
+        // The part in front of the eye, as fractions between both ends in clip space
+        double from=0, to=1;
+        auto limit=[&](double at,double bt) { // Keeps what is not below zero
+            if (at<0 && bt<0) to=-1;
+            else if (at<0) from=std::max(from,at/(at-bt));
+            else if (bt<0) to=std::min(to,at/(at-bt));
+        };
+        if (a[3]<=1e-6f || b[3]<=1e-6f) { limit(a[2],b[2]); limit(a[3]-1e-6,b[3]-1e-6); }
+        if (!(from<to)) return;
+        const double wide=view.Width/2., high=view.Height/2.;
+        auto place=[&](double t,double &x,double &y,double &w) {
+            w=a[3]+(double(b[3])-a[3])*t;
+            x=view.X+((a[0]+(double(b[0])-a[0])*t)/w+1)*wide;
+            y=view.Y+(1-(a[1]+(double(b[1])-a[1])*t)/w)*high;
+        };
+        double x0, y0, w0, x1, y1, w1;
+        place(from,x0,y0,w0);
+        place(to,x1,y1,w1);
+        if (!(fabs(x1-x0)<1e12 && fabs(y1-y0)<1e12)) return;
+        const bool flat=fabs(x1-x0)>=fabs(y1-y0);
+        const double start=flat ? x0 : y0, end=flat ? x1 : y1, way=end<start ? -1 : 1;
+        // A line has one pixel for each step along its longer side. The last one is only there when the line ends beyond its center.
+        const double first=way>0 ? floor(start+0.5) : ceil(start-0.5), last=way>0 ? floor(end+0.5) : ceil(end-0.5);
+        const INT64 count=INT64(fabs(last-first));
+        const DWORD each=pattern&0xffff;
+        auto shown=[&](INT64 n) { return pattern>>(16+(passed+n)/each%16)&1; };
+        // Fractions on the screen and in clip space differ with the perspective.
+        const double fromBefore=from, range=to-from;
+        auto back=[&](double s) { return fromBefore+range*(s*w0/(w1+s*(w0-w1))); };
+        // Dashes far outside of the view are left out, since a line can be very long.
+        const double low=(flat ? view.X : view.Y)-4., beyond=(flat ? view.X+view.Width : view.Y+view.Height)+4.;
+        INT64 n=INT64(std::max(0.,way>0 ? low-first : first-beyond));
+        const INT64 stop=std::min(count+1,INT64(std::max(0.,way>0 ? beyond-first : first-low)));
+        while (n<stop) {
+            auto next=[&](INT64 k) { return k+each-(passed+k)%each; };
+            if (!shown(n)) { n=next(n); continue; }
+            INT64 done=next(n);
+            while (done<stop && shown(done)) done=next(done);
+            auto cut=[&](INT64 k) { return std::min(std::max((first+way*double(k)-start)/(end-start),0.),1.); };
+            if (!n || cut(n)<1) {
+                put(a,b,n ? back(cut(n)) : from);
+                put(a,b,done>count ? to : back(cut(done)));
+            }
+            n=done;
+        }
+        passed+=count;
+    }
+};
+
 static DWORD wrapOf(const DWORD (&states)[256],DWORD i) { return states[i<8 ? D3DRS_WRAP0+i : D3DRS_WRAP8+i-8]&15; }
 // Coordinates that go the short way around, as on a tube. The vertex side runs first, then each triangle gets
 // coordinates that lie next to each other, and a shader that only hands them on draws it.
+// Dashed lines take the same way.
 bool Device::wrappedDraw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT indexSize,const Inline &given,HRESULT &hr) {
     std::vector<INT64> corners;
     if (type<D3DPT_LINELIST || !cornersOf(drawing,type,first,count,base,indexSize,given.indices,corners) || corners.empty()) return false;
@@ -369,6 +439,30 @@ bool Device::wrappedDraw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UI
             }
         }
     }
+    if (dashed(type)) {
+        std::vector<float> cut;
+        Dashes dashes{states[10],viewport,outputs,cut};
+        const size_t row=outputs*4;
+        for (size_t i=0;i+sides<=corners.size();i+=sides) {
+            float *at[3];
+            for (UINT c=0;c<sides;c++) at[c]=out.data()+(i+c)*row;
+            // The whole line or triangle has the color of its first corner.
+            if (states[D3DRS_SHADEMODE]==D3DSHADE_FLAT) for (UINT o=0;o<outputs;o++) if ((p.usages[o]&255)==D3DDECLUSAGE_COLOR)
+                for (UINT c=1;c<sides;c++) memcpy(at[c]+o*4,at[0]+o*4,16);
+            if (sides==2) {
+                if (type==D3DPT_LINELIST) dashes.passed=0;
+                dashes.line(at[0],at[1]);
+                continue;
+            }
+            // Lines have no front, so the side is checked here. Above zero the corners run counterclockwise.
+            auto part=[&](int j,int k) { return double(at[j][0])*at[k][1]-double(at[k][0])*at[j][1]; };
+            const double turn=part(0,1)*at[2][3]+part(1,2)*at[0][3]+part(2,0)*at[1][3];
+            if ((states[D3DRS_CULLMODE]==D3DCULL_CCW && turn>=0) || (states[D3DRS_CULLMODE]==D3DCULL_CW && turn<=0)) continue;
+            dashes.passed=0;
+            for (int c=0;c<3;c++) dashes.line(at[c],at[(c+1)%3]);
+        }
+        out.swap(cut);
+    }
     // One shader for each set of values
     Drawing::Passage *through=nullptr;
     const std::vector<uint32_t> list(p.usages,p.usages+outputs);
@@ -410,7 +504,14 @@ bool Device::wrappedDraw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UI
     drawing.vertex=through->shader;
     drawing.declaration=through->layout;
     unwrapped=true;
-    hr=draw(sides==2 ? D3DPT_LINELIST : D3DPT_TRIANGLELIST,0,corners.size()/sides,0,0,{out.data(),UINT(out.size()*4),outputs*16,nullptr,0});
+    // Dashes can be many more than the lines were.
+    const bool lines=sides==2 || dashed(type);
+    const size_t corner=outputs*4, portion=lines && dashed(type) ? size_t(1)<<14 : std::max<size_t>(out.size()/corner,1);
+    hr=D3D_OK;
+    for (size_t i=0, total=out.size()/corner;i<total && SUCCEEDED(hr);i+=portion) {
+        const size_t n=std::min(portion,total-i);
+        hr=draw(lines ? D3DPT_LINELIST : D3DPT_TRIANGLELIST,0,UINT(n/(lines ? 2 : 3)),0,0,{out.data()+i*corner,UINT(n*corner*4),outputs*16,nullptr,0});
+    }
     unwrapped=false;
     drawing.vertex=vertex;
     drawing.declaration=layout;

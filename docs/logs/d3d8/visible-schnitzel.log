@@ -1,5 +1,6 @@
+Direct3D 8 probe, visible, Schnitzel's engine, December 22, 2026, x86 then x64
 0190:err:ole:start_rpcss Failed to start RpcSs service
-caps vs fffe0101 ps ffff0104 constants 256 raster 00336190
+caps vs fffe0101 ps ffff0104 constants 256 raster 00336198
 PASS adapter, modes and capabilities
 PASS states of this version, limits and pictures in memory
 PASS cube and volume textures
@@ -12,39 +13,40 @@ PASS palettes
 PASS pixel shaders of models 1.1 to 1.4
 PASS layouts with several types, address register and matrix
 PASS cursor, gamma and vertices worked out in advance
+PASS dashed lines
 PASS objects and references
 PASS vertices, indices, textures and bias
 PASS shaders by number
 PASS copies of parts
 smallest point 00000000
 PASS state blocks by number
-presented 10874.701010 111x74 exact=0 picture=0,0,111x74 first=ffc06030
+presented 11938.149228 111x74 exact=0 picture=0,0,111x74 first=ffc06030
 PASS vertices, indices, textures and bias
-presented 10874.751010 111x74 exact=0 picture=0,0,111x74 first=ff3060c0
-presented 10875.067676 232x146 exact=0 picture=0,0,232x146 first=ff30c060
+presented 11938.215894 111x74 exact=0 picture=0,0,111x74 first=ff3060c0
+presented 11938.515894 232x146 exact=0 picture=0,0,232x146 first=ff30c060
 4 samples, 48 mixed pixels, 0 wrong
-presented 10875.217676 111x74 exact=0 picture=0,0,111x74 first=ff207050
-presented 10875.251009 111x74 exact=0 picture=0,0,111x74 first=ffa06030
-presented 10875.284343 111x74 exact=0 picture=0,0,111x74 first=ff3060a0
-presented 10875.317676 111x74 exact=0 picture=0,0,111x74 first=ff604020
+presented 11938.649227 111x74 exact=0 picture=0,0,111x74 first=ff207050
+presented 11938.699227 111x74 exact=0 picture=0,0,111x74 first=ffa06030
+presented 11938.732560 111x74 exact=0 picture=0,0,111x74 first=ff3060a0
+presented 11938.765893 111x74 exact=0 picture=0,0,111x74 first=ff604020
 PASS second window, several samples and flips
-presented 10875.667675 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10875.701008 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10875.734342 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10875.767675 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10875.801008 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10877.834338 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
-presented 10877.867672 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 11939.115893 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11939.149226 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11939.182560 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11939.215893 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11939.249226 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11941.265890 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 11941.299223 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
 PASS exclusive device lost and restored
-presented 10878.234338 111x74 exact=0 picture=0,0,111x74 first=ff20a060
+presented 11941.665889 111x74 exact=0 picture=0,0,111x74 first=ff20a060
 PASS fullscreen and back
-LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=25 pipelines=26
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=31 pipelines=32
 LegacyMetal pictures shown=15 skipped=0 waiting=0
 LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=1 pipelines=1
 LegacyMetal pictures shown=0 skipped=0 waiting=0
 PASS four threads on one device
 PASS probe presents=15
-caps vs fffe0101 ps ffff0104 constants 256 raster 00336190
+caps vs fffe0101 ps ffff0104 constants 256 raster 00336198
 PASS adapter, modes and capabilities
 PASS states of this version, limits and pictures in memory
 PASS cube and volume textures
@@ -57,33 +59,34 @@ PASS palettes
 PASS pixel shaders of models 1.1 to 1.4
 PASS layouts with several types, address register and matrix
 PASS cursor, gamma and vertices worked out in advance
+PASS dashed lines
 PASS objects and references
 PASS vertices, indices, textures and bias
 PASS shaders by number
 PASS copies of parts
 smallest point 00000000
 PASS state blocks by number
-presented 10879.251003 111x74 exact=0 picture=0,0,111x74 first=ffc06030
+presented 11943.149220 111x74 exact=0 picture=0,0,111x74 first=ffc06030
 PASS vertices, indices, textures and bias
-presented 10879.301003 111x74 exact=0 picture=0,0,111x74 first=ff3060c0
-presented 10879.651002 232x146 exact=0 picture=0,0,232x146 first=ff30c060
+presented 11943.199220 111x74 exact=0 picture=0,0,111x74 first=ff3060c0
+presented 11943.582553 232x146 exact=0 picture=0,0,232x146 first=ff30c060
 4 samples, 48 mixed pixels, 0 wrong
-presented 10879.784335 111x74 exact=0 picture=0,0,111x74 first=ff207050
-presented 10879.834335 111x74 exact=0 picture=0,0,111x74 first=ffa06030
-presented 10879.867669 111x74 exact=0 picture=0,0,111x74 first=ff3060a0
-presented 10879.917668 111x74 exact=0 picture=0,0,111x74 first=ff604020
+presented 11943.715886 111x74 exact=0 picture=0,0,111x74 first=ff207050
+presented 11943.765886 111x74 exact=0 picture=0,0,111x74 first=ffa06030
+presented 11943.815886 111x74 exact=0 picture=0,0,111x74 first=ff3060a0
+presented 11943.849219 111x74 exact=0 picture=0,0,111x74 first=ff604020
 PASS second window, several samples and flips
-presented 10880.267668 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10880.301001 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10880.334335 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10880.367668 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10880.401001 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
-presented 10881.834332 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
-presented 10881.867665 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 11944.215885 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11944.265885 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11944.299218 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11944.332552 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11944.365885 1470x956 exact=186420 picture=97,0,1275x956 first=ff2060a0
+presented 11945.865883 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
+presented 11945.899216 1470x956 exact=186420 picture=97,0,1275x956 first=ffa06020
 PASS exclusive device lost and restored
-presented 10882.250998 111x74 exact=0 picture=0,0,111x74 first=ff20a060
+presented 11946.265882 111x74 exact=0 picture=0,0,111x74 first=ff20a060
 PASS fullscreen and back
-LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=25 pipelines=26
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=31 pipelines=32
 LegacyMetal pictures shown=15 skipped=0 waiting=0
 LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=1 pipelines=1
 LegacyMetal pictures shown=0 skipped=0 waiting=0

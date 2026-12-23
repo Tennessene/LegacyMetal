@@ -1219,6 +1219,7 @@ struct Device : Direct3DDevice9ExStubs {
     HRESULT draw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &);
     bool fill(GpuDraw &,const Inline &,bool shown=true);
     bool roundedDraw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &,HRESULT &);
+    bool dashed(D3DPRIMITIVETYPE) const;
     bool wrappedDraw(D3DPRIMITIVETYPE,UINT first,UINT count,INT base,UINT indexSize,const Inline &,HRESULT &);
     void traceDraw(const GpuDraw &,bool visible);
     void sendLighting(const GpuDraw &);

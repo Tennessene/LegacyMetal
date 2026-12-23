@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 67 ran the visible Direct3D 8 suite and the demo of Unreal Tournament 2003 on stock Wine and Schnitzel's engine too, and both pass. It fixed a slightly blurred picture on stock Wine with Retina displays. Dashed lines in Direct3D 8 are still not built.",
+  "session": "Session 68 built dashed lines, the last drawing feature that Direct3D 8 missed, and checked them on the three engines. Every task of Direct3D 8 is done. Next is a game for early Direct3D, or the open parts of Direct3D 9.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T03:54:12+00:00"
+      "recorded": "2026-12-23T04:07:34+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -72,7 +72,7 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-23T02:08:34+00:00"
+      "recorded": "2026-12-23T04:08:11+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
@@ -84,39 +84,39 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:55:05+00:00"
+      "recorded": "2026-12-23T04:04:47+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:55:46+00:00"
+      "recorded": "2026-12-23T04:05:25+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:55:13+00:00"
+      "recorded": "2026-12-23T04:04:54+00:00"
     },
     "stock-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:54:08+00:00"
+      "recorded": "2026-12-23T04:03:45+00:00"
     },
     "crossover-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:54:14+00:00"
+      "recorded": "2026-12-23T04:03:52+00:00"
     },
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:54:48+00:00"
+      "recorded": "2026-12-23T04:04:24+00:00"
     },
     "crossover-d3d8": {
       "status": "pass",
-      "recorded": "2026-12-23T02:09:10+00:00"
+      "recorded": "2026-12-23T04:06:02+00:00"
     },
     "stock-d3d8": {
       "status": "pass",
-      "recorded": "2026-12-23T03:53:26+00:00"
+      "recorded": "2026-12-23T04:06:26+00:00"
     },
     "schnitzel-d3d8": {
       "status": "pass",
-      "recorded": "2026-12-23T03:49:47+00:00"
+      "recorded": "2026-12-23T04:07:31+00:00"
     }
   },
   "milestones": [
@@ -1113,7 +1113,9 @@
         },
         {
           "name": "Dashed lines (D3DRS_LINEPATTERN)",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d8/visible.log",
+          "check": "crossover-d3d8"
         },
         {
           "name": "Run a D3D8 game",

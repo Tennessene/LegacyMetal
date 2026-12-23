@@ -1250,7 +1250,7 @@ HRESULT Device::draw(D3DPRIMITIVETYPE type,UINT first,UINT count,INT base,UINT i
     if (!unwrapped) {
         DWORD wraps=0;
         for (DWORD i=0;i<16;i++) wraps|=states[i<8 ? D3DRS_WRAP0+i : D3DRS_WRAP8+i-8]&15;
-        if (HRESULT hr; wraps && wrappedDraw(type,first,count,base,indexSize,given,hr)) return hr;
+        if (HRESULT hr; (wraps || dashed(type)) && wrappedDraw(type,first,count,base,indexSize,given,hr)) return hr;
     }
     GpuDraw d{};
     d.targets[0]={target->id,target->level};
