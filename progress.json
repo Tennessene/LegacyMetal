@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 72 built Glide 2 on the Direct3D core. Its probe passes hidden and visible on CrossOver, stock Wine and Schnitzel's engine, and the Unreal Tournament demo of 1999 plays through it on all three. glide3x.dll and the early glide.dll are not begun.",
+  "session": "Session 72 built Glide 2 and Glide 3 on the Direct3D core. Both probes pass hidden and visible on CrossOver, stock Wine and Schnitzel's engine, and the Unreal Tournament demo of 1999 plays through Glide 2 on all three. No game has used Glide 3 yet, and the early glide.dll is not begun.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T19:58:56+00:00"
+      "recorded": "2026-12-23T20:09:35+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T19:58:56+00:00"
+      "recorded": "2026-12-23T20:09:35+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T19:58:56+00:00"
+      "recorded": "2026-12-23T20:09:35+00:00"
     },
     "control": {
       "status": "pass",
@@ -180,15 +180,15 @@
     },
     "crossover-glide": {
       "status": "pass",
-      "recorded": "2026-12-23T19:51:34+00:00"
+      "recorded": "2026-12-23T20:08:22+00:00"
     },
     "stock-glide": {
       "status": "pass",
-      "recorded": "2026-12-23T19:57:24+00:00"
+      "recorded": "2026-12-23T20:08:57+00:00"
     },
     "schnitzel-glide": {
       "status": "pass",
-      "recorded": "2026-12-23T19:57:40+00:00"
+      "recorded": "2026-12-23T20:09:16+00:00"
     }
   },
   "milestones": [
@@ -1364,7 +1364,9 @@
         },
         {
           "name": "glide3x.dll",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Verify early glide.dll ABI",
@@ -1384,7 +1386,9 @@
         },
         {
           "name": "Vertex layouts",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/glide/crossover.log",
+          "check": "crossover-glide"
         },
         {
           "name": "Texture mapping units",

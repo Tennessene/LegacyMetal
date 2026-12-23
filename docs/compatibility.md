@@ -624,6 +624,14 @@ Session 72, December 23, 2026. Logs: [CrossOver](logs/glide/crossover.log), [sto
 - The [Glide page](glide.md#glide-2-as-built) lists what is missing.
 - The first run on a Mac takes longer, because Metal compiles about 1700 shaders. The hidden run is split into three parts for that.
 
+## Glide 3, the first part
+
+Session 72, December 23, 2026, in the same logs as Glide 2.
+
+- The probe passes hidden and visible on the three engines. It covers the answers to questions, vertex layouts, all nine kinds of vertex arrays with culling, clip coordinates with viewport and depth range, two texture chips with coordinates and w of their own, mirroring, tables, shapes, levels, levels spread over texture memory, fog, the frame buffer, swaps, saved states and a second start.
+- The units, texture formats and depth are the code of Glide 2, whose probe has every combination. They were not repeated.
+- No game has used it yet. The [Glide page](glide.md#glide-3-as-built) lists what is missing.
+
 ## Unreal Tournament demo of 1999
 
 Session 72, December 23, 2026. Version 348, unchanged, without its installer and without a network. [Log](logs/glide/unreal-tournament.log).

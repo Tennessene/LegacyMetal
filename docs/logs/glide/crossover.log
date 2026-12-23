@@ -1,4 +1,4 @@
-Glide 2 probe, visible, then hidden in three parts, crossover, December 23, 2026
+Glide 2 and 3 probes, visible, then hidden with Glide 2 in three parts, crossover, December 23, 2026
 PASS combine units in 792 ways
 PASS two texture chips in 88 ways
 PASS ready-made functions
@@ -21,7 +21,33 @@ PASS forty pictures
 PASS window of the program left alone
 PASS a second start
 PASS probe
+PASS answers
+PASS vertex layouts
+PASS vertex arrays
+PASS clip coordinates, viewport and depth range
+PASS two chips and mirrored textures
+PASS tables, shapes and levels
+PASS fog
+PASS frame buffer
+PASS swaps
+PASS saved states
+PASS forty pictures
+PASS a second start
+PASS probe
 
+PASS answers
+PASS vertex layouts
+PASS vertex arrays
+PASS clip coordinates, viewport and depth range
+PASS two chips and mirrored textures
+PASS tables, shapes and levels
+PASS fog
+PASS frame buffer
+PASS swaps
+PASS saved states
+PASS forty pictures
+PASS a second start
+PASS probe
 PASS answers
 PASS shapes and clears
 PASS blending
@@ -42,8 +68,8 @@ PASS window of the program left alone
 PASS a second start
 PASS probe
 PASS combine units in 396 ways
-PASS probe
-PASS combine units in 396 ways
 PASS two texture chips in 88 ways
 PASS ready-made functions
+PASS probe
+PASS combine units in 396 ways
 PASS probe

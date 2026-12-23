@@ -5,8 +5,10 @@
 - The [Unreal Tournament demo of 1999](compatibility.md#unreal-tournament-demo-of-1999) plays through Glide on the three engines and looks like its own Direct3D renderer. Sound, losing the foreground and long play are untried.
 - The picture of Glide has a window of its own. The game stopped drawing when its window was changed.
 - Not built in Glide 2: smoothed edges, writes to the frame buffer through the pixel units, a depth test against the bias, packed textures, texture files and smaller parts. They are written to the log when a program asks for them. The [Glide page](glide.md#glide-2-as-built) has the list.
-- glide2x.dll is not part of `make component` yet, so Schnitzel cannot offer it.
-- Next, glide3x.dll, then the early glide.dll. After Glide, one check of Halo, TrackMania and Unreal Tournament 2003, as the owner decided.
+- glide2x.dll and glide3x.dll are not part of `make component` yet, so Schnitzel cannot offer them.
+- [Glide 3](compatibility.md#glide-3-the-first-part) is built on the same code, as glide3x.dll. Its probe passes hidden and visible on the three engines. No game has used it, so it needs one, and a download needs the owner's approval.
+- After the code was divided between both versions, the probe of Glide 2 passed again everywhere, and Unreal Tournament was played again on CrossOver only.
+- Next, the early glide.dll and a game for Glide 3. After Glide, one check of Halo, TrackMania and Unreal Tournament 2003, as the owner decided.
 
 # Session 71
 

@@ -1,11 +1,11 @@
 # Glide plan
 
-Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-as-built) and runs its first game. glide3x.dll and the early glide.dll are not begun.
+Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-as-built) and runs its first game. [Glide 3](#glide-3-as-built) is built and passes its probe, but no game has used it. The early glide.dll is not begun.
 
 ## Glide 2, as built
 
-- `pe/glide/glide2x.cpp` holds the state, texture memory, drawing and the frame buffer, `exports.inc` the functions, `shader.h` turns the units into ps_2_0, `textures.h` has sizes and formats. `tools/glide_exports.py` writes the list of names.
-- All 53 functions that the game imports have the same names and the same places in the list as in the DLL it was linked with. Those places also show that the original has nine more names than the published header. Which ones is a guess, see the end of `exports.inc`.
+- `pe/glide/card.h` holds the state, texture memory, drawing and the frame buffer, `shared.inc` the functions that both versions have and `exports2.inc` the rest, `shader.h` turns the units into ps_2_0, `textures.h` has sizes and formats. `tools/glide_exports.py` writes the list of names.
+- All 53 functions that the game imports have the same names and the same places in the list as in the DLL it was linked with. Those places also show that the original has nine more names than the published header. Which ones is a guess, see the end of `exports2.inc`.
 - The picture has a window of its own over the program's, without focus and open to the pointer. Changing the program's window, as Direct3D does, made Unreal Tournament stop drawing after one picture.
 - The device is of the newer kind of Direct3D 9 (Ex), which is never lost, because Glide knows no lost device.
 - A lock for writing reads the picture first, which waits for the graphics card. A game that does this often could be slow.
@@ -17,6 +17,15 @@ Written to the log as unsupported, and not built:
 - Textures and pixels packed with RLE, files with textures (3df), other byte orders of the frame buffer, counted pixels, film functions.
 
 Dithering does nothing, since pictures have 8 bits for each color. A program sees a Voodoo2 with two texture chips of 4 MB. The list below is the plan from before, which the code follows except where this section says otherwise.
+
+## Glide 3, as built
+
+- `exports3.inc` has its functions and `vertices3.h` turns vertices of any layout into those of Glide 2. Everything behind that is the same code.
+- The numbers come from the header of the released Glide 3. The headers in `build/reference` are an older draft, whose numbers for grGet differ, and there grSstWinClose takes no context.
+- Levels and shapes are powers of two there, both units share their tables, textures can be mirrored, and vertices can come before the division by w.
+- A part that a layout leaves out gets white, w 1, or the coordinates of the unit before. The header does not say what the cards did.
+- Not built, besides what Glide 2 misses: fog by a coordinate of its own, palettes with alpha and other extensions. grGetString names no extension, so programs should not ask for them.
+- The sizes of memory, revisions and limits are those of a Voodoo2. A game that wants a Voodoo3 or larger textures may not like that.
 
 ## The first game
 
