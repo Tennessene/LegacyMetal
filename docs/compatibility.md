@@ -647,9 +647,19 @@ Session 72, December 23, 2026, on CrossOver only. The demo of June 1999, unpacke
 - It finds its video modes through glide3x.dll by itself and plays in fullscreen at 640 by 480: intro, menu, and a mission with walking, turning and shooting. It uses both texture chips, the W-buffer, alpha test and blending. Nothing it asks for is missing.
 - The program needs Windows 95 or 98. It switches interrupts off and on, which ends a program on every newer Windows and on Wine. The test launcher watches it as a debugger and passes over those two instructions, as the old systems did. Without that it does not start here, with any renderer. LegacyMetal itself does nothing about it.
 - Its Direct3D version crashes with CrossOver's own ddraw.dll and runs with LegacyMetal's. Shapes, textures and lights agree at the same place. Direct3D is about twice as bright there, because the game doubles the light by blending in Direct3D and not in Glide. In Glide it asks for a gamma of 1.8 instead.
-- One picture of the Direct3D version showed white parts right after the mission began and none two seconds later. This was not looked into.
-- The Direct3D version ignored its gamma setting. LegacyMetal's ddraw.dll has no gamma control, which is the likely reason.
+- The Direct3D version first showed stray colors on some parts at the start of a mission and over its pause menu. The game leaves old numbers in the highlight color of its vertices, and LegacyMetal began with highlights switched on. In Direct3D 3 they begin switched off, as the runners' own versions say, and only in Direct3D 1 and 2 on. Since then the pictures are clean.
+- The Direct3D version ignored its gamma setting, because LegacyMetal had [no gamma control](#brightness-curve-of-directdraw). It follows it now.
 - Not tried: sound was on but not listened to, speed was not measured, and long play, other sizes, losing the foreground, stock Wine and Schnitzel's engine are open. The license allows one computer and copies for backup, so copies for the other engines need the owner's word.
+
+## Brightness curve of DirectDraw
+
+Session 72, December 23, 2026. Logs: [CrossOver](logs/gamma/crossover.log), [stock Wine](logs/gamma/stock.log), [Schnitzel's engine](logs/gamma/schnitzel.log).
+
+- Every surface has IDirectDrawGammaControl, and the capabilities say so. The curve counts in fullscreen, for pictures with 8, 16, 24 and 32 bits, and at once for the picture that is shown. Programs still read the colors that they drew.
+- The probe checks 16 and 32 bits, hidden and visible on the three engines, on x86 and x64. CrossOver's own ddraw.dll cannot change the mode on this Mac, so it gave no comparison. 8 and 24 bits use the same code and were not checked with a curve.
+- It is applied when a picture goes to the display. The suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed hidden and visible on the three engines, and the hidden activation suites on CrossOver and stock Wine. Tomb Raider II, Monster Truck Madness and Chicken Tournament look the same on stock Wine.
+- One suite on Schnitzel's engine failed in 2 of 3 runs at first, because the new test went back to fullscreen in the same instant and macOS never showed that picture. The test waits 750 milliseconds now, as older ones do, and passed three times in a row.
+- Calibration does not exist, and the flag for it changes nothing.
 
 ## Unreal Tournament demo of 1999
 

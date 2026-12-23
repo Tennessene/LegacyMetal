@@ -1,0 +1,7 @@
+Brightness curve of DirectDraw and defaults of Direct3D 3, stock, December 23, 2026
+stock 5 times PASS probe, 0 times the curve
+stock-offscreen 3 times PASS probe, 0 times the curve
+stock-d3dold 2 times PASS probe, 0 times the curve
+stock-d3dold-offscreen 2 times PASS probe, 0 times the curve
+stock-d3d7 2 times PASS probe, 0 times the curve
+stock-d3d7-offscreen 2 times PASS probe, 0 times the curve

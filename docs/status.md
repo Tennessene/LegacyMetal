@@ -10,10 +10,10 @@
 - The three DLLs of Glide are not part of `make component` yet, so Schnitzel cannot offer them.
 - [Glide 3](compatibility.md#glide-3-the-first-part) is built on the same code, as glide3x.dll. Its probe passes hidden and visible on the three engines. The [Slave Zero demo](compatibility.md#slave-zero-demo) plays through it on CrossOver, with a test launcher that passes over two instructions of Windows 98.
 - After the code was divided between both versions, the probe of Glide 2 passed again everywhere, and Unreal Tournament was played again on CrossOver only.
-- LegacyMetal's ddraw.dll has no gamma control. Slave Zero's Direct3D version seems to miss it, and once showed white parts at the start of a mission. Both are open.
+- ddraw.dll has a [brightness curve](compatibility.md#brightness-curve-of-directdraw) now, and Direct3D 3 begins without highlights. Both came from Slave Zero, whose Direct3D version looks right since then. The messages between the DLL and its Metal side have version 11, so both have to be replaced together.
 - Checked once after Glide, as the owner decided: Halo, TrackMania and the Unreal Tournament 2003 demo on CrossOver with the current build. [Nothing changed](logs/games-after-glide.log) in their pictures, and nothing new is reported as unsupported. Halo's benchmark averages 51.5 frames per second, against 46 to 51 before. The first run after a new build has about 7 seconds of extra pauses while Metal compiles shaders, and they are gone in the second. The three games were not rerun on the other two engines.
 - The owner's own Halo still has the build from before session 65.
-- Next, the two open points of ddraw.dll, the three DLLs of Glide in `make component`, and the open parts of Stage 2: the glare in TrackMania and choosing LegacyMetal in Schnitzel.
+- Next, the three DLLs of Glide in `make component`, and the open parts of Stage 2: the glare in TrackMania and choosing LegacyMetal in Schnitzel.
 
 # Session 71
 

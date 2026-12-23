@@ -1,0 +1,7 @@
+Brightness curve of DirectDraw and defaults of Direct3D 3, crossover, December 23, 2026
+crossover 6 times PASS probe, 0 times the curve
+crossover-offscreen 3 times PASS probe, 0 times the curve
+crossover-d3dold 2 times PASS probe, 0 times the curve
+crossover-d3dold-offscreen 2 times PASS probe, 0 times the curve
+crossover-d3d7 2 times PASS probe, 0 times the curve
+crossover-d3d7-offscreen 2 times PASS probe, 0 times the curve
