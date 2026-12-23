@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8, stock-d3d7-offscreen, crossover-d3d7-offscreen, schnitzel-d3d7-offscreen, crossover-d3d7, stock-d3d7, schnitzel-d3d7, stock-d3dold-offscreen, crossover-d3dold-offscreen, schnitzel-d3dold-offscreen, crossover-d3dold, stock-d3dold, schnitzel-d3dold
 
-Session 71 finished the test runs of early Direct3D and merged it into main. The Tomb Raider II demo runs on Direct3D 2 and the Monster Truck Madness trial races in fullscreen with execute buffers, both on CrossOver without a change to the drawing.
+Session 71 merged early Direct3D into main. Chicken Tournament, the Tomb Raider II demo and the Monster Truck Madness trial, which uses execute buffers, run on CrossOver, stock Wine and Schnitzel's engine. Chicken Tournament is slow on Schnitzel's engine.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

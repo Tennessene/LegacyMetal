@@ -619,7 +619,8 @@ A free 3D game by Sascha Hlusiak from 2003, made with the DirectX 7 SDK. It is t
 - The game shows about 200 frames per second in a window and about 120 on CrossOver's own. That one was recording every call then, so the two numbers are not a comparison.
 - It is version ct.zip from the [author's page](https://www.saschahlusiak.de/chicken-tournament/), SHA-256 db7e728167e694e6fea3fa9858f457ec2c4d076c25cc67225f0a976603eeb240.
 - It [starts again with Direct3D 1 to 3 in the same file](logs/chicken/session-71.log), in a window and in fullscreen, up to the first seconds of play. Loading took 35 to 75 seconds this time, most of it at the step Music. CrossOver's own ddraw.dll waited there as well, in the one run made with it, in a window. Why it was faster before is not known.
-- Not checked yet are longer play, the harvester and weapons, other resolutions, sound, losing the foreground and the other two engines.
+- It plays in a window on [stock Wine 11.23](logs/early-games-stock.log) and [Schnitzel's engine](logs/early-games-schnitzel.log). Stock Wine shows about 400 frames per second. Schnitzel's engine showed 12 to 60 in two runs, and with its own ddraw.dll 116, then 70, then 31 in one run. The world is random, so these numbers do not compare the two. Why that engine is slow in this game is not known.
+- Not checked yet are longer play, the harvester and weapons, other resolutions, sound and losing the foreground.
 
 ## Monster Truck Madness trial
 
@@ -631,7 +632,8 @@ The first game that draws with execute buffers, from 1996 and made for DirectX 2
 - Smoke is solid with a dark edge. The game's own renderer draws it see-through. With Direct3D the game asks for a texture whose pixels are either solid or clear, blended with ONE and INVSRCALPHA, so this follows from its request as far as we can tell. No working version was there to compare with.
 - The menu bar of its window stays visible above the picture. Whether it did on Windows is not checked.
 - Reported as Windows 98, the game ends with a privileged instruction. It runs with the bottle's Windows 10.
-- Not checked yet are a whole race, sound, other tracks, losing the foreground and the other two engines.
+- It races the same way on [stock Wine 11.23](logs/early-games-stock.log) and [Schnitzel's engine](logs/early-games-schnitzel.log), seen at the start, while driving and from behind.
+- Not checked yet are a whole race, sound, other tracks and losing the foreground.
 - With LEGACYMETAL_TRACE=1 every new kind of instruction is written to the log once.
 - The trial is mtmtrial.zip from [archive.org](https://archive.org/details/MonsterTruckMadness_1020), SHA-256 0e4ab2d49a3849f66a496b96e47aff9287407f605e6aabb3e444aebf8e0788b1. The owner accepted its license, which forbids taking the program apart. The files were unpacked without its installer, and only its settings file was changed.
 
@@ -643,7 +645,8 @@ The first game on Direct3D 1 to 3, from 1997 and made for DirectX 5. On December
 - Checked are its settings dialog, the title, the start of the level, walking, a jump, shots, the inventory, and switching the depth buffer and the smoothing of textures with F7 and F8. All in a window of 512x384, and the title, level start and inventory also in fullscreen at 640x480. LegacyMetal logged nothing as unsupported.
 - The level starts at the same spot every time. After the known difference in color handling, 0.6 percent of the pixels differ from CrossOver's own by more than 16 of 255, mostly on Lara, who breathes. The other scenes were compared by eye only.
 - Its 256-color mode shows the title in fullscreen. In a window the game refuses it with WrongBitDepth. That was not tried on CrossOver's own.
-- Not checked yet are the rest of the level, water, enemies, sound, losing the foreground, other resolutions and the other two engines.
+- On [stock Wine 11.23](logs/early-games-stock.log) and [Schnitzel's engine](logs/early-games-schnitzel.log) the title, the start of the level, a jump and shots look the same as on CrossOver, by eye and in a window only.
+- Not checked yet are the rest of the level, water, enemies, sound, losing the foreground and other resolutions.
 - The demo is Tomb2.zip from [archive.org](https://archive.org/details/TOMBRAI2), SHA-256 db20f6e76bf8c235a61f59edf958c4c5ac3865989b533978d0884f5cbfeff31e. No license for the game was found in it. The files were unpacked without its installer, the game was not changed, and Microsoft's DirectX files in it were not used. The game expects the files in a folder named tomb2 on a CD drive.
 
 ## Unreal Tournament 2003 demo

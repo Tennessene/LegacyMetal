@@ -9,7 +9,10 @@
 - The owner's own Halo still has the build from before session 65.
 - The [Monster Truck Madness trial](compatibility.md#monster-truck-madness-trial) races in fullscreen with execute buffers on CrossOver, where CrossOver's own ddraw.dll cannot switch to fullscreen. Its smoke is solid, probably as the game asks for it, but there is no working version to compare with.
 - LegacyMetal can log the kinds of execute buffer instructions. With this last change the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines. The visible ones were not rerun after it.
-- Next, the games of Stage 4 on stock Wine and Schnitzel's engine, then the missing textures of early Direct3D, and showing its pictures without fetching them back.
+- All three games of Stage 4 also run on [stock Wine](logs/early-games-stock.log) and [Schnitzel's engine](logs/early-games-schnitzel.log). Chicken Tournament is slow on Schnitzel's engine, also with that engine's own ddraw.dll. The cause is open.
+- The exit tests of Stage 4 stay partial, because fog by table is unchecked and several textures are not built.
+- The owner wants to compare with real Windows, for every version of DirectX. No Windows machine is set up for it yet.
+- Next, a reference on real Windows if there is a machine for it, the missing textures and fog by table of early Direct3D, and showing its pictures without fetching them back.
 
 # Session 70, stopped midway
 

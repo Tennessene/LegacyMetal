@@ -1,0 +1,48 @@
+Session 71, December 23, 2026. The three early Direct3D games on schnitzel, LegacyMetal build of commit ee0574d.
+
+tr
+window 00020054 [Tomb Raider II] class [Dude:TombRaiderII:DDWndClass] 512x384
+LegacyMetal Apple M5 host=x86_64 verify=0
+trace 0.00 count=2 first=0 base=0 viewport=0,0,512x384,0-1 kind=5 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=108 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.01 count=2 first=0 base=0 viewport=0,0,512x384,0-1 kind=6 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.09 count=2 first=0 base=0 viewport=0,0,512x384,0-1 kind=6 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 1.02 count=2 first=0 base=0 viewport=0,0,512x384,0-1 kind=6 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures
+trace 9.04 count=1 first=0 base=0 viewport=0,0,512x384,0-1 kind=4 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 9.04 count=1 first=0 base=0 viewport=0,0,512x384,0-1 kind=3 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures
+trace 9.52 count=2 first=0 base=0 viewport=0,0,512x384,0-1 kind=6 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures
+trace 9.62 count=2 first=0 base=0 viewport=0,0,512x384,0-1 kind=6 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=108 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 9.62 count=2 first=0 base=0 viewport=0,0,512x384,0-1 kind=6 indexed=0 inline=1 vs=0 ps=0 target=512x384/22 depth=1 z=108 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures
+
+mm
+window 00030094 [Monster Truck Madness] class [#32770] 327x158
+window 00010076 [Monster Truck Madness Trial Version] class [Afx:400000:8:20052:0:20062] 640x480
+window 000300BC [] class [#32768] 135x100
+window 000400BC [Graphic Options] class [#32770] 432x364
+window 000700B8 [Please Wait...] class [#32770] 321x63
+LegacyMetal Apple M5 host=x86_64 verify=0
+trace execute buffer instruction 8 way 0 count=27
+trace execute buffer instruction 9 way 2 count=1
+trace execute buffer instruction 3 way 0 count=2
+trace 0.00 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=0 z=000 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=3 bias=0,0 fvf=0 visible=1 textures
+trace 0.16 count=62 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=0 z=000 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=1 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.16 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=0 z=000 stencil=0 blend=1:2,6,1,2,6,1 mask=f cull=1 alpha=0/0 fog=3 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.16 count=6 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=0 z=000 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=3 bias=0,0 fvf=0 visible=1 textures 0:3
+
+ct
+window 00010056 [Select Connection] class [#32770] 281x180
+window 00020056 [Multiplayer] class [#32770] 476x335
+window 00010096 [Game Settings] class [#32770] 206x310
+window 0004005A [Chicken Tournament - Server] class [MyMainWindow] 632x446
+LegacyMetal Apple M5 host=x86_64 verify=0
+trace 0.00 count=2 first=0 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=0 vs=0 ps=0 target=632x446/22 depth=1 z=004 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=3 alpha=0/0 fog=4 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.00 count=392 first=0 base=0 viewport=0,0,632x446,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=632x446/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=3 alpha=0/0 fog=8086a04 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.00 count=8 first=0 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=0 vs=0 ps=0 target=632x446/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=3 alpha=7/192 fog=8086a04 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.00 count=8 first=20 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=0 vs=0 ps=0 target=632x446/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=3 alpha=0/0 fog=8086a04 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.00 count=484 first=0 base=0 viewport=0,0,632x446,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=632x446/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=3 alpha=0/0 fog=8086a04 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.00 count=2 first=0 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=1 vs=0 ps=0 target=632x446/22 depth=1 z=114 stencil=0 blend=1:3,2,1,3,2,1 mask=f cull=1 alpha=0/0 fog=8086a04 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.01 count=2 first=0 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=1 vs=0 ps=0 target=632x446/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=3 alpha=7/8 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.01 count=2 first=0 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=1 vs=0 ps=0 target=632x446/22 depth=1 z=014 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=3 alpha=7/200 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.01 count=6 first=0 base=0 viewport=0,0,632x446,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=632x446/22 depth=1 z=014 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=3 alpha=7/8 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 0.01 count=2 first=0 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=1 vs=0 ps=0 target=632x446/22 depth=1 z=014 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=3 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 5.38 count=20 first=0 base=0 viewport=0,0,632x446,0-1 kind=4 indexed=0 inline=1 vs=0 ps=0 target=632x446/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=3 alpha=7/223 fog=4 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 5.39 count=2 first=0 base=0 viewport=0,0,632x446,0-1 kind=5 indexed=0 inline=1 vs=0 ps=0 target=632x446/22 depth=1 z=014 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=3 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures

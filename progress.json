@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 71 finished the test runs of early Direct3D and merged it into main. The Tomb Raider II demo runs on Direct3D 2 and the Monster Truck Madness trial races in fullscreen with execute buffers, both on CrossOver without a change to the drawing.",
+  "session": "Session 71 merged early Direct3D into main. Chicken Tournament, the Tomb Raider II demo and the Monster Truck Madness trial, which uses execute buffers, run on CrossOver, stock Wine and Schnitzel's engine. Chicken Tournament is slow on Schnitzel's engine.",
   "tests": {
     "native": {
       "status": "pass",
