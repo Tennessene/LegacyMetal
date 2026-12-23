@@ -5,14 +5,14 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**46.98% weighted** · 144 of 293 required subtasks complete
+**48.46% weighted** · 147 of 294 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 17/28 | 60.7% |
 | 1. DirectDraw | 20% | 89/92 | 96.7% |
 | 2. D3D9 and 9Ex | 21% | 27/38 | 71.1% |
-| 3. D3D8 | 10% | 11/14 | 78.6% |
+| 3. D3D8 | 10% | 14/15 | 93.3% |
 | 4. Early Direct3D | 13% | 0/24 | 0.0% |
 | 5. Glide | 12% | 0/24 | 0.0% |
 | 6. Coverage | 6% | 0/18 | 0.0% |
@@ -22,9 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8
 
-Session 66 ran the first Direct3D 8 game, the demo of Unreal Tournament 2003, on CrossOver. It needed no change, looks like CrossOver's own Direct3D 8 and is faster in its benchmark. The other two engines, its other maps and its highest settings are still untested.
+Session 67 ran the visible Direct3D 8 suite and the demo of Unreal Tournament 2003 on stock Wine and Schnitzel's engine too, and both pass. It fixed a slightly blurred picture on stock Wine with Retina displays. Dashed lines in Direct3D 8 are still not built.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

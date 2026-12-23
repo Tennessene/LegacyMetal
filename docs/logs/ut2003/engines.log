@@ -1,0 +1,38 @@
+The demo on LegacyMetal in CTF-Citadel, 1024x768 window, same place and shot, December 22, 2026. A is LegacyMetal on CrossOver, B LegacyMetal on the other engine. Average color of 255, average difference, pixels that differ by more than 16 of 255.
+The weapon and the player move between two pictures.
+
+== stock
+after 35 s
+mean A ["46.81", "31.42", "27.09"] B ["46.79", "31.43", "27.11"] avg diff 2.00 over 16: 3.57% equal: 27.1%
+after 40 s
+mean A ["48.85", "31.48", "26.25"] B ["48.84", "31.51", "26.28"] avg diff 2.06 over 16: 2.88% equal: 20.5%
+after 42 s
+mean A ["48.96", "31.55", "26.28"] B ["48.82", "31.54", "26.27"] avg diff 2.06 over 16: 2.79% equal: 20.5%
+kinds of draw 79, with depth bias 2, refused 0
+	Metal Shading Language 3.1
+		GPU Family Metal 3
+window 0001005E [] class [#32770] 512x384
+window 00010096 [Unreal Tournament 2003] class [UT2003UnrealWWindowsViewportWindow] 1024x768
+LegacyMetal attached its own view
+Metal restored view refresh complete
+last game window 1024x768 foreground=1
+
+== schnitzel
+after 35 s
+mean A ["46.81", "31.42", "27.09"] B ["46.84", "31.48", "27.17"] avg diff 0.53 over 16: 0.86% equal: 92.2%
+after 40 s
+mean A ["48.85", "31.48", "26.25"] B ["48.91", "31.55", "26.34"] avg diff 0.52 over 16: 0.95% equal: 97.0%
+after 42 s
+mean A ["48.96", "31.55", "26.28"] B ["49.02", "31.65", "26.37"] avg diff 0.42 over 16: 0.73% equal: 97.2%
+kinds of draw 79, with depth bias 2, refused 0
+window 00020054 [] class [#32770] 512x384
+window 0002008C [Unreal Tournament 2003] class [UT2003UnrealWWindowsViewportWindow] 1024x768
+last game window 1024x768 foreground=1
+
+== stock, after the view was told to keep pixels sharp when a Retina display enlarges them
+after 35 s
+mean A ["46.81", "31.42", "27.09"] B ["46.84", "31.44", "27.10"] avg diff 1.11 over 16: 2.44% equal: 90.9%
+after 40 s
+mean A ["48.85", "31.48", "26.25"] B ["48.91", "31.54", "26.26"] avg diff 0.17 over 16: 0.37% equal: 97.6%
+after 42 s
+mean A ["48.96", "31.55", "26.28"] B ["48.93", "31.54", "26.27"] avg diff 0.23 over 16: 0.50% equal: 97.8%

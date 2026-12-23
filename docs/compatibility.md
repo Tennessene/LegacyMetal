@@ -580,7 +580,7 @@ d3d8.dll holds the project's Direct3D core and adds the older interface on top. 
 - Layouts can ask a patch for its normal and coordinates.
 - `make component` includes d3d8.dll. The hidden probe [passes from that folder](logs/d3d8/builtin.log) on Schnitzel's engine, with the hidden Metal side in place of the usual one. Run by hand, not part of a make target.
 - Not built: dashed lines, which are logged and not reported as possible, and GetInfo, which answers that there is nothing.
-- The [visible run](logs/d3d8/visible.log) passes on CrossOver, on x86 and x64, with fullscreen and a lost device. Visible runs on the other two engines are missing.
+- The [visible run](logs/d3d8/visible.log) passes on CrossOver, on x86 and x64, with fullscreen and a lost device. It also passes on [stock Wine 11.23](logs/d3d8/visible-stock.log) and [Schnitzel's engine](logs/d3d8/visible-schnitzel.log).
 - The first game is the [demo of Unreal Tournament 2003](#unreal-tournament-2003-demo).
 - The probe found a fault in Direct3D 9. A new device with its own depth buffer started with the depth test off, and only a Reset turned it on. Halo and TrackMania set it themselves. It is fixed and checked in both probes.
 
@@ -593,10 +593,12 @@ The first Direct3D 8 game. Version 2206 [started on LegacyMetal](logs/ut2003/sta
 - It uses the old pipeline for vertices, and both the old one and shaders for pixels, with up to four textures at once.
 - Two maps were compared with CrossOver's own Direct3D 8 [from the same spot](logs/ut2003/pictures.log). After the known difference in color handling, 0.7 to 2.9 percent of the pixels differ by more than 16 of 255. In the difference pictures that were looked at, these are the swaying weapon, the breathing player, water and an icon of the display that changes.
 - The old depth bias is used with 5 steps for the player's shadow and the glow of a shot on the floor. Both look the same as on CrossOver, whose steps are much smaller. Here the larger step did no harm. No lasting mark of a shot was seen on either, so marks on walls are still open.
+- Stock Wine 11.23 and Schnitzel's engine start it as well, stock Wine in two of two starts and Schnitzel's engine in its only one. In CTF-Citadel [their pictures match those on CrossOver](logs/ut2003/engines.log), with 97 percent of the pixels identical once the player stands still. The rest is the breathing player, its shadow, the ammunition count and an icon.
+- This comparison showed a fault on stock Wine. LegacyMetal adds its own view there, and macOS smoothed the picture when a Retina display enlarged it. Pixels stay sharp now, as on the other engines. All games on stock Wine looked slightly blurred before.
 - Speed: in the demo's own benchmark LegacyMetal [averages 55 and 61 frames per second](logs/ut2003/speed.log) and CrossOver's own Direct3D 8 averages 44 and 43, over the same frames.
 - The demo is from [archive.org](https://archive.org/details/unreal-tournament-2003-windows-demo-v-2206), SHA-1 of the archive 6d0b03f460ba6e95f394f76e1e07301473d9d349. The owner accepted its license, which forbids taking the program apart or changing it.
 - The files were unpacked and copied without running the installer.
-- Not checked yet are the other maps, the highest settings, sound, losing the foreground, long play and the other two engines. DM-Asbestos was still loading when its run ended.
+- Not checked yet are the other maps, the highest settings, sound, losing the foreground, long play, and speed or fullscreen on the other two engines. DM-Asbestos was still loading when its run ended.
 
 ## Halo: Combat Evolved
 

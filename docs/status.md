@@ -1,3 +1,12 @@
+# Session 67
+
+- The visible Direct3D 8 suite passes on stock Wine and Schnitzel's engine too, and the [demo of Unreal Tournament 2003](compatibility.md#unreal-tournament-2003-demo) runs on both with the same picture as on CrossOver. The exit tests of Stage 3 are met on all three engines.
+- Fixed a blurred picture on stock Wine. macOS smoothed LegacyMetal's own view when a Retina display enlarged it. It concerned every game there, and not the other two engines.
+- After the fix, `make test hosts` and all three visible suites on stock Wine passed: DirectDraw, Direct3D 9 and Direct3D 8. The suites on CrossOver and Schnitzel's engine were not rerun after it, since they do not use this code.
+- Left in Direct3D 8: dashed lines are not built, and no game has shown a lasting mark on a wall. In the demo, its highest settings, sound, losing the foreground and three of its maps are unchecked.
+- The owner's own Halo still has the build from before session 65.
+- Next, a game for Stage 4, early Direct3D, or the open parts of Stage 2: the glare in TrackMania and choosing LegacyMetal in Schnitzel.
+
 # Session 66
 
 - Direct3D 8 has its first game. The [demo of Unreal Tournament 2003](compatibility.md#unreal-tournament-2003-demo) started at the first try on CrossOver, in a window and in fullscreen. It looks like CrossOver's own Direct3D 8 and is faster in its own benchmark, 55 and 61 frames per second against 44 and 43.

@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "session": "Session 66 ran the first Direct3D 8 game, the demo of Unreal Tournament 2003, on CrossOver. It needed no change, looks like CrossOver's own Direct3D 8 and is faster in its benchmark. The other two engines, its other maps and its highest settings are still untested.",
+  "session": "Session 67 ran the visible Direct3D 8 suite and the demo of Unreal Tournament 2003 on stock Wine and Schnitzel's engine too, and both pass. It fixed a slightly blurred picture on stock Wine with Retina displays. Dashed lines in Direct3D 8 are still not built.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T02:08:47+00:00"
+      "recorded": "2026-12-23T03:54:12+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T01:54:04+00:00"
+      "recorded": "2026-12-23T03:52:09+00:00"
     },
     "export": {
       "status": "pass",
@@ -68,7 +68,7 @@
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-22T21:38:25+00:00"
+      "recorded": "2026-12-23T03:55:15+00:00"
     },
     "crossover-d3d9": {
       "status": "pass",
@@ -76,7 +76,7 @@
     },
     "stock-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T21:32:51+00:00"
+      "recorded": "2026-12-23T03:54:08+00:00"
     },
     "schnitzel-d3d9": {
       "status": "pass",
@@ -109,6 +109,14 @@
     "crossover-d3d8": {
       "status": "pass",
       "recorded": "2026-12-23T02:09:10+00:00"
+    },
+    "stock-d3d8": {
+      "status": "pass",
+      "recorded": "2026-12-23T03:53:26+00:00"
+    },
+    "schnitzel-d3d8": {
+      "status": "pass",
+      "recorded": "2026-12-23T03:49:47+00:00"
     }
   },
   "milestones": [
@@ -1104,21 +1112,31 @@
           "check": "crossover-d3d8"
         },
         {
+          "name": "Dashed lines (D3DRS_LINEPATTERN)",
+          "state": "pending"
+        },
+        {
           "name": "Run a D3D8 game",
           "state": "done",
           "evidence": "docs/logs/ut2003/pictures.log"
         },
         {
           "name": "Stock Wine exit tests",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/ut2003/engines.log",
+          "check": "stock-d3d8"
         },
         {
           "name": "CrossOver exit tests",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/ut2003/pictures.log",
+          "check": "crossover-d3d8"
         },
         {
           "name": "Schnitzel engine exit tests",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/ut2003/engines.log",
+          "check": "schnitzel-d3d8"
         }
       ]
     },

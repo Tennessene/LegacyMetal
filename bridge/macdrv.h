@@ -257,6 +257,8 @@ static bool attachView(uint32_t hwnd, id<MTLDevice> device) {
             view = (__bridge void *)ownView;
             layer = (CAMetalLayer *)ownView.layer;
             layer.device = device;
+            // A Retina display enlarges the picture. Keep pixels sharp there, as Wine's own Metal view does.
+            layer.magnificationFilter = kCAFilterNearest;
             fprintf(stderr,"LegacyMetal attached its own view\n");
         } else {
             if (!driver->acquire || !driver->release || !driver->attach || !driver->layer || !driver->detach) return false;

@@ -227,7 +227,7 @@ A lock on the windowed primary that is not contained in the client returns a sep
 
 CrossOver and Schnitzel's engine export macdrv_functions, a table that hands out a Metal view for an HWND. Stock Wine does not. When the table is missing, the host looks through the application's Cocoa windows for the one whose hwnd property matches, and adds its own view with a CAMetalLayer. The property is part of Wine's public source and is not a stable interface. Only top-level windows can be found this way.
 
-The view passes mouse events through to Wine. It is aligned with the bottom of the content area, because Wine draws a menu bar above the client. All AppKit work runs on the main thread with a two second limit.
+The view passes mouse events through to Wine. Its layer enlarges with nearest-neighbor sampling, so a Retina display shows sharp pixels as on the other engines. It is aligned with the bottom of the content area, because Wine draws a menu bar above the client. All AppKit work runs on the main thread with a two second limit.
 
 macOS did not show the first two pictures of a new layer in this setup. The host therefore shows black until one picture is confirmed on the display. The same can happen in any view after a pause in which the window changed. When half a second passes without a picture, the host first repeats the last one until it is confirmed. Later size changes wait for a display refresh. Runners with the table keep their previous path.
 
