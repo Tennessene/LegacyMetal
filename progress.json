@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 64 drove TrackMania Nations Forever through a solo race and compared it with CrossOver's own Direct3D 9. Four differences came from what LegacyMetal reports about itself and are fixed. Pixel counts no longer split the work of a picture. The final build still has to be seen in a race, and Schnitzel's choice of LegacyMetal is open.",
+  "session": "Session 64 drove TrackMania Nations Forever through a solo race. It matches CrossOver's own Direct3D 9 after four fixes to what LegacyMetal reports about itself, and counts as the fixed-function game. Pixel counts no longer split the work of a picture. Schnitzel's choice of LegacyMetal is open.",
   "tests": {
     "native": {
       "status": "pass",
@@ -84,15 +84,15 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T22:55:48+00:00"
+      "recorded": "2026-12-23T00:49:58+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T22:56:43+00:00"
+      "recorded": "2026-12-23T00:50:40+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-22T22:55:35+00:00"
+      "recorded": "2026-12-23T00:50:04+00:00"
     }
   },
   "milestones": [
@@ -989,7 +989,9 @@
         },
         {
           "name": "Fixed-function game",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/trackmania/race.log",
+          "check": "crossover-d3d9-offscreen"
         },
         {
           "name": "Programmable game",

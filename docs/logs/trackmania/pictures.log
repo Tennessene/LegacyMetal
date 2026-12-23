@@ -20,5 +20,5 @@ only blending and targets             3c3a39
 only blending                         3c3a39
 LegacyMetal, blending yes for all read-only formats  2d2828, another set of effects and a glare on the road
 
-Not run again with the last change, which says no for A8, A8L8, V8U8 and Q8W8V8U8 as CrossOver does.
+Final build, no for A8, A8L8, V8U8 and Q8W8V8U8 as CrossOver does: 3c3b39, and 3c3b39 on CrossOver in a fresh run.
 Blending answers that still differ from CrossOver: R32F, G32R32F, A32B32G32R32F and depth textures.

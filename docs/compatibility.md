@@ -596,7 +596,7 @@ Version 2.11.16, the free Steam edition, copied from the owner's Schnitzel Pfann
 - Up to the menu, 8 of 12 kinds of draws use the old pipeline for both vertices and pixels, among them lighting and three textures at once. That is with the settings the game chose itself.
 - It asks for queries of types 4 and 13 to 18, which are optional and refused.
 - Its first dialog checks the network. "Ok" goes on, "Cancel" quits the game.
-- A solo race on track A01 [draws and drives](logs/trackmania/race.log). Nothing is logged as unsupported except those queries. Of 47 kinds of draws, 21 use the old pipeline on both sides and 11 on one.
+- A solo race on track A01 [draws and drives](logs/trackmania/race.log). Nothing is logged as unsupported except those queries. Of 48 kinds of draws, 21 use the old pipeline on both sides and 11 on one.
 - The pictures were compared with CrossOver's own Direct3D 9. All differences came from [what LegacyMetal reports](logs/trackmania/pictures.log), not from how it draws. The game leaves out effects without a message.
 
 | Seen on LegacyMetal | Reason | Now |
@@ -606,11 +606,12 @@ Version 2.11.16, the free Steam edition, copied from the owner's Schnitzel Pfann
 | Blurry textures and digits | Free memory was always 512 MB | Counted from 4095 MB down, as in Wine |
 | Orange reflections on metal | Blending was denied for formats that are only read | Allowed, except for the four formats that Wine denies |
 
-- The last row was confirmed with a test build that gave Wine's blending answers. The final build still differs from it for 32-bit float and depth textures and was not run in the game yet.
+- The final build was compared in a fresh run of both. Menu, start line and metal look the same, and a metal mast has the same color, 3c3b39.
 - With a yes for those four formats as well, the game picks an even higher level, which it does not use on CrossOver. The road then has a white glare. Whether that is right is open, since nothing could be compared with it.
 - Colors are less saturated than on CrossOver, by design. LegacyMetal shows them as sRGB, and CrossOver hands them to the display unchanged. Converting CrossOver's grass color gives ours within a few steps.
 - White specks on the corners of panels and the jagged edge of the globe are the same on CrossOver.
 - New formats: Q16W16V16U16, L6V5U5 and X8L8V8U8. They were found missing on the way and are not the reason for any difference above.
 - Speed in [low power mode](logs/trackmania/speed.log): 10 to 15 frames per second in the race, and 8 to 14 on CrossOver's own Direct3D. About 93 percent of the time is spent in the game's own code. LegacyMetal takes about 4 percent, before 14. The game asks for about 120 pixel counts in each picture, and each one used to split the work. This did not raise the frame rate measurably.
+- With low power mode off it was not faster: 8 to 14 frames per second, and 10 to 13 on CrossOver's own Direct3D. The battery was at 8 percent and charging, and the Mac had just restarted, so this needs a repeat.
 - Schnitzel's fix for its sound, OpenAL Soft, is in the test copy.
-- Not checked yet are the speed without low power mode, other tracks and quality settings, sound, leaving fullscreen and the other engines.
+- Not checked yet are other tracks and quality settings, sound, leaving fullscreen and the other engines.
