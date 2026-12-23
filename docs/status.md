@@ -1,9 +1,12 @@
 # Session 71
 
 - The hidden suites that session 70 left out passed with its code: Direct3D 8 and 9 on the three engines, and Direct3D 7 on Schnitzel's engine. With session 70's runs, every hidden suite of DirectDraw and Direct3D 1 to 3, 7, 8 and 9 has passed on the three engines.
-- Not run yet with this code: everything visible, the activation suites, and all games. Early Direct3D is still on the branch early-direct3d and not merged.
+- Nine visible suites passed as well: Direct3D 1 to 3 and Direct3D 7 on the three engines, and DirectDraw, Direct3D 8 and Direct3D 9 on CrossOver.
+- [Chicken Tournament](compatibility.md#chicken-tournament) starts with this code in a window and in fullscreen, and was watched up to the first seconds of play. It loads more slowly than before, and so did the one run on CrossOver's own ddraw.dll.
+- Not run with this code: the visible suites of DirectDraw, Direct3D 8 and 9 on stock Wine and Schnitzel's engine, the activation suites, Halo, TrackMania and the Unreal Tournament 2003 demo.
+- Early Direct3D is merged into main. No game has used Direct3D 1 to 3 yet.
 - The owner's own Halo still has the build from before session 65.
-- Next, the visible suites, Chicken Tournament with the new build, then the merge, then a game of that time that uses execute buffers.
+- Next, a game of 1996 to 1998 that uses execute buffers. Its download needs the owner's approval.
 
 # Session 70, stopped midway
 

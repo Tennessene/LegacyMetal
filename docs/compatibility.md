@@ -601,7 +601,7 @@ ddraw.dll holds the project's Direct3D core now and adds Direct3D 7 on top, with
 
 ## Direct3D 1 to 3, the first part
 
-The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their probe passes hidden on CrossOver, stock Wine 11.23 and Schnitzel's engine, on x86 and x64. It has not run visibly, and no game has used them.
+The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their probe passes hidden and visible on CrossOver, stock Wine 11.23 and Schnitzel's engine, on x86 and x64. No game has used them.
 
 - Checked are discovery, viewports of both kinds, materials, lights, texture handles, matrices by number, execute buffers with every kind of vertex, branches and status, single vertices, the old ways to mix a texture in, color keys, loading textures, stages, vertex buffers and TransformVertices.
 - CrossOver's own ddraw.dll agrees in most shared checks. It leaves out BeginIndexed, does not work out the clip status of an execute buffer, and does not use a matrix that was multiplied inside one. For these only the documentation as remembered stands behind our behavior.
@@ -618,6 +618,7 @@ A free 3D game by Sascha Hlusiak from 2003, made with the DirectX 7 SDK. It is t
 - The landscape is different in every game, so pictures were compared with CrossOver's own by eye only and never of the same place.
 - The game shows about 200 frames per second in a window and about 120 on CrossOver's own. That one was recording every call then, so the two numbers are not a comparison.
 - It is version ct.zip from the [author's page](https://www.saschahlusiak.de/chicken-tournament/), SHA-256 db7e728167e694e6fea3fa9858f457ec2c4d076c25cc67225f0a976603eeb240.
+- It [starts again with Direct3D 1 to 3 in the same file](logs/chicken/session-71.log), in a window and in fullscreen, up to the first seconds of play. Loading took 35 to 75 seconds this time, most of it at the step Music. CrossOver's own ddraw.dll waited there as well, in the one run made with it, in a window. Why it was faster before is not known.
 - Not checked yet are longer play, the harvester and weapons, other resolutions, sound, losing the foreground and the other two engines.
 
 ## Unreal Tournament 2003 demo

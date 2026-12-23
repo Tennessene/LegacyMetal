@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 71 ran the hidden suites that session 70 left out. Direct3D 8 and 9 pass on the three engines and Direct3D 7 on Schnitzel's engine. The visible suites and the games have not run on this code.",
+  "session": "Session 71 finished the test runs of early Direct3D. Every hidden suite passes on the three engines, nine visible ones pass, and Chicken Tournament starts in a window and in fullscreen. Early Direct3D is merged into main. No game has used Direct3D 1 to 3 yet.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T16:31:03+00:00"
+      "recorded": "2026-12-23T16:40:37+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -16,31 +16,31 @@
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-23T16:11:03+00:00"
+      "recorded": "2026-12-23T16:40:11+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-23T16:11:03+00:00"
+      "recorded": "2026-12-23T16:40:11+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-23T16:11:03+00:00"
+      "recorded": "2026-12-23T16:40:11+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-23T16:11:03+00:00"
+      "recorded": "2026-12-23T16:40:11+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-23T16:11:03+00:00"
+      "recorded": "2026-12-23T16:40:11+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-23T16:11:03+00:00"
+      "recorded": "2026-12-23T16:40:11+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-23T16:11:03+00:00"
+      "recorded": "2026-12-23T16:40:11+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
@@ -72,7 +72,7 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-23T04:08:11+00:00"
+      "recorded": "2026-12-23T16:41:10+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
@@ -108,7 +108,7 @@
     },
     "crossover-d3d8": {
       "status": "pass",
-      "recorded": "2026-12-23T04:06:02+00:00"
+      "recorded": "2026-12-23T16:40:35+00:00"
     },
     "stock-d3d8": {
       "status": "pass",
@@ -132,15 +132,15 @@
     },
     "crossover-d3d7": {
       "status": "pass",
-      "recorded": "2026-12-23T16:08:10+00:00"
+      "recorded": "2026-12-23T16:38:34+00:00"
     },
     "stock-d3d7": {
       "status": "pass",
-      "recorded": "2026-12-23T16:08:32+00:00"
+      "recorded": "2026-12-23T16:38:48+00:00"
     },
     "schnitzel-d3d7": {
       "status": "pass",
-      "recorded": "2026-12-23T16:09:38+00:00"
+      "recorded": "2026-12-23T16:39:04+00:00"
     },
     "stock-d3dold-offscreen": {
       "status": "pass",
@@ -153,6 +153,18 @@
     "schnitzel-d3dold-offscreen": {
       "status": "pass",
       "recorded": "2026-12-23T16:26:20+00:00"
+    },
+    "crossover-d3dold": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:37:49+00:00"
+    },
+    "stock-d3dold": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:38:00+00:00"
+    },
+    "schnitzel-d3dold": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:38:14+00:00"
     }
   },
   "milestones": [
