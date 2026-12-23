@@ -53,10 +53,11 @@ struct StateBlock : Child<StateBlock,Direct3DStateBlock9Stubs> {
     void list(D3DSTATEBLOCKTYPE type,const Drawing &now) {
         const bool all=type==D3DSBT_ALL, pixel=all || type==D3DSBT_PIXELSTATE, vertex=all || type==D3DSBT_VERTEXSTATE;
         auto add=[&](Kept kind,DWORD a=0,DWORD b=0) { items.push_back({kind,WORD(a),WORD(b),{},nullptr}); };
-        static constexpr BYTE pixelStates[]={7,8,9,14,15,16,19,20,23,24,25,26,27,36,37,38,52,53,54,55,56,57,58,59,60,
+        // Among them are the states 10, 40, 47, 153, 164 of Direct3D 8, which stands on this core.
+        static constexpr BYTE pixelStates[]={10,40,47,7,8,9,14,15,16,19,20,23,24,25,26,27,36,37,38,52,53,54,55,56,57,58,59,60,
             128,129,130,131,132,133,134,135,168,171,174,175,176,185,186,187,188,189,190,191,192,193,194,195,
             198,199,200,201,202,203,204,205,206,207,208,209};
-        static constexpr BYTE vertexStates[]={9,22,28,29,34,35,36,37,38,48,136,137,139,140,141,142,143,145,146,147,148,151,152,
+        static constexpr BYTE vertexStates[]={153,164,9,22,28,29,34,35,36,37,38,48,136,137,139,140,141,142,143,145,146,147,148,151,152,
             154,155,156,157,158,159,160,161,162,163,166,167,170,172,173,178,179,180,181,182,183,184};
         bool chosen[256]={};
         if (pixel) for (auto s : pixelStates) chosen[s]=true;

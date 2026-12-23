@@ -1,0 +1,71 @@
+What a new Direct3D 8 device answers on CrossOver, December 22, 2026. Lines with < are LegacyMetal, with > CrossOver's own d3d8.dll. Equal answers are left out.
+< L cap 2 00020000
+> L cap 2 00000000
+< L cap 5 8000000f
+> L cap 5 80000001
+< L cap 7 00f9aef0
+< L cap 8 00000cf2
+< L cap 9 00336190
+> L cap 7 0019aff1
+> L cap 8 00000ff2
+> L cap 9 00336199
+< L cap 12 00001fff
+> L cap 12 000007ff
+< L cap 14 00084208
+> L cap 14 000c528a
+< L cap 16 03030700
+< L cap 17 03030700
+< L cap 18 03030700
+< L cap 19 0000003f
+< L cap 20 0000003f
+< L cap 21 0000000d
+< L cap 22 00001000
+< L cap 23 00001000
+> L cap 16 07030700
+> L cap 17 07030700
+> L cap 18 03030300
+> L cap 19 0000001f
+> L cap 20 0000001f
+> L cap 21 0000001f
+> L cap 22 00004000
+> L cap 23 00004000
+< L cap 25 00002000
+< L cap 26 00001000
+> L cap 25 00008000
+> L cap 26 00004000
+< L cap 39 0000007b
+> L cap 39 0000003b
+< L cap 41 00000006
+> L cap 41 00000008
+< L cap 43 000000ff
+> L cap 43 00000000
+< L cap 45 000fffff
+> L cap 45 00555555
+< L cap 48 000001fc
+> L cap 48 00000400
+< L cap 52 477fe000
+> L cap 52 7f7fffff
+< L zbias at 0.1 steps 1 reach 255/2^24
+< L zbias at 0.1 steps 2 reach 511/2^24
+< L zbias at 0.1 steps 8 reach 2047/2^24
+< L zbias at 0.1 steps 16 reach 4095/2^24
+< L zbias at 0.5 steps 1 reach 255/2^24
+< L zbias at 0.5 steps 2 reach 511/2^24
+< L zbias at 0.5 steps 8 reach 2047/2^24
+< L zbias at 0.5 steps 16 reach 4095/2^24
+< L zbias at 0.9 steps 1 reach 255/2^24
+< L zbias at 0.9 steps 2 reach 511/2^24
+< L zbias at 0.9 steps 8 reach 2047/2^24
+< L zbias at 0.9 steps 16 reach 4095/2^24
+> L zbias at 0.1 steps 1 reach 0/2^24
+> L zbias at 0.1 steps 2 reach 0/2^24
+> L zbias at 0.1 steps 8 reach 0/2^24
+> L zbias at 0.1 steps 16 reach 1/2^24
+> L zbias at 0.5 steps 1 reach 0/2^24
+> L zbias at 0.5 steps 2 reach 1/2^24
+> L zbias at 0.5 steps 8 reach 7/2^24
+> L zbias at 0.5 steps 16 reach 15/2^24
+> L zbias at 0.9 steps 1 reach 0/2^24
+> L zbias at 0.9 steps 2 reach 1/2^24
+> L zbias at 0.9 steps 8 reach 7/2^24
+> L zbias at 0.9 steps 16 reach 15/2^24

@@ -814,7 +814,7 @@ struct Device : Direct3DDevice9ExStubs {
     HRESULT make(D3DSURFACE_DESC desc,bool lockable,IDirect3DSurface9 **out,HANDLE *shared) {
         if (!out) return D3DERR_INVALIDCALL;
         *out=nullptr;
-        auto format=findFormat(desc.Format);
+        auto format=desc.Usage || desc.Pool==D3DPOOL_DEFAULT ? findFormat(desc.Format) : memoryFormat(desc.Format);
         if (!format) missingFormat("surface",desc.Format);
         if (!format || (format->palette() && desc.Pool==D3DPOOL_DEFAULT) || ((desc.Usage & D3DUSAGE_RENDERTARGET) && !format->target) || !desc.Width || !desc.Height || desc.Width>LM_MAX_DIM || desc.Height>LM_MAX_DIM) return D3DERR_INVALIDCALL;
         const Shared like{0,uint32_t(desc.Format),desc.Usage,desc.Width,desc.Height,1,1,uint32_t(desc.Type)|uint32_t(desc.MultiSampleType)<<8,0,nullptr};

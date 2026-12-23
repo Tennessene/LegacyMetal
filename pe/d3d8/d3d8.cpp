@@ -253,7 +253,8 @@ static IDirect3DBaseTexture8 *standTexture(Device *device,nine::IDirect3DBaseTex
 static void capabilities(const nine::D3DCAPS9 &c,D3DCAPS8 *out) {
     static_assert(offsetof(nine::D3DCAPS9,DevCaps2)==sizeof(D3DCAPS8));
     memcpy(out,&c,sizeof *out);
-    out->Caps2&=~0x40000000u; // Automatic mip levels
+    out->Caps2=(out->Caps2&~0x40000000u)|D3DCAPS2_CANRENDERWINDOWED; // Without automatic mip levels
+    out->CursorCaps|=D3DCURSORCAPS_LOWRES;
     out->Caps3&=0x20;
     out->PrimitiveMiscCaps&=0xfff;
     out->RasterCaps=(out->RasterCaps&0x00ffffff)|D3DPRASTERCAPS_ZBIAS;
@@ -318,6 +319,9 @@ struct Direct3D : IDirect3D8 {
         return real->CheckDeviceType(a,nine::D3DDEVTYPE(t),nine::D3DFORMAT(d),nine::D3DFORMAT(b),windowed);
     }
     HRESULT WINAPI CheckDeviceFormat(UINT a,D3DDEVTYPE t,D3DFORMAT d,DWORD usage,D3DRESOURCETYPE kind,D3DFORMAT f) override {
+        // Pictures in memory can have more formats than those of the card.
+        if (kind==D3DRTYPE_SURFACE && !usage && (f==D3DFMT_R8G8B8 || f==D3DFMT_R3G3B2 || f==D3DFMT_A4L4 || f==D3DFMT_UYVY || f==D3DFMT_YUY2))
+            f=D3DFMT_X8R8G8B8;
         return real->CheckDeviceFormat(a,nine::D3DDEVTYPE(t),nine::D3DFORMAT(d),usage&(D3DUSAGE_DYNAMIC|NEVER_READ),nine::D3DRESOURCETYPE(kind),nine::D3DFORMAT(f));
     }
     HRESULT WINAPI CheckDeviceMultiSampleType(UINT a,D3DDEVTYPE t,D3DFORMAT f,BOOL windowed,D3DMULTISAMPLE_TYPE samples) override {
@@ -417,19 +421,28 @@ static size_t lengthOf(const DWORD *code) {
 }
 static bool readLayout(const DWORD *tokens,VertexProgram &p,std::vector<nine::D3DVERTEXELEMENT9> &elements,DWORD &registers) {
     static const BYTE sizes[]={4,8,12,16,4,4,4,8};
+    struct { WORD stream, offset; } places[std::size(meanings)]={};
+    std::vector<DWORD> made; // What a curved surface makes itself
     WORD stream=0, offset=0;
     registers=0;
     for (size_t at=0;at<4096;at++) {
         const DWORD t=tokens[at];
         p.layout.push_back(t);
         if (t==0xffffffff) {
+            for (DWORD m : made) {
+                const DWORD in=m>>20&15, reg=m&31;
+                if (reg>=std::size(meanings)) return false;
+                if (m&1u<<28) elements.push_back({0,0,nine::D3DDECLTYPE_FLOAT2,nine::D3DDECLMETHOD_UV,meanings[reg].usage,meanings[reg].index});
+                else elements.push_back({places[in].stream,places[in].offset,nine::D3DDECLTYPE_FLOAT3,nine::D3DDECLMETHOD_CROSSUV,meanings[reg].usage,meanings[reg].index});
+                registers|=1u<<reg;
+            }
             elements.push_back({0xff,0,17,0,0,0});
             return true;
         }
         switch (t>>29) {
             case D3DVSD_TOKEN_NOP: break;
             case D3DVSD_TOKEN_STREAM:
-                if (t&1u<<28) { missing("tessellated normals"); break; }
+                if (t&1u<<28) break; // What follows is made
                 stream=t&15;
                 offset=0;
                 break;
@@ -437,12 +450,13 @@ static bool readLayout(const DWORD *tokens,VertexProgram &p,std::vector<nine::D3
                 if (t&1u<<28) { offset+=(t>>16&15)*4; break; }
                 const DWORD type=t>>16&15, reg=t&31;
                 if (type>=std::size(sizes) || reg>=std::size(meanings)) return false;
+                places[reg]={stream,offset};
                 elements.push_back({stream,offset,BYTE(type),0,meanings[reg].usage,meanings[reg].index});
                 offset+=sizes[type];
                 registers|=1u<<reg;
                 break;
             }
-            case D3DVSD_TOKEN_TESSELLATOR: missing("tessellated normals"); break;
+            case D3DVSD_TOKEN_TESSELLATOR: made.push_back(t); break;
             case D3DVSD_TOKEN_CONSTMEM: {
                 const DWORD count=t>>25&15, first=t&127;
                 std::vector<float> values(count*4);
@@ -502,14 +516,27 @@ struct Device : IDirect3DDevice8 {
     DWORD nextBlock=1;
     bool recording=false, recordedBase=false;
     UINT base=0, recorded=0;
-    DWORD own[256]={}; // States that the core does not know
-    Device(Direct3D *p,nine::IDirect3DDevice9 *r) : parent(p), real(r) { parent->AddRef(); defaults(); }
+    const bool mixed; // Only such a device can choose who works on vertices
+    Device(Direct3D *p,nine::IDirect3DDevice9 *r,bool m) : parent(p), real(r), mixed(m) { parent->AddRef(); defaults(); }
     virtual ~Device() { parent->Release(); }
     void defaults() {
-        memset(own,0,sizeof own);
-        own[D3DRS_ZVISIBLE]=TRUE;
         base=0;
+        keepState(D3DRS_PATCHSEGMENTS,0x3f800000);
+        keepState(D3DRS_DEBUGMONITORTOKEN,0xbaadcafe);
+        callStates();
         real->SetRenderState(nine::D3DRS_POINTSIZE_MIN,0); // One in the next version
+    }
+    // States that the core does not know. It keeps them under their numbers, also in state blocks, and gives them back.
+    HRESULT keepState(DWORD state,DWORD value) { return real->SetRenderState(nine::D3DRENDERSTATETYPE(state),value); }
+    // Two of them are calls in the next version.
+    void callStates() {
+        DWORD value;
+        float n;
+        real->GetRenderState(nine::D3DRENDERSTATETYPE(D3DRS_SOFTWAREVERTEXPROCESSING),&value);
+        if (mixed) real->SetSoftwareVertexProcessing(value!=0);
+        real->GetRenderState(nine::D3DRENDERSTATETYPE(D3DRS_PATCHSEGMENTS),&value);
+        memcpy(&n,&value,4);
+        real->SetNPatchMode(n>1 ? n : 0);
     }
     // The core's objects of shaders and blocks count as references of the program, but the device has to go before them.
     void drop() {
@@ -646,11 +673,23 @@ struct Device : IDirect3DDevice8 {
     HRESULT WINAPI GetFrontBuffer(IDirect3DSurface8 *to) override { return to ? real->GetFrontBufferData(0,core(to)) : D3DERR_INVALIDCALL; }
     // Both at once. No target keeps the present one, no depth means none.
     HRESULT WINAPI SetRenderTarget(IDirect3DSurface8 *target,IDirect3DSurface8 *depth) override {
+        if (depth) {
+            nine::D3DSURFACE_DESC t=size(target), d;
+            core(depth)->GetDesc(&d);
+            if (!(d.Usage&D3DUSAGE_DEPTHSTENCIL) || d.Width<t.Width || d.Height<t.Height) return D3DERR_INVALIDCALL;
+        }
         if (target) {
             const HRESULT hr=real->SetRenderTarget(0,core(target));
             if (FAILED(hr)) return hr;
         }
         return real->SetDepthStencilSurface(core(depth));
+    }
+    nine::D3DSURFACE_DESC size(IDirect3DSurface8 *target) { // Of the present target without one
+        nine::D3DSURFACE_DESC d{};
+        nine::IDirect3DSurface9 *now=nullptr;
+        if (target) core(target)->GetDesc(&d);
+        else if (SUCCEEDED(real->GetRenderTarget(0,&now)) && now) { now->GetDesc(&d); now->Release(); }
+        return d;
     }
     HRESULT WINAPI GetRenderTarget(IDirect3DSurface8 **out) override {
         if (!out) return D3DERR_INVALIDCALL;
@@ -672,7 +711,12 @@ struct Device : IDirect3DDevice8 {
     HRESULT WINAPI SetTransform(D3DTRANSFORMSTATETYPE s,const D3DMATRIX *m) override { return real->SetTransform(nine::D3DTRANSFORMSTATETYPE(s),reinterpret_cast<const nine::D3DMATRIX *>(m)); }
     HRESULT WINAPI GetTransform(D3DTRANSFORMSTATETYPE s,D3DMATRIX *m) override { return real->GetTransform(nine::D3DTRANSFORMSTATETYPE(s),reinterpret_cast<nine::D3DMATRIX *>(m)); }
     HRESULT WINAPI MultiplyTransform(D3DTRANSFORMSTATETYPE s,const D3DMATRIX *m) override { return real->MultiplyTransform(nine::D3DTRANSFORMSTATETYPE(s),reinterpret_cast<const nine::D3DMATRIX *>(m)); }
-    HRESULT WINAPI SetViewport(const D3DVIEWPORT8 *v) override { return real->SetViewport(reinterpret_cast<const nine::D3DVIEWPORT9 *>(v)); }
+    HRESULT WINAPI SetViewport(const D3DVIEWPORT8 *v) override {
+        if (!v) return D3DERR_INVALIDCALL;
+        const auto d=size(nullptr);
+        if (v->X>d.Width || v->Y>d.Height || v->Width>d.Width-v->X || v->Height>d.Height-v->Y) return D3DERR_INVALIDCALL;
+        return real->SetViewport(reinterpret_cast<const nine::D3DVIEWPORT9 *>(v));
+    }
     HRESULT WINAPI GetViewport(D3DVIEWPORT8 *v) override { return real->GetViewport(reinterpret_cast<nine::D3DVIEWPORT9 *>(v)); }
     HRESULT WINAPI SetMaterial(const D3DMATERIAL8 *m) override { return real->SetMaterial(reinterpret_cast<const nine::D3DMATERIAL9 *>(m)); }
     HRESULT WINAPI GetMaterial(D3DMATERIAL8 *m) override { return real->GetMaterial(reinterpret_cast<nine::D3DMATERIAL9 *>(m)); }
@@ -683,7 +727,7 @@ struct Device : IDirect3DDevice8 {
     HRESULT WINAPI SetClipPlane(DWORD i,const float *p) override { return real->SetClipPlane(i,p); }
     HRESULT WINAPI GetClipPlane(DWORD i,float *p) override { return real->GetClipPlane(i,p); }
 
-    // One step of the old depth bias, as Wine's drivers and others settled on it.
+    // One step of the old depth bias is one of a buffer with 16 bits. Wine takes one of 24 bits, which hardly separates anything.
     static constexpr float biasStep=-1.f/(1<<16);
     HRESULT WINAPI SetRenderState(D3DRENDERSTATETYPE state,DWORD value) override {
         switch (DWORD(state)) {
@@ -691,31 +735,20 @@ struct Device : IDirect3DDevice8 {
                 const float bias=float(value)*biasStep;
                 DWORD bits;
                 memcpy(&bits,&bias,4);
-                own[state]=value;
+                keepState(state,value);
                 return real->SetRenderState(nine::D3DRS_DEPTHBIAS,bits);
             }
-            case D3DRS_SOFTWAREVERTEXPROCESSING: own[state]=value; return real->SetSoftwareVertexProcessing(value!=0);
-            case D3DRS_PATCHSEGMENTS: {
-                float n;
-                memcpy(&n,&value,4);
-                own[state]=value;
-                return real->SetNPatchMode(n);
-            }
-            case D3DRS_LINEPATTERN:
-                if (value) missing("dashed lines");
-                own[state]=value;
+            case D3DRS_SOFTWAREVERTEXPROCESSING: case D3DRS_PATCHSEGMENTS:
+                keepState(state,value);
+                if (!recording) callStates();
                 return D3D_OK;
-            case D3DRS_ZVISIBLE: case D3DRS_EDGEANTIALIAS: own[state]=value; return D3D_OK; // Without an effect on cards of that time
+            case D3DRS_LINEPATTERN: if (value) missing("dashed lines"); break;
         }
         // Later states have no meaning in this version.
-        return DWORD(state)>171 ? D3D_OK : real->SetRenderState(nine::D3DRENDERSTATETYPE(state),value);
+        return DWORD(state)>D3DRS_NORMALORDER ? D3D_OK : keepState(state,value);
     }
     HRESULT WINAPI GetRenderState(D3DRENDERSTATETYPE state,DWORD *out) override {
         if (!out) return D3DERR_INVALIDCALL;
-        switch (DWORD(state)) {
-            case D3DRS_ZBIAS: case D3DRS_SOFTWAREVERTEXPROCESSING: case D3DRS_PATCHSEGMENTS: case D3DRS_LINEPATTERN: case D3DRS_ZVISIBLE:
-            case D3DRS_EDGEANTIALIAS: *out=own[state]; return D3D_OK;
-        }
         return real->GetRenderState(nine::D3DRENDERSTATETYPE(state),out);
     }
     HRESULT WINAPI BeginStateBlock() override {
@@ -734,12 +767,16 @@ struct Device : IDirect3DDevice8 {
         return hr;
     }
     HRESULT WINAPI ApplyStateBlock(DWORD token) override {
+        Hold hold;
         auto b=blocks8.find(token);
         if (b==blocks8.end() || recording) return D3DERR_INVALIDCALL;
         if (b->second.second>=0) base=UINT(b->second.second);
-        return b->second.first->Apply();
+        const HRESULT hr=b->second.first->Apply();
+        callStates();
+        return hr;
     }
     HRESULT WINAPI CaptureStateBlock(DWORD token) override {
+        Hold hold;
         auto b=blocks8.find(token);
         if (b==blocks8.end() || recording) return D3DERR_INVALIDCALL;
         if (b->second.second>=0) b->second.second=INT(base);
@@ -846,6 +883,7 @@ struct Device : IDirect3DDevice8 {
         return D3D_OK;
     }
     HRESULT WINAPI SetVertexShader(DWORD handle) override {
+        Hold hold;
         if (!(handle&1)) {
             const HRESULT hr=real->SetVertexShader(nullptr);
             return FAILED(hr) ? hr : real->SetFVF(handle);
@@ -859,6 +897,7 @@ struct Device : IDirect3DDevice8 {
     }
     HRESULT WINAPI GetVertexShader(DWORD *out) override {
         if (!out) return D3DERR_INVALIDCALL;
+        Hold hold;
         nine::IDirect3DVertexDeclaration9 *d=nullptr;
         nine::IDirect3DVertexShader9 *s=nullptr;
         real->GetVertexDeclaration(&d);
@@ -928,12 +967,14 @@ struct Device : IDirect3DDevice8 {
         return D3D_OK;
     }
     HRESULT WINAPI SetPixelShader(DWORD handle) override {
+        Hold hold;
         if (!handle) return real->SetPixelShader(nullptr);
         auto p=pixelPrograms.find(handle);
         return p==pixelPrograms.end() ? D3DERR_INVALIDCALL : real->SetPixelShader(p->second.shader);
     }
     HRESULT WINAPI GetPixelShader(DWORD *out) override {
         if (!out) return D3DERR_INVALIDCALL;
+        Hold hold;
         nine::IDirect3DPixelShader9 *s=nullptr;
         real->GetPixelShader(&s);
         *out=0;
@@ -1063,7 +1104,7 @@ HRESULT WINAPI Direct3D::CreateDevice(UINT adapter,D3DDEVTYPE type,HWND focus,DW
     const HRESULT hr=real->CreateDevice(adapter,nine::D3DDEVTYPE(type),focus,flags,&n,&made);
     if (FAILED(hr)) return hr;
     settle(n,p);
-    *out=new Device(this,made);
+    *out=new Device(this,made,flags&D3DCREATE_MIXED_VERTEXPROCESSING);
     return D3D_OK;
 }
 

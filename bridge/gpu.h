@@ -16,6 +16,7 @@ enum { GPU_BGRA8=1, GPU_BGRX8, GPU_B5G6R5, GPU_BGR5A1, GPU_BGR5X1, GPU_BGR10A2,
        GPU_BGRA4, GPU_BGRX4, GPU_A8, GPU_L8, GPU_LA8, GPU_L16, GPU_RG8S, GPU_RGBA8S, GPU_RG16S, GPU_RGB10A2, GPU_RGBA16S,
        GPU_P8, GPU_A8P8, GPU_D16, GPU_D32, GPU_A1, GPU_L6V5U5, GPU_L8V8U8, // Only in the memory of the program. They are converted on the way.
        GPU_BC1, GPU_BC2, GPU_BC3, GPU_BC4, GPU_BC5, GPU_FORMAT_END };
+enum { GPU_PLAIN=0x100 }; // Plus the bytes of a pixel: formats that never leave the memory of the program
 enum { GPU_DISCARD=1, GPU_APPEND=2 }; // GpuWrite. Nothing is needed any more, or nothing in use is touched.
 enum { GPU_LINEAR=1, GPU_OPAQUE=2 }; // GpuCopy flags. Opaque sources read as alpha one.
 
@@ -150,8 +151,9 @@ static inline uint32_t gpu_vertices(uint32_t primitive, uint32_t count) {
 
 // Bytes of a pixel, or of a block of 4x4 pixels.
 static inline int gpu_drawable(uint32_t format) { return format>=GPU_BGRA8 && format<=GPU_RGBA32F; }
-static inline int gpu_blocks(uint32_t format) { return format>=GPU_BC1; }
+static inline int gpu_blocks(uint32_t format) { return format<GPU_FORMAT_END && format>=GPU_BC1; }
 static inline uint32_t gpu_pixel_bytes(uint32_t format) {
+    if (format>GPU_PLAIN) return format-GPU_PLAIN;
     switch (format) {
         case GPU_BGRA8: case GPU_BGRX8: case GPU_BGR10A2: case GPU_RGBA8: case GPU_RGBX8: case GPU_RG16: case GPU_RG16F: case GPU_R32F:
         case GPU_DEPTH: case GPU_DEPTH_STENCIL: case GPU_RGBA8S: case GPU_RG16S: case GPU_RGB10A2: case GPU_D32: case GPU_L8V8U8: return 4;

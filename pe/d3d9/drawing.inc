@@ -240,7 +240,7 @@ static bool goodPool(D3DPOOL pool,DWORD usage) {
 }
 // Checks what all kinds share and settles the number of levels.
 static const Format *textureFormat(UINT size,UINT least,UINT &count,DWORD usage,D3DFORMAT name,D3DPOOL pool) {
-    auto format=findFormat(name);
+    auto format=pool==D3DPOOL_SCRATCH ? memoryFormat(name) : findFormat(name);
     if (!format) missingFormat("texture",name);
     if (!format || !least || size>LM_MAX_DIM) return nullptr;
     // A depth texture has one level and only the graphics card writes it.

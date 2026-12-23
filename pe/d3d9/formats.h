@@ -72,6 +72,21 @@ static const Format *findFormat(D3DFORMAT name) {
     for (auto &f : formats) if (f.name==name) return &f;
     return nullptr;
 }
+// Formats that Metal has no use for. Programs can still keep pictures of them in memory.
+static constexpr Format plainFormats[]={
+    {D3DFMT_R8G8B8,GPU_BGRA8,true,false,false,false,false,GPU_PLAIN+3},
+    {D3DFMT_R3G3B2,GPU_BGRA8,true,false,false,false,false,GPU_PLAIN+1},
+    {D3DFMT_A8R3G3B2,GPU_BGRA8,false,false,false,false,false,GPU_PLAIN+2},
+    {D3DFMT_A4L4,GPU_BGRA8,false,false,false,false,false,GPU_PLAIN+1},
+    {D3DFMT_UYVY,GPU_BGRA8,true,false,false,false,false,GPU_PLAIN+2},
+    {D3DFMT_YUY2,GPU_BGRA8,true,false,false,false,false,GPU_PLAIN+2},
+    {D3DFORMAT(65),GPU_BGRA8,true,false,false,false,false,GPU_PLAIN+4}, // W11V11U10 of Direct3D 8
+    {D3DFMT_A2W10V10U10,GPU_BGRA8,false,false,false,false,false,GPU_PLAIN+4},
+};
+static const Format *memoryFormat(D3DFORMAT name) {
+    for (auto &f : plainFormats) if (f.name==name) return &f;
+    return findFormat(name);
+}
 // Puts pixels into a texture and changes the few layouts that Metal does not have.
 static void uploadPixels(Host &host,uint32_t id,uint32_t level,const Format *f,Box box,const BYTE *from,LONG pitch) {
     if (!f->gray()) return host.upload(id,level,f->gpu,box,from,pitch);

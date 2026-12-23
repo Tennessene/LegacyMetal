@@ -2,6 +2,16 @@ The same checks on CrossOver's own d3d8.dll
 caps vs fffe0101 ps ffff0104 constants 256 raster 00336199
 PASS adapter, modes and capabilities
 differs an interval in a window is accepted
+PASS states of this version, limits and pictures in memory
+PASS cube and volume textures
+PASS lights and materials
+PASS texture stages with three arguments and a spare register
+differs no curved patches here
+differs no palettes here
+PASS pixel shaders of models 1.1 to 1.4
+PASS layouts with several types, address register and matrix
+differs line 479 accepted IDirect3DDevice8_SetCursorProperties(dev,32,4,picture)
+PASS cursor, gamma and vertices worked out in advance
 PASS objects and references
 PASS vertices, indices, textures and bias
 PASS shaders by number
@@ -10,4 +20,7 @@ PASS copies of parts
 smallest point 00000000
 PASS state blocks by number
 PASS vertices, indices, textures and bias
-PASS probe presents=2
+differs 4 samples, 0 mixed pixels, 1035 wrong
+PASS second window, several samples and flips
+PASS four threads on one device
+PASS probe presents=7

@@ -46,7 +46,7 @@ build/%/probe.exe: tests/windows/ddraw_flip/main.c tests/windows/ddraw_flip/adap
 	$(MINGW) $(CFLAGS) $(filter %.c,$^) -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/i386/probe9.exe: MINGW = i686-w64-mingw32-gcc
 build/x86_64/probe9.exe: MINGW = x86_64-w64-mingw32-gcc
-build/%/probe8.exe: tests/windows/d3d8/probe.c
+build/%/probe8.exe: tests/windows/d3d8/probe.c tests/windows/d3d8/more.h
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
 build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h tests/windows/d3d9/depth.h tests/windows/d3d9/solid.h tests/windows/d3d9/light.h tests/windows/d3d9/more.h tests/windows/d3d9/shadow.h tests/windows/d3d9/ex.h tests/windows/d3d9/rest.h tests/windows/d3d9/vertices.h tests/windows/d3d9/rare.h tests/windows/d3d9/keep.h tests/windows/d3d9/curves.h
@@ -75,12 +75,13 @@ crossover: all
 component: windows build/wine/x86_64-unix/legacymetal.so
 	rm -rf build/component
 	mkdir -p build/component/i386-windows build/component/x86_64-windows build/component/x86_64-unix
-	for arch in i386 x86_64; do for name in ddraw d3d9; do \
+	for arch in i386 x86_64; do for name in ddraw d3d9 d3d8; do \
 	    cp build/$$arch/$$name.dll build/component/$$arch-windows/$$name.dll && \
 	    printf 'Wine builtin DLL\0' | dd of=build/component/$$arch-windows/$$name.dll bs=1 seek=64 conv=notrunc 2>/dev/null || exit 1; \
 	done; done
 	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/ddraw.so
 	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/d3d9.so
+	cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/d3d8.so
 
 # Hidden and visible probes on a Schnitzel engine. Pass ENGINE=/path/to/engine.
 .PHONY: schnitzel-offscreen schnitzel

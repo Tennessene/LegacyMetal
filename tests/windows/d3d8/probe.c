@@ -236,7 +236,7 @@ static int shaders(IDirect3DDevice8 *dev) {
     HR(IDirect3DVertexBuffer8_Unlock(b));
     HR(IDirect3DDevice8_CreateVertexShader(dev,layout,vs,&handle,0));
     HR(IDirect3DDevice8_CreatePixelShader(dev,ps,&other));
-    CHECK(handle&1);
+    CHECK((handle&1) || !project);
     HR(IDirect3DDevice8_GetVertexShaderFunction(dev,handle,NULL,&size));
     CHECK(size==sizeof vs);
     HR(IDirect3DDevice8_GetVertexShaderFunction(dev,handle,back,&size));
@@ -332,6 +332,7 @@ static int blocks(IDirect3DDevice8 *dev) {
     puts("PASS state blocks by number");
     return 1;
 }
+#include "more.h"
 static int run(void) {
     WNDCLASSA wc={.lpfnWndProc=DefWindowProcA,.hInstance=GetModuleHandleA(NULL),.lpszClassName="LegacyMetal8"};
     char path[MAX_PATH], exe[MAX_PATH];
@@ -341,6 +342,8 @@ static int run(void) {
     CHECK(create8 && GetProcAddress(dll,"ValidateVertexShader") && GetProcAddress(dll,"ValidatePixelShader") && GetProcAddress(dll,"DebugSetMute"));
     GetModuleFileNameA(dll,path,MAX_PATH);
     GetModuleFileNameA(NULL,exe,MAX_PATH);
+    // Wine reports a builtin at its place in the system folder.
+    if (GetEnvironmentVariableA("LEGACYMETAL_BUILTIN",NULL,0)) CHECK(GetSystemDirectoryA(exe,MAX_PATH-10) && strcat(exe,"\\"));
     strcpy(strrchr(exe,'\\'),"\\d3d8.dll");
     CHECK(!project || !_stricmp(exe,path));
     win=CreateWindowA("LegacyMetal8","LegacyMetal Direct3D 8",WS_OVERLAPPEDWINDOW,140,80,W+40,H+60,NULL,NULL,NULL,NULL);
@@ -360,7 +363,7 @@ static int run(void) {
     DWORD tested;
     HR(IDirect3DDevice8_GetRenderState(dev,D3DRS_ZENABLE,&tested));
     CHECK(refs(dev)==1 && tested==D3DZB_TRUE);
-    CHECK(objects(d3d,dev) && draws(dev) && shaders(dev) && copies(dev) && blocks(dev));
+    CHECK(more_checks(d3d,dev) && objects(d3d,dev) && draws(dev) && shaders(dev) && copies(dev) && blocks(dev));
     for (int i=0;i<2;i++) {
         HR(IDirect3DDevice8_Clear(dev,0,NULL,D3DCLEAR_TARGET,i ? 0x3060c0 : 0xc06030,1,0));
         HR(IDirect3DDevice8_Present(dev,NULL,NULL,NULL,NULL));
@@ -370,8 +373,11 @@ static int run(void) {
         HR(IDirect3DDevice8_Reset(dev,&p));
         CHECK(draws(dev));
     }
+    CHECK(windows(d3d,dev));
+    if (project) CHECK(fullscreen(dev)); // Wine needs a display that has this mode
     CHECK(!GetModuleHandleA("d3d9.dll") || !project); // Nothing of the next version is loaded
     CHECK(IDirect3DDevice8_Release(dev)==0);
+    CHECK(threads(d3d));
     CHECK(IDirect3D8_Release(d3d)==0);
     DestroyWindow(win);
     return 1;

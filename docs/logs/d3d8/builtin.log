@@ -1,0 +1,8 @@
+Direct3D 8 probe, hidden, loaded from the component folder on Schnitzel's engine, December 22, 2026, x86 then x64
+Engine wine-11.0
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=25 pipelines=26
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=1 pipelines=1
+PASS probe presents=13
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=25 pipelines=26
+LegacyMetal Direct3D closed, textures left=0 buffers left=0 shaders=1 pipelines=1
+PASS probe presents=13

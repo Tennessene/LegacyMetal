@@ -572,10 +572,15 @@ Left out, with the reason:
 d3d8.dll holds the project's Direct3D core and adds the older interface on top. It loads no d3d9.dll. The probe passes hidden on [CrossOver](logs/d3d8/crossover.log), [stock Wine 11.23](logs/d3d8/stock.log) and [Schnitzel's engine](logs/d3d8/schnitzel.log), on x86 and x64. CrossOver's own d3d8.dll gives [the same results](logs/d3d8/control.log) in every check that both take.
 
 - Checked are the device, modes and capabilities, objects and their references, fixed-function squares with textures, indices with a base, depth bias, a vertex and a pixel shader by number, constants inside a vertex layout, two streams, copies of parts between memory, targets and textures, state blocks, and a reset in a window.
-- One step of the old depth bias is one part in 65536 here. Only its direction was compared, not its size.
-- Written but not checked: cube and volume textures, lights, patches, palettes, several samples, fullscreen, more windows, cursors, gamma, several threads and shaders of models 1.2 to 1.4.
-- Not built: tessellated normals and dashed lines, which are logged, and GetInfo, which answers that there is nothing.
-- No game and no visible run yet, and it is not part of the component folder.
+- A second round checks what was only written before: cube and volume textures with their levels as separate objects, lights and materials, stages with three arguments and a spare register, curved patches, rounded triangles, palettes, pixel shaders of models 1.1 to 1.4, layouts with short numbers and an address register, vertices worked out in advance, cursor, gamma, a second window, a back buffer with four samples, flips, fullscreen, and four threads on one device. All pass hidden on the three engines, on x86 and x64.
+- CrossOver's own d3d8.dll agrees where it can. It has no patches and no palettes there, and copying a back buffer with several samples gives black. For these only the documented formulas stand behind the expected values.
+- Comparing all starting states, capabilities and format answers with CrossOver's own found these faults, now fixed. The order of curved patches could not be set. State blocks left out the depth bias, and recording changed it at once. PATCHSEGMENTS and ZVISIBLE started with wrong values. A depth buffer smaller than its target and a view outside of it were accepted. Drawing in a window was not reported as possible.
+- Pictures in memory can have formats that the card does not know, such as R8G8B8 and YUY2. The same formats work in Direct3D 9 for memory surfaces.
+- One step of the old depth bias is one part in 65536 here. [CrossOver's own takes about one part in 16 million](logs/d3d8/answers.log). The difference is deliberate. DXVK uses nearly the same step as LegacyMetal, and d3d8to9 one of about a millionth for deep buffers. No game has shown yet which one is best.
+- Layouts can ask a patch for its normal and coordinates.
+- `make component` includes d3d8.dll. The hidden probe [passes from that folder](logs/d3d8/builtin.log) on Schnitzel's engine, with the hidden Metal side in place of the usual one. Run by hand, not part of a make target.
+- Not built: dashed lines, which are logged and not reported as possible, and GetInfo, which answers that there is nothing.
+- No game yet.
 - The probe found a fault in Direct3D 9. A new device with its own depth buffer started with the depth test off, and only a Reset turned it on. Halo and TrackMania set it themselves. It is fixed and checked in both probes.
 
 ## Halo: Combat Evolved
