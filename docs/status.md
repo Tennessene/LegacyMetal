@@ -4,12 +4,12 @@
 - Fixed four differences: blurred panels, clouds and car paint, sharp textures, and reflections on metal. All came from what LegacyMetal reported about itself, not from drawing. It names a GeForce 8800 GTX now and counts free memory.
 - Asking for pixel counts no longer splits the work of a picture. LegacyMetal's share of the time in TrackMania fell from about 14 to 4 percent. The frame rate stayed the same, because the game's own code takes the rest.
 - Added Q16W16V16U16, L6V5U5 and X8L8V8U8, and checks for all of this, including a mirror like the game's.
-- Passed `make test hosts test-ddraw` and the hidden Direct3D 9 suites on the three engines, and the visible one on CrossOver. After that, one answer about four formats changed. The hidden Direct3D 9 suites passed on the three engines with the final code, the visible one was not repeated.
-- DirectDraw was not rerun under Wine, and Halo was not rerun with the new card name and memory.
+- Passed `make test hosts test-ddraw` and the hidden Direct3D 9 suites on the three engines, and the visible one on CrossOver. After that, one answer about four formats changed. The hidden Direct3D 9 suites passed on the three engines with the final code, and the visible one on CrossOver.
+- The hidden DirectDraw suites passed on the three engines, the visible ones were not rerun. Halo was installed again. It looks the same as on CrossOver's own Direct3D and is as fast as before.
 - The final build was seen in a race and matches CrossOver's picture. TrackMania counts as the fixed-function game.
 - Its speed did not improve with low power mode off. The battery was nearly empty, so measure again.
-- A restart emptied /private/tmp and with it every game folder, including the owner's Halo. Only TrackMania was set up again.
-- Next, a new Halo installation, then Halo with this build, the glare at TrackMania's highest level, and the choice of LegacyMetal in Schnitzel.
+- A restart emptied /private/tmp and with it every game folder, including the owner's Halo. TrackMania and Halo are set up again in a folder that a restart does not empty.
+- Next, Direct3D 8. Open in Stage 2 are the glare at TrackMania's highest level and the choice of LegacyMetal in Schnitzel.
 
 # Session 63
 

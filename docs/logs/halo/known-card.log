@@ -1,0 +1,35 @@
+Halo: Combat Evolved 1.0.10, its own benchmark, 800x600 in a window, CrossOver, December 22, 2026. Low power mode off, battery charging. LegacyMetal now names a GeForce 8800 GTX and counts free memory.
+
+LegacyMetal
+Total Time=90.94s
+Average frame rate=51.68fps
+Below  5fps= 3% (time)  0% (frames) (3.409s spent in 11 frames)
+Below 10fps= 3% (time)  0% (frames)
+Below 15fps= 6% (time)  0% (frames)
+Below 20fps= 8% (time)  1% (frames)
+Below 25fps= 12% (time)  3% (frames)
+Below 30fps= 24% (time)  9% (frames)
+Below 40fps= 40% (time)  20% (frames)
+Below 50fps= 54% (time)  32% (frames)
+Below 60fps= 70% (time)  49% (frames)
+Specular= Yes
+Shadows= Yes
+Decals= Yes
+Particles= Off
+
+CrossOver's own Direct3D 9
+Total Time=125.14s
+Average frame rate=37.56fps
+Below  5fps= 3% (time)  0% (frames) (4.030s spent in 11 frames)
+Below 10fps= 3% (time)  0% (frames)
+Below 15fps= 6% (time)  1% (frames)
+Below 20fps= 14% (time)  4% (frames)
+Below 25fps= 26% (time)  12% (frames)
+Below 30fps= 38% (time)  20% (frames)
+Below 40fps= 56% (time)  38% (frames)
+Below 50fps= 78% (time)  63% (frames)
+Below 60fps= 91% (time)  81% (frames)
+Specular= Yes
+Shadows= Yes
+Decals= Yes
+Particles= Off
