@@ -37,7 +37,7 @@ build/wine/x86_64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
 	$(METAL) -arch x86_64 -dynamiclib $< -o $@
 
-windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/d3d9.dll build/x86_64/d3d9.dll build/i386/probe.exe build/x86_64/probe.exe build/i386/probe9.exe build/x86_64/probe9.exe build/i386/d3d8.dll build/x86_64/d3d8.dll build/i386/probe8.exe build/x86_64/probe8.exe build/i386/probe7.exe build/x86_64/probe7.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
+windows: build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/d3d9.dll build/x86_64/d3d9.dll build/i386/probe.exe build/x86_64/probe.exe build/i386/probe9.exe build/x86_64/probe9.exe build/i386/d3d8.dll build/x86_64/d3d8.dll build/i386/probe8.exe build/x86_64/probe8.exe build/i386/probe7.exe build/x86_64/probe7.exe build/i386/probeold.exe build/x86_64/probeold.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
 build/i386/probe.exe: MINGW = i686-w64-mingw32-gcc
 build/wine/i386-windows/legacymetal.dll: MINGW = i686-w64-mingw32-gcc $(SSE)
 build/x86_64/probe.exe build/wine/x86_64-windows/legacymetal.dll: MINGW = x86_64-w64-mingw32-gcc
@@ -50,6 +50,9 @@ build/%/probe8.exe: tests/windows/d3d8/probe.c tests/windows/d3d8/more.h
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
 build/%/probe7.exe: tests/windows/d3d7/probe.c
+	mkdir -p $(@D)
+	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
+build/%/probeold.exe: tests/windows/d3dold/probe.c
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
 build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h tests/windows/d3d9/depth.h tests/windows/d3d9/solid.h tests/windows/d3d9/light.h tests/windows/d3d9/more.h tests/windows/d3d9/shadow.h tests/windows/d3d9/ex.h tests/windows/d3d9/rest.h tests/windows/d3d9/vertices.h tests/windows/d3d9/rare.h tests/windows/d3d9/keep.h tests/windows/d3d9/curves.h
@@ -125,6 +128,13 @@ $(D3D7): all
 	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d7.sh
 $(D3D7:=-offscreen): windows build/offscreen/legacymetal.so
 	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3d7.sh --offscreen
+# And Direct3D 1 to 3.
+D3DOLD = crossover-d3dold schnitzel-d3dold stock-d3dold
+.PHONY: $(D3DOLD) $(D3DOLD:=-offscreen)
+$(D3DOLD): all
+	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3dold.sh
+$(D3DOLD:=-offscreen): windows build/offscreen/legacymetal.so
+	LM_ENGINE="$(if $(filter crossover%,$@),,$(or $(ENGINE),$(error Set ENGINE)))" python3 tools/progress.py record $@ tools/d3dold.sh --offscreen
 
 build/wine/aarch64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)

@@ -154,6 +154,23 @@ struct SurfaceView : I {
     HRESULT WINAPI PageUnlock(DWORD flags) override { return flags ? DDERR_INVALIDPARAMS : DD_OK; }
 };
 
+// A texture of Direct3D 1 to 3 is another view of its surface. The two versions differ only in the device they name.
+template<class Core,class I,class DeviceI>
+struct TextureView : I {
+    Core *const core;
+    explicit TextureView(Core *object) : core(object) {}
+    HRESULT WINAPI QueryInterface(REFIID id,void **out) override { return core->QueryInterface(id,out); }
+    ULONG WINAPI AddRef() override { return core->AddRef(); }
+    ULONG WINAPI Release() override { return core->Release(); }
+    HRESULT WINAPI Initialize(IDirect3DDevice *,IDirectDrawSurface *) { return DDERR_ALREADYINITIALIZED; } // The first version only
+    HRESULT WINAPI Unload() { return D3D_OK; }
+    HRESULT WINAPI GetHandle(DeviceI *device,D3DTEXTUREHANDLE *out) override { return device ? core->nameTexture(out) : DDERR_INVALIDPARAMS; }
+    HRESULT WINAPI PaletteChanged(DWORD,DWORD) override { return D3D_OK; } // Noticed anyway
+    HRESULT WINAPI Load(I *from) override {
+        if (!from || memcmp(static_cast<const I *>(this),from,sizeof(void *))) return DDERR_INVALIDPARAMS;
+        return core->loadTexture(static_cast<TextureView *>(from)->core);
+    }
+};
 template<class Core>
 struct SurfaceView2 final : SurfaceView<Core,IDirectDrawSurface2,DDSURFACEDESC,DDSCAPS,LPDDENUMSURFACESCALLBACK,void *> {
     using SurfaceView2::SurfaceView::SurfaceView;

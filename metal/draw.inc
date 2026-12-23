@@ -401,6 +401,8 @@ static std::string fixedPixel(const GpuFixed &f, uint32_t kinds, const std::map<
                 s += "float4 texel = x"+n+".sample(s"+n+","+at+",bias(c.bias["+n+"]));\n";
                 if (borders.count(int(i))) s += "texel = edged(texel,x"+n+".sample(e"+n+","+at+",bias(c.bias["+n+"])),l.borders["+n+"]);\n";
             }
+            // Texels of the key count nothing in a filtered color.
+            if (f.coord[i]&GPU_COORD_KEYED) s += "if (texel.a<0.5f) discard_fragment();\ntexel = float4(texel.rgb/max(texel.a,0.5f),1);\n";
             if (before==23) s += "texel.rgb *= brighter;\n";
             // The stage before asked to have its color multiplied with this texture.
             if (before==17) s += "texel.rgb *= current.rgb;\n";
@@ -434,7 +436,9 @@ template<class F> static std::string litVertex(const GpuFixed &f, F source) {
                 float far = length(way);
                 if (far>s.position.w) continue;
                 to = far>0 ? way/far : float3(0);
-                part = 1/max(s.fade.x+s.fade.y*far+s.fade.z*far*far,1e-9f);
+                // Before Direct3D 7 a light faded by how much of its range was left.
+                float left = (s.position.w-far)/s.position.w;
+                part = s.cone.z!=0 ? max(s.fade.x+s.fade.y*left+s.fade.z*left*left,0.0f) : 1/max(s.fade.x+s.fade.y*far+s.fade.z*far*far,1e-9f);
                 if (s.fade.w==2) {
                     float inside = dot(-to,s.direction.xyz);
                     if (inside<=s.cone.y) part = 0;

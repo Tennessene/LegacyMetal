@@ -1,3 +1,12 @@
+# Session 70, stopped midway
+
+- Built [Direct3D 1 to 3](compatibility.md#direct3d-1-to-3-the-first-part) with execute buffers, and textures with a color key. The probe passes hidden on the three engines.
+- `make test hosts test-ddraw`, the hidden DirectDraw suites on the three engines, and hidden Direct3D 7 on CrossOver and stock Wine passed with this code.
+- Not run with this code, because the owner stopped the session: hidden Direct3D 7 on Schnitzel's engine, all suites of Direct3D 8 and 9, everything visible, and all games. The core and the Metal side changed, so these have to run before a merge.
+- All of early Direct3D is on the branch early-direct3d and not merged.
+- The owner's own Halo still has the build from before session 65.
+- Next, those runs, then the merge, then a game of that time that uses execute buffers.
+
 # Session 69
 
 - Stage 4 has begun. The [first part of Direct3D 7](compatibility.md#direct3d-7-the-first-part) stands on the shared core inside ddraw.dll, and its probe passes hidden and visible on the three engines.

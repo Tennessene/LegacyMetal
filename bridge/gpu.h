@@ -4,7 +4,7 @@
 // Direct3D collects commands and hands them over in batches. A batch is this header and
 // a run of commands, each with its own size. Everything is made of 32-bit fields, so 32
 // and 64-bit programs share one layout. Pixel rows follow their command.
-enum { LM_GPU_VERSION=0x39440011, LM_GPU_MAX_BATCH=256<<20 };
+enum { LM_GPU_VERSION=0x39440012, LM_GPU_MAX_BATCH=256<<20 };
 enum { GPU_CREATE=1, GPU_DESTROY, GPU_CLEAR, GPU_UPLOAD, GPU_READ, GPU_COPY, GPU_PRESENT, GPU_CLOSE, GPU_BUFFER, GPU_WRITE, GPU_DRAW, GPU_SHADER, GPU_CONSTANTS, GPU_CLEAR_DEPTH, GPU_MIPS, GPU_COUNT, GPU_COUNTED, GPU_LIGHTING, GPU_GAMMA, GPU_PROCESS, GPU_WORLDS, GPU_FETCH };
 enum { GPU_COUNT_BEGIN=1, GPU_COUNT_END=2, GPU_COUNT_TIME=3 }; // The last one notes when the work so far is done
 enum { GPU_FLAT_TEXTURE=2, GPU_CUBE=3, GPU_VOLUME=4, GPU_SHADOW=5 }; // Kinds of textures, numbered as in shaders. A shadow map compares its depth.
@@ -51,7 +51,8 @@ enum { GPU_LIT=1<<9, GPU_NORMALIZE=1<<10, GPU_LOCAL_VIEWER=1<<11, GPU_RANGE_FOG=
 #define GPU_BLEND_INDEXED (1u<<31) // Each vertex names its matrices
 enum { GPU_TWEEN=5, GPU_WORLD_COUNT=256 };
 // Bits of a coordinate above the set. Its source as in D3DTSS_TCI, how many values a transform leaves, and whether the last one divides.
-enum { GPU_COORD_SOURCE=10, GPU_COORD_COUNT=13, GPU_COORD_DIVIDE=1<<16 };
+// The last bit says that alpha marks the visible texels of a texture with a color key, whose other texels are zero.
+enum { GPU_COORD_SOURCE=10, GPU_COORD_COUNT=13, GPU_COORD_DIVIDE=1<<16, GPU_COORD_KEYED=1<<17 };
 typedef struct { uint32_t buffer, offset, stride, step; } GpuStream; // Step is zero for a new vertex each time, or how many copies share one
 typedef struct { uint32_t stream, offset, type, usage; } GpuElement; // Usage index in the second byte
 typedef struct { uint32_t id, sampler; } GpuSampled; // Sampler bits are listed at gpu_sampler
@@ -72,7 +73,7 @@ typedef struct {
 // the clip planes, which are in clip space.
 typedef struct {
     float diffuse[4], specular[4], ambient[4], position[4], // The range comes after the position
-          direction[4], fade[4], cone[4]; // Falloff after the direction. Attenuation and D3DLIGHTTYPE. Cosines of both half angles
+          direction[4], fade[4], cone[4]; // Falloff after the direction. Attenuation and D3DLIGHTTYPE. Cosines of both half angles, then one for the old way to fade
 } GpuLight;
 typedef struct {
     GpuHead head;

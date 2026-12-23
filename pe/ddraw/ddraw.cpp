@@ -30,6 +30,7 @@ extern bool linePatterns;
 bool corePut(void *surface,const void *bits,LONG pitch);
 bool coreGet(void *surface,void *bits,LONG pitch);
 void coreStretch(void *device,float x,float y);
+void coreOld(void *device,DWORD keys,bool lights);
 bool coreFillDepth(void *surface,const RECT &area,float depth,DWORD stencil,DWORD flags);
 
 // As a Wine builtin this DLL reaches Metal through its own Unix library. As a native
@@ -285,6 +286,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         else if (id==IID_IDirectDraw4) *out=static_cast<IDirectDraw4 *>(&version4);
         else if (id==IID_IDirectDraw7) *out=static_cast<IDirectDraw7 *>(&version7);
         else if (id==IID_IDirect3D7) *out=direct3D();
+        else if (id==IID_IDirect3D || id==IID_IDirect3D2 || id==IID_IDirect3D3) *out=oldDirect3D(id);
         else {
             HRESULT hr=Object::QueryInterface(id,out);
             if (FAILED(hr)) unknownInterface("DirectDraw",id);
@@ -297,11 +299,13 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     DrawView7<Draw> version7{this};
     // Direct3D is another view of this object. What it needs from the core is made with the first device.
     IDirect3D7 *direct3D();
+    void *oldDirect3D(REFIID);
     void dropDirect3D();
     struct Direct3D *early=nullptr;
     DDSCAPS2 further{}; // The further words of the surface that is being created
     template<class I> static I *view(IDirectDrawSurface *surface);
     template<class I> Surface *find(I *surface) const;
+    Surface *anyVersion(void *surface) const; // Early programs mix the versions of surfaces.
     Surface *surfaceFromDC(HDC dc) const;
     HRESULT restoreAll();
     HRESULT testLevel();
@@ -679,6 +683,13 @@ struct SurfacePixels {
     DWORD sent=0; // The version that the twin holds
     bool ahead=false; // Drawn there and not fetched yet
     bool alpha=false; // The unused bits of the format are alpha
+    bool keyed=false; // The twin has alpha in place of a color key
+    void part() { // The twin goes, what was drawn on it stays
+        arrive();
+        if (twin) twin->Release();
+        twin=nullptr;
+        sent=0;
+    }
     void arrive() {
         if (!ahead) return;
         ahead=false;
@@ -788,7 +799,14 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     Surface *smaller=nullptr, *depth=nullptr; // The next level, and an attached depth buffer with a reference
     DDSCAPS2 more{}; // The further capability words
     nine::IDirect3DBaseTexture9 *texture=nullptr; // Of the first level
-    DWORD paletteSent=0, depthFill=~0u;
+    DWORD paletteSent=0, keySent=0, depthFill=~0u, handle=0; // The handle names a texture in Direct3D 1 to 3
+    TextureView<Surface,IDirect3DTexture,IDirect3DDevice> texture1{this};
+    TextureView<Surface,IDirect3DTexture2,IDirect3DDevice2> texture2{this};
+    HRESULT nameTexture(DWORD *);
+    HRESULT loadTexture(Surface *);
+    HRESULT oldInterface(REFIID,void **);
+    bool keyWanted=false;
+    bool hasKey() const { return desc.dwFlags & DDSD_CKSRCBLT; }
     bool flips() const { return desc.ddsCaps.dwCaps & DDSCAPS_FLIP; }
     bool isDepth() const { return desc.ddsCaps.dwCaps & DDSCAPS_ZBUFFER; }
     void leaveDirect3D();
@@ -809,6 +827,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         else if (id==IID_IDirectDrawSurface7) *out=static_cast<IDirectDrawSurface7 *>(&version7);
         else {
             HRESULT hr=Object::QueryInterface(id,out);
+            if (FAILED(hr) && (hr=oldInterface(id,out))!=E_NOINTERFACE) return hr;
             if (FAILED(hr)) unknownInterface("surface",id);
             return hr;
         }
@@ -2193,6 +2212,11 @@ template<class I> Surface *Draw::find(I *surface) const {
     for (auto s=surfaces;s;s=s->following) if (view<I>(s)==surface) return s;
     return nullptr;
 }
+Surface *Draw::anyVersion(void *p) const {
+    for (auto s=surfaces;p && s;s=s->following)
+        if (p==static_cast<IDirectDrawSurface *>(s) || p==&s->version2 || p==&s->version3 || p==&s->version4 || p==&s->version7) return s;
+    return nullptr;
+}
 Surface *Draw::surfaceFromDC(HDC dc) const {
     for (auto s=surfaces;dc && s;s=s->following)
         if (s->dc==dc && !(primary && s==primary->clientBitmap)) return s;
@@ -2369,6 +2393,7 @@ HRESULT Draw::createPlain(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *
 }
 
 #include "direct3d.h"
+#include "olddirect3d.h"
 }
 extern "C" HRESULT WINAPI DirectDrawCreate(GUID *guid, IDirectDraw **out, IUnknown *outer) {
     if (!out) return DDERR_INVALIDPARAMS;

@@ -867,7 +867,7 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
         if (!t || !(colorTexture || alphaTexture)) continue;
         if (s[D3DTSS_TEXTURETRANSFORMFLAGS] & D3DTTFF_PROJECTED)
             d.fixed.coord[i]=(d.fixed.coord[i] & ~(7u<<GPU_COORD_COUNT))|GPU_COORD_DIVIDE|std::min<DWORD>(s[D3DTSS_TEXTURETRANSFORMFLAGS]&7,4)<<GPU_COORD_COUNT;
-        d.fixed.coord[i]|=256;
+        d.fixed.coord[i]|=256|(keyedStages>>i&1 ? GPU_COORD_KEYED : 0);
         sampler(i);
     }
 
@@ -993,7 +993,7 @@ void Device::sendLighting(const GpuDraw &d) {
             if (n>0) for (int i=0;i<3;i++) to.direction[i]/=n;
             to.position[3]=a.Range; to.direction[3]=a.Falloff;
             to.fade[0]=a.Attenuation0; to.fade[1]=a.Attenuation1; to.fade[2]=a.Attenuation2; to.fade[3]=float(a.Type);
-            to.cone[0]=cosf(a.Theta/2); to.cone[1]=cosf(a.Phi/2);
+            to.cone[0]=cosf(a.Theta/2); to.cone[1]=cosf(a.Phi/2); to.cone[2]=oldLights;
         }
     }
     if (d.primitive==D3DPT_POINTLIST) {

@@ -29,6 +29,22 @@ struct Direct3D final : IDirect3D7 {
     bool fit(Surface *);
     void refresh(Surface *);
 
+    HRESULT make(REFGUID,Surface *,Device7 **);
+    void rekey(Surface *);
+    // Direct3D 1 to 3 name textures, materials and matrices by numbers.
+    enum Kind { NOTHING, TEXTURE, MATERIAL, MATRIX };
+    struct Named { Kind kind; void *object; };
+    std::vector<Named> named;
+    DWORD name(Kind kind,void *object) {
+        for (size_t i=0;i<named.size();i++) if (named[i].kind==NOTHING) { named[i]={kind,object}; return DWORD(i+1); }
+        named.push_back({kind,object});
+        return DWORD(named.size());
+    }
+    void *find(Kind kind,DWORD handle) const { return handle && handle<=named.size() && named[handle-1].kind==kind ? named[handle-1].object : nullptr; }
+    void forget(DWORD handle) { if (handle && handle<=named.size()) named[handle-1]={NOTHING,nullptr}; }
+    struct OldDirect3D *old[3]={}; // One for each version
+    void dropOld();
+
     HRESULT WINAPI QueryInterface(REFIID id,void **out) override { return draw->QueryInterface(id,out); }
     ULONG WINAPI AddRef() override { return draw->AddRef(); }
     ULONG WINAPI Release() override { return draw->Release(); }
@@ -61,6 +77,8 @@ bool Direct3D::start() {
     return SUCCEEDED(real->CreateIndexBuffer(INDEX_ROOM,D3DUSAGE_DYNAMIC|D3DUSAGE_WRITEONLY,nine::D3DFMT_INDEX16,nine::D3DPOOL_DEFAULT,&indices,nullptr));
 }
 Direct3D::~Direct3D() {
+    dropOld();
+    for (auto &n : named) if (n.kind==MATRIX) delete static_cast<D3DMATRIX *>(n.object);
     for (auto &l : layouts) if (l.second) l.second->Release();
     if (indices) indices->Release();
     if (real) real->Release();
@@ -126,6 +144,7 @@ DWORD partsOf(D3DPRIMITIVETYPE type,DWORD corners) {
 
 // Twins
 nine::D3DFORMAT twinFormat(const SurfacePixels &p) {
+    if (p.keyed) return nine::D3DFMT_A8R8G8B8;
     switch (p.frame->format) {
         case LM_XRGB32: return p.alpha ? nine::D3DFMT_A8R8G8B8 : nine::D3DFMT_X8R8G8B8;
         case LM_RGB565: return nine::D3DFMT_R5G6B5;
@@ -153,6 +172,7 @@ bool Direct3D::fit(Surface *s) {
     Surface *first=s->root ? s->root : s;
     UINT levels=0;
     for (auto l=first;l;l=l->smaller) levels++;
+    for (auto l=first;l;l=l->smaller) l->pixels->keyed=first->keyWanted && !target;
     nine::IDirect3DTexture9 *made=nullptr;
     if (FAILED(real->CreateTexture(first->desc.dwWidth,first->desc.dwHeight,levels,target ? D3DUSAGE_RENDERTARGET : 0,twinFormat(*first->pixels),
                                    nine::D3DPOOL_DEFAULT,&made,nullptr))) return false;
@@ -162,26 +182,62 @@ bool Direct3D::fit(Surface *s) {
     for (auto l=first;l;l=l->smaller) made->GetSurfaceLevel(n++,&l->pixels->twin);
     return true;
 }
+// A texture whose color key counts needs a twin in another format.
+void Direct3D::rekey(Surface *s) {
+    if (!s->texture || s->keyWanted==s->pixels->keyed || (s->desc.ddsCaps.dwCaps & DDSCAPS_3DDEVICE)) return;
+    for (auto l=s;l;l=l->smaller) l->pixels->part();
+    owners.erase(s->texture);
+    s->texture->Release();
+    s->texture=nullptr;
+    fit(s);
+}
+// The color of a pixel with alpha
+DWORD fullColor(const SurfacePixels &p,const Palette *colors,const BYTE *row,DWORD x) {
+    const auto wide=[](DWORD v,DWORD most) { return (v*255+most/2)/most; };
+    switch (p.frame->format) {
+        case LM_INDEX8: {
+            if (!colors) return 0xff000000;
+            const auto &c=colors->colors[row[x]];
+            return 0xff000000|c.peRed<<16|c.peGreen<<8|c.peBlue;
+        }
+        case LM_BGR24: return 0xff000000|row[x*3+2]<<16|row[x*3+1]<<8|row[x*3];
+        case LM_RGB565: { const DWORD c=reinterpret_cast<const WORD *>(row)[x]; return 0xff000000|wide(c>>11,31)<<16|wide(c>>5&63,63)<<8|wide(c&31,31); }
+        case LM_RGB555: {
+            const DWORD c=reinterpret_cast<const WORD *>(row)[x];
+            return (!p.alpha || c>>15 ? 0xff000000 : 0)|wide(c>>10&31,31)<<16|wide(c>>5&31,31)<<8|wide(c&31,31);
+        }
+        case LM_ARGB4444: { const DWORD c=reinterpret_cast<const WORD *>(row)[x]; return ((c&0xf000)<<12|(c&0xf00)<<8|(c&0xf0)<<4|(c&15))*17; }
+        default: { const DWORD c=reinterpret_cast<const DWORD *>(row)[x]; return p.alpha ? c : c|0xff000000; }
+    }
+}
+// The number that a color key is compared with
+DWORD rawColor(const SurfacePixels &p,const BYTE *row,DWORD x) {
+    switch (pixel_bytes(p.frame->format)) {
+        case 1: return row[x];
+        case 2: return reinterpret_cast<const WORD *>(row)[x] & (p.alpha && p.frame->format==LM_RGB555 ? 0x7fff : 0xffff);
+        case 3: return row[x*3+2]<<16|row[x*3+1]<<8|row[x*3];
+        default: return reinterpret_cast<const DWORD *>(row)[x]&0xffffff;
+    }
+}
 // Brings the twin up to date with what the program wrote.
 void Direct3D::refresh(Surface *s) {
     auto &p=*s->pixels;
     if (p.ahead) return;
     if (p.client) { p.pull(); p.version=SurfacePixels::nextVersion(); } // It may have changed without a word
-    auto colors=p.frame->format==LM_INDEX8 ? static_cast<Palette *>((s->root ? s->root : s)->palette) : nullptr;
-    if (p.sent==p.version && (!colors || s->paletteSent==colors->version)) return;
+    Surface *first=s->root ? s->root : s;
+    auto colors=p.frame->format==LM_INDEX8 ? static_cast<Palette *>(first->palette) : nullptr;
+    const DWORD key=first->desc.ddckCKSrcBlt.dwColorSpaceLowValue;
+    if (p.sent==p.version && (!colors || s->paletteSent==colors->version) && (!p.keyed || s->keySent==key)) return;
     p.sent=p.version;
-    if (!converts(p)) { corePut(p.twin,p.frame+1,p.frame->pitch); return; }
+    if (!converts(p) && !p.keyed) { corePut(p.twin,p.frame+1,p.frame->pitch); return; }
     const DWORD w=s->desc.dwWidth, h=s->desc.dwHeight;
     std::vector<DWORD> wide(size_t(w)*h);
     for (DWORD y=0;y<h;y++) {
         const BYTE *in=s->pixel<BYTE>(0,y);
         DWORD *to=&wide[size_t(y)*w];
-        if (p.frame->format==LM_BGR24) for (DWORD x=0;x<w;x++) to[x]=in[x*3]|in[x*3+1]<<8|in[x*3+2]<<16;
-        else for (DWORD x=0;colors && x<w;x++) {
-            const auto &c=colors->colors[in[x]];
-            to[x]=c.peBlue|c.peGreen<<8|c.peRed<<16;
-        }
+        for (DWORD x=0;x<w;x++) to[x]=p.keyed && rawColor(p,in,x)==key ? 0 : fullColor(p,colors,in,x)|(p.keyed ? 0xff000000 : 0);
     }
+    s->keySent=key;
     if (colors) s->paletteSent=colors->version;
     corePut(p.twin,wide.data(),w*4);
 }
@@ -358,6 +414,7 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
     std::map<DWORD,nine::IDirect3DStateBlock9 *> blocks;
     DWORD nextBlock=1;
     bool recording=false, scene=false;
+    bool old=false; // Made for Direct3D 1 to 3
     nine::D3DVIEWPORT9 view{};
     POINT room; // The size that the program counts in, which is that of the target or of the window
     D3DCLIPSTATUS clipped{};
@@ -525,7 +582,21 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         Surface *depth=target->depth;
         if (depth && !parent->fit(depth)) return DDERR_GENERIC;
         real->SetDepthStencilSurface(depth ? depth->pixels->twin : nullptr);
-        if (textures) for (auto t : bound) for (auto l=t;l;l=l->smaller) if (!l->busy()) parent->refresh(l);
+        if (!textures) return D3D_OK;
+        DWORD keys=0, on=0;
+        real->GetRenderState(nine::D3DRENDERSTATETYPE(D3DRENDERSTATE_COLORKEYENABLE),&on);
+        for (DWORD i=0;i<8;i++) {
+            Surface *t=bound[i];
+            if (!t) continue;
+            t->keyWanted=on && t->hasKey();
+            if (t->keyWanted!=t->pixels->keyed) {
+                parent->rekey(t);
+                real->SetTexture(i,t->texture);
+            }
+            for (auto l=t;l;l=l->smaller) if (!l->busy()) parent->refresh(l);
+            if (t->pixels->keyed) keys|=1u<<i;
+        }
+        coreOld(real,keys,old);
         return D3D_OK;
     }
     HRESULT done(HRESULT hr) {
@@ -650,7 +721,6 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
                 state(nine::D3DRS_DEPTHBIAS,bits);
                 break;
             }
-            case D3DRENDERSTATE_COLORKEYENABLE: if (value) missing("color keys of textures"); break;
         }
         state(s,value);
         return D3D_OK;
@@ -947,19 +1017,24 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
     }
     HRESULT WINAPI GetInfo(DWORD,void *,DWORD) override { return S_FALSE; }
 };
+HRESULT Direct3D::make(REFGUID id,Surface *target,Device7 **out) {
+    const HRESULT hr=Device7::usable(target);
+    if (FAILED(hr)) return hr;
+    if (!start()) return DDERR_GENERIC;
+    *out=new Device7(this,id,target);
+    (*out)->take();
+    return D3D_OK;
+}
 HRESULT WINAPI Direct3D::CreateDevice(REFCLSID id,IDirectDrawSurface7 *surface,IDirect3DDevice7 **out) {
     if (!out) return DDERR_INVALIDPARAMS;
     *out=nullptr;
     if (id!=IID_IDirect3DTnLHalDevice && id!=IID_IDirect3DHALDevice && id!=IID_IDirect3DRGBDevice) return DDERR_INVALIDPARAMS;
     Surface *target=draw->find(surface);
     if (!target) return DDERR_INVALIDPARAMS;
-    const HRESULT hr=Device7::usable(target);
-    if (FAILED(hr)) return hr;
-    if (!start()) return DDERR_GENERIC;
-    auto made=new Device7(this,id,target);
-    made->take();
+    Device7 *made=nullptr;
+    const HRESULT hr=make(id,target,&made);
     *out=made;
-    return D3D_OK;
+    return hr;
 }
 HRESULT VertexBuffer7::process(DWORD op,DWORD at,DWORD count,nine::IDirect3DVertexBuffer9 *from,UINT size,DWORD fvf,DWORD first,Device7 *device) {
     if (!(op & D3DVOP_TRANSFORM) || uint64_t(at)+count>desc.dwNumVertices || (desc.dwFVF & D3DFVF_POSITION_MASK)!=D3DFVF_XYZRHW) return DDERR_INVALIDPARAMS;
@@ -994,6 +1069,7 @@ HRESULT WINAPI VertexBuffer7::ProcessVerticesStrided(DWORD op,DWORD at,DWORD cou
     return hr;
 }
 void Surface::leaveDirect3D() {
+    if (handle) draw->early->forget(handle);
     if (!texture) return;
     draw->early->owners.erase(texture);
     texture->Release();

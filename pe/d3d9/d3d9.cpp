@@ -1156,6 +1156,8 @@ struct Device : Direct3DDevice9ExStubs {
     HRESULT WINAPI DrawTriPatch(UINT,const float *,const D3DTRIPATCH_INFO *) override;
     HRESULT WINAPI DeletePatch(UINT) override;
     bool unwrapped=false; // The draw has gone through wrappedDraw
+    DWORD keyedStages=0; // Textures with a color key, and whether lights fade as before Direct3D 7, see coreOld
+    bool oldLights=false;
     float stretch[2]={1,1}; // From the pixels that the program counts in to those of the target, see coreStretch
     HRESULT WINAPI SetNPatchMode(float n) override { patches=n; return D3D_OK; }
     float WINAPI GetNPatchMode() override { return patches; }
@@ -1563,6 +1565,11 @@ void coreStretch(void *device,float x,float y) {
     auto d=static_cast<Device *>(static_cast<IDirect3DDevice9 *>(device));
     d->stretch[0]=x;
     d->stretch[1]=y;
+}
+void coreOld(void *device,DWORD keys,bool lights) {
+    auto d=static_cast<Device *>(static_cast<IDirect3DDevice9 *>(device));
+    d->keyedStages=keys;
+    d->oldLights=lights;
 }
 bool coreFillDepth(void *surface,const RECT &area,float depth,DWORD stencil,DWORD flags) {
     auto s=static_cast<Surface *>(static_cast<IDirect3DSurface9 *>(surface));

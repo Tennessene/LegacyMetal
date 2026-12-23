@@ -596,8 +596,17 @@ ddraw.dll holds the project's Direct3D core now and adds Direct3D 7 on top, with
 - Every picture is fetched back from the graphics card before DirectDraw shows it. That is correct but not the fastest way.
 - The window of a fullscreen game covers the desktop here, whatever mode it chose. A game that takes its size from the window gets views and positions scaled to its picture, which then fills the window.
 - Differences from CrossOver's own: a texture in use counts one more reference, TEXTUREPERSPECTIVE starts switched on as documented, and textures with a palette show their colors, which CrossOver's own did not in this test.
-- DirectDraw reports 3D now. The interfaces of Direct3D 1 to 3 are still missing, so an older 3D game that would have fallen back to its own drawing can stop with an error instead.
-- Not built: cube textures, color keys of textures, compressed, gray and bump textures, and calls from several threads at once. The first two are logged when a program asks for them. Not checked are user clip planes, fog by table, stencil, Load and spheres with other matrices.
+- DirectDraw reports 3D now. The older versions are in the [next section](#direct3d-1-to-3-the-first-part).
+- Not built: cube textures, compressed, gray and bump textures, and calls from several threads at once. The first is logged when a program asks for it. Not checked are user clip planes, fog by table, stencil, Load and spheres with other matrices.
+
+## Direct3D 1 to 3, the first part
+
+The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their probe passes hidden on CrossOver, stock Wine 11.23 and Schnitzel's engine, on x86 and x64. It has not run visibly, and no game has used them.
+
+- Checked are discovery, viewports of both kinds, materials, lights, texture handles, matrices by number, execute buffers with every kind of vertex, branches and status, single vertices, the old ways to mix a texture in, color keys, loading textures, stages, vertex buffers and TransformVertices.
+- CrossOver's own ddraw.dll agrees in most shared checks. It leaves out BeginIndexed, does not work out the clip status of an execute buffer, and does not use a matrix that was multiplied inside one. For these only the documentation as remembered stands behind our behavior.
+- Textures with a color key work, also for Direct3D 7.
+- Not built: Pick, LightElements, spans, stippling, a depth picture behind a viewport, and drawing on surfaces with a palette. The Ramp device is accepted and draws like the RGB one.
 
 ## Chicken Tournament
 

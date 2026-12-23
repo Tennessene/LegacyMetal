@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 69 began early Direct3D. The first part of Direct3D 7 passes its probe on the three engines, and Chicken Tournament, a free DirectX 7 game, runs in a window and in fullscreen. Direct3D 1 to 3 and execute buffers are next.",
+  "session": "Session 70 built Direct3D 1 to 3 with execute buffers and color keys. Their probe passes hidden on the three engines. The session was stopped before the suites of Direct3D 8 and 9 and the visible ones ran again.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T16:09:42+00:00"
+      "recorded": "2026-12-23T16:25:16+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T15:46:08+00:00"
+      "recorded": "2026-12-23T16:25:20+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T15:46:02+00:00"
+      "recorded": "2026-12-23T16:25:20+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:03:40+00:00"
+      "recorded": "2026-12-23T16:26:55+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,11 +56,11 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:04:09+00:00"
+      "recorded": "2026-12-23T16:27:28+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:03:31+00:00"
+      "recorded": "2026-12-23T16:26:46+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -120,11 +120,11 @@
     },
     "stock-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:04:34+00:00"
+      "recorded": "2026-12-23T16:27:51+00:00"
     },
     "crossover-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T16:04:42+00:00"
+      "recorded": "2026-12-23T16:27:58+00:00"
     },
     "schnitzel-d3d7-offscreen": {
       "status": "pass",
@@ -141,6 +141,18 @@
     "schnitzel-d3d7": {
       "status": "pass",
       "recorded": "2026-12-23T16:09:38+00:00"
+    },
+    "stock-d3dold-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:25:43+00:00"
+    },
+    "crossover-d3dold-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:25:49+00:00"
+    },
+    "schnitzel-d3dold-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:26:20+00:00"
     }
   },
   "milestones": [
@@ -1178,15 +1190,15 @@
         },
         {
           "name": "Immediate mode 1",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Immediate mode 2",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Immediate mode 3",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Immediate mode 7",
@@ -1198,7 +1210,7 @@
         },
         {
           "name": "Execute buffers",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Viewports",
@@ -1214,7 +1226,7 @@
         },
         {
           "name": "Texture handles",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Transformed vertices",
@@ -1240,7 +1252,7 @@
         },
         {
           "name": "Execute-buffer branch test",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Indexed draws",
