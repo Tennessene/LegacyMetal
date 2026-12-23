@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 63 built the Direct3D 9 calls that were still missing, among them ProcessVertices, blended vertices, palettes, curved patches and shared handles. Halo runs in its normal mode and in its old one, which became faster. TrackMania Nations Forever reaches its menu on the old pipeline. Stage 2 still needs a race in it and the choice in Schnitzel.",
+  "session": "Session 64 drove TrackMania Nations Forever through a solo race and compared it with CrossOver's own Direct3D 9. Four differences came from what LegacyMetal reports about itself and are fixed. Pixel counts no longer split the work of a picture. The final build still has to be seen in a race, and Schnitzel's choice of LegacyMetal is open.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-22T22:54:30+00:00"
+      "recorded": "2026-12-23T00:35:16+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-22T21:39:59+00:00"
+      "recorded": "2026-12-23T00:32:28+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-22T21:39:59+00:00"
+      "recorded": "2026-12-23T00:32:28+00:00"
     },
     "control": {
       "status": "pass",
@@ -72,7 +72,7 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-22T22:55:12+00:00"
+      "recorded": "2026-12-23T00:35:59+00:00"
     },
     "stock-d3d9": {
       "status": "pass",

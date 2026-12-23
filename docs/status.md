@@ -1,3 +1,14 @@
+# Session 64
+
+- [TrackMania Nations Forever](compatibility.md#trackmania-nations-forever) runs a solo race. Its pictures were compared with CrossOver's own Direct3D 9.
+- Fixed four differences: blurred panels, clouds and car paint, sharp textures, and reflections on metal. All came from what LegacyMetal reported about itself, not from drawing. It names a GeForce 8800 GTX now and counts free memory.
+- Asking for pixel counts no longer splits the work of a picture. LegacyMetal's share of the time in TrackMania fell from about 14 to 4 percent. The frame rate stayed the same, because the game's own code takes the rest.
+- Added Q16W16V16U16, L6V5U5 and X8L8V8U8, and checks for all of this, including a mirror like the game's.
+- Passed `make test hosts test-ddraw` and the hidden Direct3D 9 suites on the three engines, and the visible one on CrossOver. After that, one answer about four formats changed. Only the hidden suites on CrossOver and the comparisons ran on the final code.
+- DirectDraw was not rerun under Wine, and Halo was not rerun with the new card name and memory.
+- The fixed-function game stays partial until the final build has been seen in a race.
+- Next, that race, then Halo with this build, the glare at TrackMania's highest level, and speed without low power mode.
+
 # Session 63
 
 - Built the [calls that Direct3D 9 still missed](compatibility.md#direct3d-9-the-remaining-calls): ProcessVertices, blended vertices, free border colors, depth copies, time stamps, palettes, lockable depth, shared handles, curved patches, wrapped coordinates and smaller ones. The same section lists what was left out and why.

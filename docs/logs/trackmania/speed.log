@@ -1,0 +1,53 @@
+TrackMania Nations Forever, race on track A01, CrossOver, December 22, 2026. macOS in low power mode, 1470x956, high quality chosen by the game.
+
+CrossOver's own Direct3D 9, frames per second as Wine counts them
+13.92 14.44 14.49 12.91 10.24 10.57 9.20 8.19 12.61 12.35 12.67 12.99 
+
+LegacyMetal, before asking for pixel counts was made cheaper. A profiler looks at the drawing thread every 4 ms.
+SPEED 13.6 fps, 73.67 ms a frame, metal side 9.27 ms in 254.4 calls, draws 676
+PROF modules | 83.5% TmForever.exe | 12.9% legacymetal.dll (inside a Metal call) | 2.0% win32u.dll | 0.7% ntdll.dll | 0.4% ucrtbase.dll | 0.4% d3d9.dll
+PROF calls | before counted 3536 | counted 3558 | other 28
+SPEED 10.4 fps, 96.46 ms a frame, metal side 11.19 ms in 284.7 calls, draws 724
+PROF modules | 83.1% TmForever.exe | 10.7% legacymetal.dll (inside a Metal call) | 2.7% win32u.dll | 1.6% ntdll.dll | 1.1% d3d9.dll | 0.2% ucrtbase.dll | 0.2% kernel32.dll | 0.2% d3dx9_30.dll
+PROF calls | before counted 2973 | counted 2984 | other 21
+SPEED 10.6 fps, 94.32 ms a frame, metal side 10.12 ms in 273.0 calls, draws 701
+PROF modules | 83.6% TmForever.exe | 10.6% legacymetal.dll (inside a Metal call) | 2.7% win32u.dll | 2.0% d3d9.dll | 0.4% ntdll.dll | 0.4% d3dx9_30.dll | 0.2% ucrtbase.dll
+PROF calls | before counted 2992 | counted 2992 | other 22
+SPEED 9.4 fps, 106.08 ms a frame, metal side 9.47 ms in 251.7 calls, draws 695
+PROF modules | 89.5% TmForever.exe | 8.2% legacymetal.dll (inside a Metal call) | 0.9% win32u.dll | 0.5% ucrtbase.dll | 0.5% d3d9.dll | 0.2% ntdll.dll | 0.2% DINPUT8.dll
+PROF calls | before counted 2382 | counted 2382 | other 19
+SPEED 12.7 fps, 78.77 ms a frame, metal side 9.69 ms in 247.0 calls, draws 716
+PROF modules | 82.9% TmForever.exe | 14.4% legacymetal.dll (inside a Metal call) | 1.1% d3d9.dll | 0.7% win32u.dll | 0.7% ntdll.dll | 0.2% ucrtbase.dll
+PROF calls | before counted 3198 | counted 3198 | other 26
+SPEED 13.4 fps, 74.70 ms a frame, metal side 9.35 ms in 247.0 calls, draws 716
+PROF modules | 83.6% TmForever.exe | 13.7% legacymetal.dll (inside a Metal call) | 0.9% win32u.dll | 0.7% d3d9.dll | 0.5% ucrtbase.dll | 0.5% ntdll.dll | 0.2% none
+PROF calls | before counted 3321 | counted 3321 | other 27
+SPEED 13.4 fps, 74.61 ms a frame, metal side 9.21 ms in 247.0 calls, draws 716
+PROF modules | 84.9% TmForever.exe | 13.5% legacymetal.dll (inside a Metal call) | 0.9% win32u.dll | 0.5% d3d9.dll | 0.2% ntdll.dll
+PROF calls | before counted 3321 | counted 3321 | other 27
+
+LegacyMetal, afterwards
+SPEED 14.9 fps, 67.26 ms a frame, metal side 2.33 ms in 98.1 calls, draws 597
+PROF modules | 93.6% TmForever.exe | 3.7% legacymetal.dll (inside a Metal call) | 2.0% win32u.dll | 0.2% ucrtbase.dll | 0.2% ntdll.dll | 0.2% d3d9.dll
+PROF calls | count 3011 | other 31
+SPEED 13.7 fps, 72.83 ms a frame, metal side 2.81 ms in 129.5 calls, draws 704
+PROF modules | 93.9% TmForever.exe | 3.8% legacymetal.dll (inside a Metal call) | 1.1% win32u.dll | 0.7% ucrtbase.dll | 0.2% ntdll.dll | 0.2% d3d9.dll
+PROF calls | count 3598 | other 28
+SPEED 10.5 fps, 95.54 ms a frame, metal side 3.41 ms in 144.5 calls, draws 753
+PROF modules | 89.0% TmForever.exe | 4.1% legacymetal.dll (inside a Metal call) | 3.9% d3dx9_30.dll | 2.3% win32u.dll | 0.7% ntdll.dll
+PROF calls | count 3013 | other 21
+SPEED 9.9 fps, 100.63 ms a frame, metal side 2.90 ms in 136.0 calls, draws 722
+PROF modules | 93.9% TmForever.exe | 2.8% legacymetal.dll (inside a Metal call) | 1.7% win32u.dll | 0.9% d3d9.dll | 0.4% ntdll.dll | 0.2% OpenAL32.dll
+PROF calls | count 2834 | other 21
+SPEED 9.3 fps, 107.72 ms a frame, metal side 2.90 ms in 124.7 calls, draws 713
+PROF modules | 93.5% TmForever.exe | 2.5% win32u.dll | 2.5% legacymetal.dll (inside a Metal call) | 1.1% d3d9.dll | 0.4% ntdll.dll
+PROF calls | count 2351 | other 19
+SPEED 12.6 fps, 79.40 ms a frame, metal side 2.95 ms in 122.0 calls, draws 723
+PROF modules | 94.0% TmForever.exe | 2.9% legacymetal.dll (inside a Metal call) | 1.8% win32u.dll | 0.9% d3d9.dll | 0.2% ucrtbase.dll | 0.2% ntdll.dll
+PROF calls | count 3146 | other 26
+SPEED 13.4 fps, 74.36 ms a frame, metal side 2.87 ms in 122.0 calls, draws 723
+PROF modules | 92.9% TmForever.exe | 4.6% legacymetal.dll (inside a Metal call) | 1.1% d3d9.dll | 0.7% win32u.dll | 0.2% ucrtbase.dll | 0.2% ntdll.dll | 0.2% kernel32.dll
+PROF calls | count 3267 | other 27
+SPEED 13.4 fps, 74.84 ms a frame, metal side 2.88 ms in 122.0 calls, draws 723
+PROF modules | 93.4% TmForever.exe | 4.1% legacymetal.dll (inside a Metal call) | 1.1% win32u.dll | 0.7% d3d9.dll | 0.2% ucrtbase.dll | 0.2% ntdll.dll | 0.2% none
+PROF calls | count 3267 | other 27

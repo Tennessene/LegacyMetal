@@ -11,6 +11,7 @@ static uint32_t startTexture(Host &host,D3DPOOL pool,const Format *format,UINT w
     const uint32_t id=Host::newId();
     auto c=host.add<GpuCreate>(GPU_CREATE);
     c->id=id; c->format=format->gpu; c->width=w; c->height=h; c->levels=levels; c->kind=kind; c->depth=depth; c->samples=1;
+    Host::charge(id,Host::sizeOf(format->gpu,w,h,depth,levels)*(kind==GPU_CUBE ? 6 : 1));
     return id;
 }
 template<class T> static void fillTexture(T *t,Host &host,const Format *format,const D3DSURFACE_DESC &top,UINT count,const Origin &from) {
@@ -85,8 +86,8 @@ void Volume::send(const D3DBOX &b) {
     if (format->palette()) { texture->dyed=~0u; return; }
     const UINT n=gpu_blocks(format->gpu) ? 4 : 1;
     for (UINT z=b.Front;z<b.Back;z++)
-        texture->device->host.upload(texture->id,z<<8|level,format->gpu,{b.Left,b.Top,b.Right-b.Left,b.Bottom-b.Top},
-                                     memory.data()+z*slice+b.Top/n*row+b.Left/n*gpu_pixel_bytes(format->gpu),row);
+        uploadPixels(texture->device->host,texture->id,z<<8|level,format,{b.Left,b.Top,b.Right-b.Left,b.Bottom-b.Top},
+                                     memory.data()+z*slice+b.Top/n*row+b.Left/n*gpu_pixel_bytes(format->memory()),row);
 }
 template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::Memory(Device *owner,const Desc &d,const Origin &from)
     : Child<Derived,Base>(owner), desc(d), id(from.id ? from.id : Host::newId()), store(from.bytes ? from.bytes : std::make_shared<std::vector<BYTE>>(d.Size)), bytes(*store) {
@@ -94,6 +95,7 @@ template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::Memory(
     auto made=owner->host.template add<GpuBuffer>(GPU_BUFFER);
     made->id=id;
     made->size=d.Size;
+    Host::charge(id,d.Size);
 }
 template<class Derived,class Base,class Desc> Memory<Derived,Base,Desc>::~Memory() { if (Shared::drop(id)) this->device->host.destroy(id); }
 template<class Derived,class Base,class Desc> void Memory<Derived,Base,Desc>::current() {
@@ -671,6 +673,7 @@ HRESULT WINAPI Query::Issue(DWORD flags) {
     c->what=time ? GPU_COUNT_TIME : begin ? GPU_COUNT_BEGIN : GPU_COUNT_END;
     open=begin;
     waiting=!begin;
+    batch=device->host.batches;
     return D3D_OK;
 }
 HRESULT WINAPI Query::GetData(void *out,DWORD size,DWORD flags) {
@@ -681,7 +684,7 @@ HRESULT WINAPI Query::GetData(void *out,DWORD size,DWORD flags) {
         // Without a flush flag the work is sent too. Otherwise a program that only asks again waits forever.
         if (waiting) {
             uint64_t n;
-            if (!device->host.counted(id,n)) return device->host.failed ? D3DERR_DEVICELOST : S_FALSE;
+            if (!device->host.counted(id,batch,n)) return device->host.failed ? D3DERR_DEVICELOST : S_FALSE;
             value=n;
             waiting=false;
         }

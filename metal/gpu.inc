@@ -34,6 +34,7 @@ static MTLPixelFormat gpuFormat(uint32_t format) {
         case GPU_RGBA8S: return MTLPixelFormatRGBA8Snorm;
         case GPU_RG16S: return MTLPixelFormatRG16Snorm;
         case GPU_RGB10A2: return MTLPixelFormatRGB10A2Unorm;
+        case GPU_RGBA16S: return MTLPixelFormatRGBA16Snorm;
         case GPU_BC4: return MTLPixelFormatBC4_RUnorm;
         case GPU_BC5: return MTLPixelFormatBC5_RGUnorm;
         case GPU_BC1: return MTLPixelFormatBC1_RGBA;
@@ -500,6 +501,9 @@ static bool gpuPresent(const GpuPresent &p, uint32_t hwnd, bool verify) {
 }
 
 static bool runBatch(GpuBatch *batch) {
+    // Asking for a count alone leaves the work of the picture together. Games ask a hundred times for one picture.
+    auto question = reinterpret_cast<GpuCounted *>(batch+1);
+    if (batch->size==sizeof *batch+sizeof *question && question->head.op==GPU_COUNTED) return gpuCounted(*question);
     if (!openGpu() || !startWork()) return false;
     auto at = reinterpret_cast<uint8_t *>(batch+1), end = reinterpret_cast<uint8_t *>(batch)+batch->size;
     bool ok = true;

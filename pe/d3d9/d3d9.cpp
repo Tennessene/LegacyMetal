@@ -310,11 +310,15 @@ struct Direct3D : Direct3D9ExStubs {
     HRESULT WINAPI GetAdapterIdentifier(UINT adapter,DWORD,D3DADAPTER_IDENTIFIER9 *out) override {
         if (adapter || !out) return D3DERR_INVALIDCALL;
         *out={};
-        lstrcpynA(out->Driver,"d3d9.dll",sizeof out->Driver);
-        lstrcpynA(out->Description,"LegacyMetal",sizeof out->Description);
+        // Games look the card up in lists of their time and leave effects out for one they do not know, so this names a
+        // known one with the same abilities. It is the card that Wine names as well.
+        lstrcpynA(out->Driver,"nvd3dum.dll",sizeof out->Driver);
+        lstrcpynA(out->Description,"NVIDIA GeForce 8800 GTX",sizeof out->Description);
         lstrcpynA(out->DeviceName,"\\\\.\\DISPLAY1",sizeof out->DeviceName);
-        out->DriverVersion.QuadPart=1;
-        out->VendorId=0x106b;
+        out->DriverVersion.HighPart=9<<16|18;
+        out->DriverVersion.LowPart=13<<16|4052;
+        out->VendorId=0x10de;
+        out->DeviceId=0x0191;
         out->DeviceIdentifier={0x4c4d4554,0x414c,0x4439,{0x44,0x33,0x44,0x39,0x00,0x00,0x00,0x01}};
         return D3D_OK;
     }
@@ -367,12 +371,16 @@ struct Direct3D : Direct3D9ExStubs {
         if (kind!=D3DRTYPE_SURFACE) usage&=~D3DUSAGE_QUERY_VERTEXTEXTURE; // A vertex shader reads all of them
         const DWORD target=D3DUSAGE_RENDERTARGET|D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
         const bool possible=kind==D3DRTYPE_SURFACE ? !(usage & ~target) :
-            kind==D3DRTYPE_VOLUMETEXTURE ? !(usage & ~(D3DUSAGE_DYNAMIC|D3DUSAGE_QUERY_FILTER)) :
+            kind==D3DRTYPE_VOLUMETEXTURE ? !(usage & ~(D3DUSAGE_DYNAMIC|D3DUSAGE_QUERY_FILTER|D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING)) :
             (kind==D3DRTYPE_TEXTURE || kind==D3DRTYPE_CUBETEXTURE) && !(usage & ~(target|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP|D3DUSAGE_QUERY_FILTER));
         if (f && f->depth && (kind==D3DRTYPE_SURFACE || kind==D3DRTYPE_TEXTURE))
             return type==D3DDEVTYPE_HAL && !(usage & ~DWORD(D3DUSAGE_DEPTHSTENCIL|D3DUSAGE_QUERY_FILTER|D3DUSAGE_QUERY_VERTEXTEXTURE)) &&
                    (usage & D3DUSAGE_DEPTHSTENCIL) ? D3D_OK : D3DERR_NOTAVAILABLE;
-        if (type!=D3DDEVTYPE_HAL || !possible || !f || (!f->target && (usage & target))) return D3DERR_NOTAVAILABLE;
+        // A format that is only read does not stand in the way of blending. TrackMania asks and paints its metal by it.
+        // Wine says no for these four. With a yes the game picks effects that could not be compared with anything yet.
+        if ((usage & D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING) &&
+            (format==D3DFMT_A8 || format==D3DFMT_A8L8 || format==D3DFMT_V8U8 || format==D3DFMT_Q8W8V8U8)) return D3DERR_NOTAVAILABLE;
+        if (type!=D3DDEVTYPE_HAL || !possible || !f || (!f->target && (usage & D3DUSAGE_RENDERTARGET))) return D3DERR_NOTAVAILABLE;
         return (usage & D3DUSAGE_AUTOGENMIPMAP) && !f->target ? D3DOK_NOAUTOGEN : D3D_OK;
     }
     HRESULT WINAPI CheckDeviceMultiSampleType(UINT adapter,D3DDEVTYPE,D3DFORMAT format,BOOL,D3DMULTISAMPLE_TYPE samples,DWORD *levels) override {
@@ -401,26 +409,28 @@ struct Direct3D : Direct3D9ExStubs {
         *out={};
         out->DeviceType=D3DDEVTYPE_HAL;
         out->Caps=D3DCAPS_READ_SCANLINE;
-        out->Caps2=D3DCAPS2_DYNAMICTEXTURES|D3DCAPS2_FULLSCREENGAMMA;
+        out->Caps2=D3DCAPS2_DYNAMICTEXTURES|D3DCAPS2_FULLSCREENGAMMA|D3DCAPS2_CANAUTOGENMIPMAP;
         out->PresentationIntervals=D3DPRESENT_INTERVAL_IMMEDIATE|D3DPRESENT_INTERVAL_ONE|D3DPRESENT_INTERVAL_TWO|
                                    D3DPRESENT_INTERVAL_THREE|D3DPRESENT_INTERVAL_FOUR;
         out->DevCaps=D3DDEVCAPS_HWRASTERIZATION|D3DDEVCAPS_DRAWPRIMTLVERTEX|D3DDEVCAPS_DRAWPRIMITIVES2|D3DDEVCAPS_DRAWPRIMITIVES2EX|
                      D3DDEVCAPS_EXECUTESYSTEMMEMORY|D3DDEVCAPS_EXECUTEVIDEOMEMORY|D3DDEVCAPS_TLVERTEXSYSTEMMEMORY|
-                     D3DDEVCAPS_TLVERTEXVIDEOMEMORY|D3DDEVCAPS_TEXTUREVIDEOMEMORY|D3DDEVCAPS_HWTRANSFORMANDLIGHT|D3DDEVCAPS_RTPATCHES|D3DDEVCAPS_QUINTICRTPATCHES|D3DDEVCAPS_RTPATCHHANDLEZERO;
-        out->DevCaps2=D3DDEVCAPS2_STREAMOFFSET|D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET;
+                     D3DDEVCAPS_TLVERTEXVIDEOMEMORY|D3DDEVCAPS_TEXTUREVIDEOMEMORY|D3DDEVCAPS_HWTRANSFORMANDLIGHT|D3DDEVCAPS_RTPATCHES|D3DDEVCAPS_QUINTICRTPATCHES|D3DDEVCAPS_RTPATCHHANDLEZERO|
+                     D3DDEVCAPS_PUREDEVICE|D3DDEVCAPS_CANRENDERAFTERFLIP;
+        out->DevCaps2=D3DDEVCAPS2_STREAMOFFSET|D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES|D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET;
         out->PrimitiveMiscCaps=D3DPMISCCAPS_CULLNONE|D3DPMISCCAPS_CULLCW|D3DPMISCCAPS_CULLCCW|D3DPMISCCAPS_COLORWRITEENABLE|
             D3DPMISCCAPS_TSSARGTEMP|D3DPMISCCAPS_BLENDOP|D3DPMISCCAPS_SEPARATEALPHABLEND|D3DPMISCCAPS_PERSTAGECONSTANT|D3DPMISCCAPS_MASKZ|
             D3DPMISCCAPS_INDEPENDENTWRITEMASKS|D3DPMISCCAPS_MRTPOSTPIXELSHADERBLENDING|D3DPMISCCAPS_MRTINDEPENDENTBITDEPTHS;
         out->ZCmpCaps=255;
         out->StencilCaps=511; // Every operation, and both sides apart
-        out->Caps3=D3DCAPS3_ALPHA_FULLSCREEN_FLIP_OR_DISCARD|D3DCAPS3_LINEAR_TO_SRGB_PRESENTATION;
+        out->Caps3=D3DCAPS3_ALPHA_FULLSCREEN_FLIP_OR_DISCARD|D3DCAPS3_LINEAR_TO_SRGB_PRESENTATION|
+                   D3DCAPS3_COPY_TO_VIDMEM|D3DCAPS3_COPY_TO_SYSTEMMEM;
         out->CursorCaps=D3DCURSORCAPS_COLOR;
         out->RasterCaps=D3DPRASTERCAPS_SCISSORTEST|D3DPRASTERCAPS_MIPMAPLODBIAS|D3DPRASTERCAPS_ANISOTROPY|D3DPRASTERCAPS_ZTEST|
                         D3DPRASTERCAPS_DEPTHBIAS|D3DPRASTERCAPS_SLOPESCALEDEPTHBIAS|D3DPRASTERCAPS_FOGVERTEX|D3DPRASTERCAPS_FOGTABLE|
                         D3DPRASTERCAPS_ZFOG|D3DPRASTERCAPS_WFOG|D3DPRASTERCAPS_FOGRANGE;
         out->AlphaCmpCaps=255; // All eight comparisons
         out->SrcBlendCaps=out->DestBlendCaps=0x3fff; // Every classic factor and the blend factor color
-        out->ShadeCaps=D3DPSHADECAPS_COLORGOURAUDRGB|D3DPSHADECAPS_SPECULARGOURAUDRGB|D3DPSHADECAPS_ALPHAGOURAUDBLEND;
+        out->ShadeCaps=D3DPSHADECAPS_COLORGOURAUDRGB|D3DPSHADECAPS_SPECULARGOURAUDRGB|D3DPSHADECAPS_ALPHAGOURAUDBLEND|D3DPSHADECAPS_FOGGOURAUD;
         out->TextureCaps=D3DPTEXTURECAPS_ALPHAPALETTE|D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_PROJECTED|D3DPTEXTURECAPS_MIPMAP|D3DPTEXTURECAPS_CUBEMAP|
                          D3DPTEXTURECAPS_VOLUMEMAP|D3DPTEXTURECAPS_MIPCUBEMAP|D3DPTEXTURECAPS_MIPVOLUMEMAP;
         out->TextureFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MINFANISOTROPIC|D3DPTFILTERCAPS_MIPFPOINT|
@@ -743,7 +753,7 @@ struct Device : Direct3DDevice9ExStubs {
         *out=creation;
         return D3D_OK;
     }
-    UINT WINAPI GetAvailableTextureMem() override { return 512u<<20; }
+    UINT WINAPI GetAvailableTextureMem() override { return Host::left(); }
     HRESULT WINAPI EvictManagedResources() override { return D3D_OK; }
     // Vertices are always processed by the graphics card. The setting is only kept.
     BOOL software=FALSE;
@@ -851,7 +861,7 @@ struct Device : Direct3DDevice9ExStubs {
         if (b->format->palette()) {
             for (LONG y=0;y<t.bottom-t.top;y++) memcpy(b->at(t.left,t.top+y),a->at(r.left,r.top+y),tightRow(b->format,r.right-r.left));
             b->send(t);
-        } else host.upload(b->id,b->level,b->format->gpu,boxOf(t),a->at(r.left,r.top),a->pitch);
+        } else uploadPixels(host,b->id,b->level,b->format,boxOf(t),a->at(r.left,r.top),a->pitch);
         return D3D_OK;
     }
     HRESULT WINAPI StretchRect(IDirect3DSurface9 *from,const RECT *fromRect,IDirect3DSurface9 *to,const RECT *toRect,
@@ -1276,7 +1286,7 @@ HRESULT WINAPI Surface::GetContainer(REFIID wanted,void **out) {
 // Depth is a float on the Metal side. Programs see the numbers of their format.
 void Surface::send(const RECT &r) {
     if (format->palette()) { texture->dyed=~0u; return; } // The next draw converts it
-    if (!format->depth || !format->stored) return device->host.upload(id,level,format->gpu,boxOf(r),at(r.left,r.top),pitch);
+    if (!format->depth || !format->stored) return uploadPixels(device->host,id,level,format,boxOf(r),at(r.left,r.top),pitch);
     const LONG w=r.right-r.left, h=r.bottom-r.top;
     std::vector<float> rows(size_t(w)*h);
     for (LONG y=0;y<h;y++) for (LONG x=0;x<w;x++) {
@@ -1322,7 +1332,7 @@ void Surface::take(Surface *s) {
         for (UINT y=0;y<gpu_rows(format->gpu,desc.Height);y++) memcpy(base()+LONG(y)*pitch,s->base()+LONG(y)*s->pitch,size);
     }
     if (format->palette()) send(bounds());
-    else device->host.upload(id,level,format->gpu,boxOf(bounds()),s->at(0,0),s->pitch);
+    else uploadPixels(device->host,id,level,format,boxOf(bounds()),s->at(0,0),s->pitch);
 }
 HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flags) {
     if (!out) return D3DERR_INVALIDCALL;

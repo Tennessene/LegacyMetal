@@ -157,6 +157,77 @@ static int automatic(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     return 1;
 }
 
+// A mirror as TrackMania paints its metal: a table cube makes the view as long as one, and what it hits is
+// read from a small cube at the place that the shader works out.
+static int mirror(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
+    IDirect3DCubeTexture9 *table, *world;
+    IDirect3DSurface9 *side;
+    D3DLOCKED_RECT l;
+    HR(IDirect3DDevice9_CreateCubeTexture(dev,256,1,0,D3DFMT_A2B10G10R10,D3DPOOL_MANAGED,&table,NULL));
+    HR(IDirect3DDevice9_CreateCubeTexture(dev,32,0,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&world,NULL));
+    for (int f=0;f<6;f++) {
+        HR(IDirect3DCubeTexture9_LockRect(table,f,0,&l,NULL,D3DLOCK_NO_DIRTY_UPDATE));
+        for (int y=0;y<256;y++) for (int x=0;x<256;x++) {
+            const float s=(x+0.5f)/128-1, t=(y+0.5f)/128-1, all[6][3]={{1,-t,-s},{-1,-t,s},{s,1,t},{s,-1,-t},{s,-t,1},{-s,-t,-1}};
+            const float n=1/sqrtf(1+s*s+t*t);
+            DWORD v=3u<<30;
+            for (int i=0;i<3;i++) v|=(DWORD)((all[f][i]*n+1)*511.5f+0.5f)<<i*10;
+            ((DWORD *)((BYTE *)l.pBits+y*l.Pitch))[x]=v;
+        }
+        HR(IDirect3DCubeTexture9_UnlockRect(table,f,0));
+        for (int i=0;i<6;i++) {
+            HR(IDirect3DCubeTexture9_GetCubeMapSurface(world,f,i,&side));
+            HR(IDirect3DSurface9_LockRect(side,&l,NULL,D3DLOCK_NO_DIRTY_UPDATE));
+            for (int y=0;y<32>>i;y++) for (int x=0;x<32>>i;x++) ((DWORD *)((BYTE *)l.pBits+y*l.Pitch))[x]=0xff000000|(f*40+20)<<16|(i*40+20)<<8|(y<<i)*8;
+            HR(IDirect3DSurface9_UnlockRect(side));
+            IDirect3DSurface9_Release(side);
+        }
+    }
+    HR(IDirect3DDevice9_SetTexture(dev,0,(IDirect3DBaseTexture9 *)table));
+    HR(IDirect3DDevice9_SetTexture(dev,2,(IDirect3DBaseTexture9 *)world));
+    DWORD before[3][3];
+    for (int i=0;i<3;i+=2) {
+        for (int j=0;j<3;j++) HR(IDirect3DDevice9_GetSamplerState(dev,i,D3DSAMP_MAGFILTER+j,&before[i][j])); // Mag, min and mip follow each other
+        HR(IDirect3DDevice9_SetSamplerState(dev,i,D3DSAMP_MINFILTER,D3DTEXF_LINEAR));
+        HR(IDirect3DDevice9_SetSamplerState(dev,i,D3DSAMP_MAGFILTER,D3DTEXF_LINEAR));
+        HR(IDirect3DDevice9_SetSamplerState(dev,i,D3DSAMP_MIPFILTER,i ? D3DTEXF_LINEAR : D3DTEXF_NONE));
+    }
+    CHECK(use_pixel(dev,"ps_1_4\ntexld r0, t0\ntexcrd r2.xyz, t1\ndp3 r3, r0_bx2, r2\nmad r3.xyz, r2, -r3_x2, r0_bx2\nphase\ntexld r2, r3\nmov r0, r2\n",NULL));
+    HR(IDirect3DDevice9_SetFVF(dev,D3DFVF_XYZRHW|D3DFVF_TEX2|D3DFVF_TEXCOORDSIZE3(0)|D3DFVF_TEXCOORDSIZE3(1)));
+    // Long views, as from the eye to a wall, straight, up, down and to the side
+    static const float views[4][3]={{0,0,300},{0,250,300},{0,-200,300},{900,100,300}};
+    int wrong=0;
+    for (int k=0;k<4;k++) {
+        struct { float x, y, z, w, view[3], normal[3]; } wall[4];
+        for (int i=0;i<4;i++) {
+            wall[i].x=i&1 ? 30 : 10; wall[i].y=i&2 ? 30 : 10; wall[i].z=0; wall[i].w=1;
+            memcpy(wall[i].view,views[k],12);
+            wall[i].view[0]+=i&1 ? 30 : -30; wall[i].view[1]+=i&2 ? -30 : 30;
+            wall[i].normal[0]=wall[i].normal[1]=0; wall[i].normal[2]=-1;
+        }
+        HR(IDirect3DDevice9_Clear(dev,0,NULL,D3DCLEAR_TARGET,0,1,0));
+        HR(IDirect3DDevice9_DrawPrimitiveUP(dev,D3DPT_TRIANGLESTRIP,2,wall,sizeof *wall));
+        DWORD color;
+        CHECK(sample(dev,target,&color));
+        // It comes back with z turned around, so the wall shows what is behind the viewer.
+        const float x=views[k][0], y=views[k][1], z=-300, most=fabsf(x)>fabsf(z) ? fabsf(x) : fabsf(z);
+        const int face=fabsf(x)>fabsf(z) ? 0 : 5, row=(int)((1-y/most)*16*8);
+        const DWORD expected=0xff000000|(face*40+20)<<16|20<<8|(row-4);
+        printf("mirror %d shows %08lx, expected about %08lx\n",k,color,expected);
+        if (abs((int)(color>>16&255)-(int)(expected>>16&255))>1 || abs((int)(color>>8&255)-20)>1 || abs((int)(color&255)-(int)(expected&255))>12) wrong++;
+    }
+    if (wrong) printf(project ? "FAIL mirror\n" : "differs mirror %d of 4\n",wrong);
+    HR(IDirect3DDevice9_SetTexture(dev,0,NULL));
+    HR(IDirect3DDevice9_SetTexture(dev,2,NULL));
+    for (int i=0;i<3;i+=2) {
+        for (int j=0;j<3;j++) HR(IDirect3DDevice9_SetSamplerState(dev,i,D3DSAMP_MAGFILTER+j,before[i][j]));
+    }
+    HR(IDirect3DDevice9_SetPixelShader(dev,NULL));
+    HR(IDirect3DDevice9_SetFVF(dev,VERTEX));
+    CHECK(!IDirect3DCubeTexture9_Release(table) && !IDirect3DCubeTexture9_Release(world));
+    if (!wrong) puts("PASS mirror");
+    return !wrong || !project;
+}
 static int solid_checks(IDirect3DDevice9 *dev) {
     IDirect3DSurface9 *back, *target;
     HR(IDirect3DDevice9_GetRenderTarget(dev,0,&back));
@@ -168,7 +239,7 @@ static int solid_checks(IDirect3DDevice9 *dev) {
     STAGE(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG2);
     STAGE(0,D3DTSS_ALPHAARG2,D3DTA_DIFFUSE);
     HR(IDirect3DDevice9_BeginScene(dev));
-    CHECK(cubes(dev,target) && volumes(dev,target) && automatic(dev,target));
+    CHECK(cubes(dev,target) && mirror(dev,target) && volumes(dev,target) && automatic(dev,target));
     HR(IDirect3DDevice9_EndScene(dev));
     HR(IDirect3DDevice9_SetRenderTarget(dev,0,back));
     CHECK(!IDirect3DSurface9_Release(target) && !IDirect3DSurface9_Release(back));

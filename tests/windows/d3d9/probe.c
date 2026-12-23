@@ -156,7 +156,9 @@ static int adapters(void) {
     printf("adapter \"%s\" driver %s device %s vendor %04lx\n",id.Description,id.Driver,id.DeviceName,id.VendorId);
     CHECK(id.Description[0] && id.Driver[0] && memchr(id.Description,0,sizeof id.Description));
     // A builtin of Wine's has the same path, so the name decides which one this is.
-    CHECK(!project || !strcmp(id.Description,"LegacyMetal"));
+    CHECK((id.DeviceIdentifier.Data1==0x4c4d4554)==!!project); // Tells whose DLL answers
+    // A card that games know. TrackMania looks it up in a list and leaves out clouds for others.
+    CHECK((id.VendorId==0x10de || id.VendorId==0x1002 || id.VendorId==0x8086) && id.DeviceId && *id.Description);
     REFUSED(IDirect3D9_GetAdapterIdentifier(d3d,99,0,&id));
     HR(IDirect3D9_GetAdapterDisplayMode(d3d,0,&desktop));
     CHECK((int)desktop.Width==GetSystemMetrics(SM_CXSCREEN) && (int)desktop.Height==GetSystemMetrics(SM_CYSCREEN));
@@ -178,9 +180,20 @@ static int adapters(void) {
     CHECK(FAILED(IDirect3D9_CheckDeviceType(d3d,0,D3DDEVTYPE_HAL,D3DFMT_R5G6B5,D3DFMT_X8R8G8B8,FALSE)));
     CHECK(FAILED(IDirect3D9_CheckDeviceType(d3d,0,D3DDEVTYPE_HAL,D3DFMT_A8R8G8B8,D3DFMT_A8R8G8B8,FALSE)));
     HR(IDirect3D9_CheckDeviceFormat(d3d,0,D3DDEVTYPE_HAL,D3DFMT_X8R8G8B8,D3DUSAGE_RENDERTARGET,D3DRTYPE_SURFACE,D3DFMT_A8R8G8B8));
+    // Blending after a shader works with textures that are only read, but they are no targets.
+    static const D3DFORMAT readOnly[]={D3DFMT_DXT1,D3DFMT_DXT5,D3DFMT_A4R4G4B4,D3DFMT_L8};
+    for (int i=0;i<4;i++) {
+        if (i<3) HR(IDirect3D9_CheckDeviceFormat(d3d,0,D3DDEVTYPE_HAL,D3DFMT_X8R8G8B8,D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING,D3DRTYPE_TEXTURE,readOnly[i]));
+        if (project) CHECK(FAILED(IDirect3D9_CheckDeviceFormat(d3d,0,D3DDEVTYPE_HAL,D3DFMT_X8R8G8B8,D3DUSAGE_RENDERTARGET,D3DRTYPE_TEXTURE,readOnly[i])));
+    }
+    CHECK(FAILED(IDirect3D9_CheckDeviceFormat(d3d,0,D3DDEVTYPE_HAL,D3DFMT_X8R8G8B8,D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING,D3DRTYPE_TEXTURE,D3DFMT_V8U8)));
     HR(IDirect3D9_GetDeviceCaps(d3d,0,D3DDEVTYPE_HAL,&caps));
     CHECK(caps.DeviceType==D3DDEVTYPE_HAL && (caps.PresentationIntervals & D3DPRESENT_INTERVAL_ONE) && caps.NumSimultaneousRTs);
     printf("caps vs %08lx ps %08lx textures %lu\n",caps.VertexShaderVersion,caps.PixelShaderVersion,caps.MaxTextureWidth);
+    // Programs leave out whole effects when one of these is missing. TrackMania blurs behind its panels only with the first.
+    CHECK(caps.DevCaps2 & D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES);
+    CHECK((caps.DevCaps & D3DDEVCAPS_PUREDEVICE) && (caps.ShadeCaps & D3DPSHADECAPS_FOGGOURAUD));
+    if (project) CHECK((caps.Caps2 & D3DCAPS2_CANAUTOGENMIPMAP) && (caps.Caps3 & D3DCAPS3_COPY_TO_SYSTEMMEM));
     CHECK(IDirect3D9_GetAdapterMonitor(d3d,0)!=NULL);
     CHECK(IDirect3D9_Release(d3d)==0);
     if (project) CHECK(!create9(D3D_SDK_VERSION+1));
@@ -391,6 +404,65 @@ static int copies(IDirect3DDevice9 *dev) {
     CHECK(!IDirect3DSurface9_Release(memory) && !IDirect3DSurface9_Release(plain));
     CHECK(!IDirect3DSurface9_Release(target) && !IDirect3DSurface9_Release(big));
     puts("PASS locks, uploads, fills and scaled copies");
+    return 1;
+}
+
+// Copies out of textures, from the picture through smaller and smaller ones, as a blur does
+static int fromTextures(IDirect3DDevice9 *dev) {
+    IDirect3DTexture9 *drawn, *loaded, *memory;
+    IDirect3DSurface9 *half, *whole, *target;
+    D3DLOCKED_RECT l;
+    HR(IDirect3DDevice9_CreateTexture(dev,32,16,2,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&drawn,NULL));
+    HR(IDirect3DDevice9_CreateTexture(dev,32,16,2,0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&loaded,NULL));
+    HR(IDirect3DDevice9_CreateTexture(dev,32,16,2,0,D3DFMT_A8R8G8B8,D3DPOOL_SYSTEMMEM,&memory,NULL));
+    HR(IDirect3DDevice9_CreateRenderTarget(dev,16,8,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_NONE,0,TRUE,&target,NULL));
+    HR(IDirect3DTexture9_GetSurfaceLevel(drawn,0,&whole));
+    HR(IDirect3DTexture9_GetSurfaceLevel(drawn,1,&half));
+    // Columns of black and white halve to one gray.
+    HR(IDirect3DDevice9_ColorFill(dev,whole,NULL,0xff000000));
+    for (int x=0;x<32;x+=2) HR(IDirect3DDevice9_ColorFill(dev,whole,&AREA(x,0,x+1,16),0xffffffff));
+    HR(IDirect3DDevice9_StretchRect(dev,whole,NULL,target,NULL,D3DTEXF_LINEAR));
+    HR(IDirect3DSurface9_LockRect(target,&l,NULL,D3DLOCK_READONLY));
+    for (int y=0;y<8;y++) for (int x=0;x<16;x++) { int v=((BYTE *)l.pBits)[y*l.Pitch+x*4]; CHECK(v>=126 && v<=129); }
+    HR(IDirect3DSurface9_UnlockRect(target));
+    // The second size of the same texture is a place of its own.
+    HR(IDirect3DDevice9_ColorFill(dev,half,NULL,0xff3264c8));
+    HR(IDirect3DDevice9_StretchRect(dev,half,NULL,target,NULL,D3DTEXF_NONE));
+    blank(&want,16,8,0xff3264c8);
+    MATCH(dev,target);
+    IDirect3DSurface9_Release(half);
+    // A texture that is not drawn into can be copied from as well.
+    HR(IDirect3DTexture9_LockRect(memory,1,&l,NULL,0));
+    for (int y=0;y<8;y++) for (int x=0;x<16;x++) want.pixels[y*16+x]=((DWORD *)((BYTE *)l.pBits+y*l.Pitch))[x]=mark(x,y);
+    HR(IDirect3DTexture9_UnlockRect(memory,1));
+    HR(IDirect3DDevice9_UpdateTexture(dev,(IDirect3DBaseTexture9 *)memory,(IDirect3DBaseTexture9 *)loaded));
+    HR(IDirect3DTexture9_GetSurfaceLevel(loaded,1,&half));
+    HR(IDirect3DDevice9_StretchRect(dev,half,NULL,target,NULL,D3DTEXF_NONE));
+    MATCH(dev,target);
+    IDirect3DSurface9_Release(half); IDirect3DSurface9_Release(whole); IDirect3DSurface9_Release(target);
+    CHECK(!IDirect3DTexture9_Release(drawn) && !IDirect3DTexture9_Release(loaded) && !IDirect3DTexture9_Release(memory));
+    puts("PASS copies out of textures");
+    return 1;
+}
+
+// The memory that is left goes down with every texture and comes back. TrackMania blurs its textures when it is too low.
+static int memoryLeft(IDirect3DDevice9 *dev) {
+    IDirect3DTexture9 *t[16];
+    IDirect3DVertexBuffer9 *b;
+    const UINT start=IDirect3DDevice9_GetAvailableTextureMem(dev);
+    if (project) CHECK(start>3u<<30);
+    for (int pool=0;pool<3;pool++) {
+        for (int i=0;i<16;i++) HR(IDirect3DDevice9_CreateTexture(dev,1024,1024,1,0,D3DFMT_A8R8G8B8,pool,&t[i],NULL));
+        const UINT used=start-IDirect3DDevice9_GetAvailableTextureMem(dev);
+        printf("pool %d uses %u MB of %u\n",pool,used>>20,start>>20);
+        CHECK(pool==D3DPOOL_SYSTEMMEM ? !used : used>=63u<<20 && used<=65u<<20);
+        for (int i=0;i<16;i++) CHECK(!IDirect3DTexture9_Release(t[i]));
+        CHECK(IDirect3DDevice9_GetAvailableTextureMem(dev)==start);
+    }
+    HR(IDirect3DDevice9_CreateVertexBuffer(dev,8<<20,0,0,D3DPOOL_DEFAULT,&b,NULL));
+    CHECK(start-IDirect3DDevice9_GetAvailableTextureMem(dev)>=7u<<20);
+    CHECK(!IDirect3DVertexBuffer9_Release(b) && IDirect3DDevice9_GetAvailableTextureMem(dev)==start);
+    puts("PASS memory that is left");
     return 1;
 }
 
@@ -680,7 +752,7 @@ static int run(int pacing) {
     HR(IDirect3D9_CreateDevice(d3d,0,D3DDEVTYPE_HAL,win,D3DCREATE_HARDWARE_VERTEXPROCESSING,&p,&dev));
     if (pacing) CHECK(pace(dev));
     else {
-        CHECK(clears(dev) && copies(dev) && formats(dev) && draws(dev) && shader_checks(dev) && solid_checks(dev) && light_checks(dev) && depth_checks(win,dev) && more_checks(win,dev) && resets(win,dev));
+        CHECK(clears(dev) && copies(dev) && fromTextures(dev) && memoryLeft(dev) && formats(dev) && draws(dev) && shader_checks(dev) && solid_checks(dev) && light_checks(dev) && depth_checks(win,dev) && more_checks(win,dev) && resets(win,dev));
         CHECK(two_devices(d3d,dev));
         // Wine needs a display that has these modes.
         if (project) CHECK(fullscreen(win,dev));

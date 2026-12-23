@@ -1,0 +1,24 @@
+TrackMania Nations Forever, what its picture depends on. CrossOver, December 22, 2026. Same track, same place, compared with CrossOver's own Direct3D 9.
+
+Panels blur what is behind them: only with D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES
+Clouds, tire tread, richer car paint: only for a card in GameData/GfxDevicePerfs.txt, such as 10de:0191
+
+SetLOD in the first seconds of the menu, by what LegacyMetal reports (full detail / lowered)
+own answers, 2047 MB free              6 / 12
+all answers of CrossOver              17 / 0
+only its capabilities                  6 / 12
+only its driver version                6 / 12
+only its free memory, 4095 MB         18 / 0
+only its format answers                6 / 11
+
+Color of a metal mast at the start line, 6x6 pixels at 20,250
+CrossOver's own Direct3D 9            3c3a39
+LegacyMetal, own format answers       5d4e3e
+LegacyMetal, all answers of CrossOver 3c3a39
+only blending, targets, vertex textures  3c3a39
+only blending and targets             3c3a39
+only blending                         3c3a39
+LegacyMetal, blending yes for all read-only formats  2d2828, another set of effects and a glare on the road
+
+Not run again with the last change, which says no for A8, A8L8, V8U8 and Q8W8V8U8 as CrossOver does.
+Blending answers that still differ from CrossOver: R32F, G32R32F, A32B32G32R32F and depth textures.

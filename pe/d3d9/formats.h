@@ -9,6 +9,7 @@ struct Format {
     uint32_t stored=0; // How the program sees it, when that differs
     bool locks=false; // A depth buffer that can be locked
     constexpr uint32_t memory() const { return stored ? stored : gpu; }
+    constexpr bool gray() const { return stored==GPU_L6V5U5 || stored==GPU_L8V8U8; } // A direction with a brightness, widened on the way
     constexpr bool palette() const { return stored==GPU_P8 || stored==GPU_A8P8 || stored==GPU_A1; } // Converted before a draw
 };
 static constexpr Format formats[]={
@@ -52,6 +53,9 @@ static constexpr Format formats[]={
     {D3DFMT_V8U8,GPU_RG8S,false,false,false},
     {D3DFMT_Q8W8V8U8,GPU_RGBA8S,false,false,false},
     {D3DFMT_V16U16,GPU_RG16S,false,false,false},
+    {D3DFMT_Q16W16V16U16,GPU_RGBA16S,false,false,false},
+    {D3DFMT_L6V5U5,GPU_RGBA16S,false,false,false,false,false,GPU_L6V5U5},
+    {D3DFMT_X8L8V8U8,GPU_RGBA16S,false,false,false,false,false,GPU_L8V8U8},
     {D3DFMT_A2B10G10R10,GPU_RGB10A2,false,false,false},
     {D3DFMT_A4R4G4B4,GPU_BGRA4,false,false,false},
     {D3DFMT_X4R4G4B4,GPU_BGRX4,true,false,false},
@@ -67,6 +71,28 @@ static constexpr Format formats[]={
 static const Format *findFormat(D3DFORMAT name) {
     for (auto &f : formats) if (f.name==name) return &f;
     return nullptr;
+}
+// Puts pixels into a texture and changes the few layouts that Metal does not have.
+static void uploadPixels(Host &host,uint32_t id,uint32_t level,const Format *f,Box box,const BYTE *from,LONG pitch) {
+    if (!f->gray()) return host.upload(id,level,f->gpu,box,from,pitch);
+    std::vector<SHORT> wide(size_t(box.width)*box.height*4);
+    const auto full=[](int v,int most) { return SHORT(std::max(v,-most)*32767/most); };
+    for (uint32_t y=0;y<box.height;y++) for (uint32_t x=0;x<box.width;x++) {
+        const BYTE *p=from+LONG(y)*pitch+x*gpu_pixel_bytes(f->stored);
+        SHORT *to=&wide[(size_t(y)*box.width+x)*4];
+        if (f->stored==GPU_L6V5U5) {
+            const int v=p[0]|p[1]<<8;
+            to[0]=full((v&31)-(v&16)*2,15);
+            to[1]=full((v>>5&31)-(v>>5&16)*2,15);
+            to[2]=full(v>>10&63,63);
+        } else {
+            to[0]=full(int8_t(p[0]),127);
+            to[1]=full(int8_t(p[1]),127);
+            to[2]=full(p[2],255);
+        }
+        to[3]=32767;
+    }
+    host.upload(id,level,f->gpu,box,reinterpret_cast<BYTE *>(wide.data()),box.width*8);
 }
 static bool backFormat(const Format *f) { return f && f->gpu<=GPU_BGR10A2; }
 // The back buffer may add alpha to the display format, but not change its layout.

@@ -102,7 +102,7 @@ struct StateBlock : Child<StateBlock,Direct3DStateBlock9Stubs> {
 struct Query : Child<Query,Direct3DQuery9Stubs> {
     const D3DQUERYTYPE type;
     uint32_t id=0; // Known to the Metal side from the first begin
-    uint64_t value=0;
+    uint64_t value=0, batch=0; // The batch of commands that ends the count
     bool open=false, waiting=false;
     Query(Device *owner,D3DQUERYTYPE t) : Child(owner), type(t) {}
     ~Query();

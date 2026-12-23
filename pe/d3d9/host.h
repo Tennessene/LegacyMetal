@@ -1,14 +1,17 @@
 #pragma once
 #include <vector>
+#include <unordered_map>
 #include "../../bridge/gpu.h"
 #include "../../bridge/unix.h"
 
+struct Usage { SRWLOCK lock=SRWLOCK_INIT; std::unordered_map<uint32_t,uint64_t> sizes; uint64_t total=0; };
 // Collects commands for the Metal side. As a Wine builtin this DLL has its own Unix library.
 // Beside a game it uses the separate builtin legacymetal.dll.
 struct Host {
     std::vector<uint8_t> bytes;
     HWND window=nullptr;
     bool verify=false, failed=false, trace=false;
+    uint64_t batches=0; // Sent so far
     LONG (WINAPI *call)(void *)=nullptr;
     HMODULE module=nullptr;
     inline static UnixLibrary own;
@@ -44,6 +47,7 @@ struct Host {
         auto batch=reinterpret_cast<GpuBatch *>(bytes.data());
         *batch={LM_GPU_VERSION,uint32_t(bytes.size()),uint32_t(uintptr_t(window)),verify};
         const bool ok=open() && !call(batch);
+        batches++;
         failed |= !ok;
         return ok;
     }
@@ -56,8 +60,31 @@ struct Host {
     void create(uint32_t id,uint32_t format,uint32_t width,uint32_t height,uint32_t levels=1,uint32_t samples=1) {
         auto c=add<GpuCreate>(GPU_CREATE);
         c->id=id; c->format=format; c->width=width; c->height=height; c->levels=levels; c->kind=GPU_FLAT_TEXTURE; c->depth=1; c->samples=samples;
+        charge(id,sizeOf(format,width,height,1,levels)*std::max(samples,1u));
     }
-    void destroy(uint32_t id) { add<GpuDestroy>(GPU_DESTROY)->id=id; }
+    void destroy(uint32_t id) { charge(id,0); add<GpuDestroy>(GPU_DESTROY)->id=id; }
+    // What the resources of this program hold. Games ask how much is left and lower their details by it.
+    inline static Usage usage;
+    static void charge(uint32_t id,uint64_t size) {
+        AcquireSRWLockExclusive(&usage.lock);
+        auto found=usage.sizes.find(id);
+        if (found!=usage.sizes.end()) { usage.total-=found->second; usage.sizes.erase(found); }
+        if (size) { usage.sizes.emplace(id,size); usage.total+=size; }
+        ReleaseSRWLockExclusive(&usage.lock);
+    }
+    // Whole megabytes, starting where Wine does. With 2 GB TrackMania still lowers the detail of its textures.
+    static UINT left() {
+        AcquireSRWLockShared(&usage.lock);
+        const uint64_t limit=0xfff00000u, used=usage.total;
+        ReleaseSRWLockShared(&usage.lock);
+        return used<limit ? UINT(limit-used) & ~0xfffffu : 0;
+    }
+    static uint64_t sizeOf(uint32_t format,uint32_t width,uint32_t height,uint32_t depth,uint32_t levels) {
+        uint64_t size=0;
+        for (uint32_t i=0;i<levels;i++)
+            size+=uint64_t(gpu_row(format,std::max(width>>i,1u)))*gpu_rows(format,std::max(height>>i,1u))*std::max(depth>>i,1u);
+        return size;
+    }
     void write(uint32_t id,uint32_t offset,const BYTE *from,uint32_t size,uint32_t mode) {
         auto w=add<GpuWrite>(GPU_WRITE,(size+3)&~3u);
         w->id=id; w->offset=offset; w->size=size; w->mode=mode;
@@ -108,16 +135,14 @@ struct Host {
         bytes.resize(sizeof(GpuBatch));
         return ok;
     }
-    // Sends everything before it. False when the count is not there yet.
-    bool counted(uint32_t id,uint64_t &value) {
-        flush();
-        auto c=add<GpuCounted>(GPU_COUNTED);
-        c->id=id; c->ready=0;
-        const bool ok=send();
-        value=c->pixels|uint64_t(c->high)<<32;
-        const bool ready=ok && c->ready;
-        bytes.resize(sizeof(GpuBatch));
-        return ready;
+    // False when the count is not there yet. Commands that wait to be sent stay together, unless they belong to the count.
+    bool counted(uint32_t id,uint64_t batch,uint64_t &value) {
+        if (batch==batches && !flush()) return false;
+        struct { GpuBatch batch; GpuCounted c; } question{{LM_GPU_VERSION,sizeof question,uint32_t(uintptr_t(window)),verify},{{GPU_COUNTED,sizeof(GpuCounted)},id,0,0,0}};
+        const bool ok=open() && !call(&question.batch);
+        failed |= !ok;
+        value=question.c.pixels|uint64_t(question.c.high)<<32;
+        return ok && question.c.ready;
     }
     void close() {
         if (!call) return;

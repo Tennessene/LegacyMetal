@@ -187,18 +187,21 @@ static int rare_formats(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
         {"V16U16",D3DFMT_V16U16,4,{0,0x40,1,0x80},0xffc000ff,~0u},
         {"Q8W8V8U8",D3DFMT_Q8W8V8U8,4,{0x40,0x81,0,0x7f},0xffc00080,~0u},
         {"A2B10G10R10",D3DFMT_A2B10G10R10,4,{0xff,3,0,0xc0},0xffff8080,~0u},
+        {"Q16W16V16U16",D3DFMT_Q16W16V16U16,8,{0,0x40,1,0x80,0,0,0xff,0x7f},0xffc00080,~0u},
+        {"L6V5U5",D3DFMT_L6V5U5,2,{0x2f,0xfe},0xffff00ff,~0u},
+        {"X8L8V8U8",D3DFMT_X8L8V8U8,4,{0x40,0x81,0x80,0},0xffc000c0,~0u},
         {"ATI1",FOUR('A','T','I','1'),8,{0x80,0x80},0x00c00000,0x00ff0000},
         {"ATI2",FOUR('A','T','I','2'),16,{0x80,0x80,0,0,0,0,0,0,0x33,0x33},0x0099c000,0x00ffff00},
     };
     CHECK(use_pixel(dev,"ps_2_0\ndef c0, 0.5, 0, 0, 0\ndcl t0.xy\ndcl_2d s0\ntexld r0, t0, s0\nmad r0, r0, c0.x, c0.x\nmov oC0, r0\n",NULL));
-    for (int k=0;k<7;k++) {
+    for (int k=0;k<10;k++) {
         IDirect3DTexture9 *t;
         D3DLOCKED_RECT l;
         const HRESULT hr=IDirect3D9_CheckDeviceFormat(device_parent,0,D3DDEVTYPE_HAL,D3DFMT_X8R8G8B8,0,D3DRTYPE_TEXTURE,kinds[k].format);
         if (hr!=D3D_OK && !project) { printf("no %s here\n",kinds[k].name); continue; }
         CHECK(hr==D3D_OK && texture(dev,4,1,kinds[k].format,&t));
         HR(IDirect3DTexture9_LockRect(t,0,&l,NULL,0));
-        if (k>=5) memcpy(l.pBits,kinds[k].raw,kinds[k].bytes);
+        if (k>=8) memcpy(l.pBits,kinds[k].raw,kinds[k].bytes);
         else for (int y=0;y<4;y++) for (int x=0;x<4;x++) memcpy((BYTE *)l.pBits+y*l.Pitch+x*kinds[k].bytes,kinds[k].raw,kinds[k].bytes);
         HR(IDirect3DTexture9_UnlockRect(t,0));
         HR(IDirect3DDevice9_SetTexture(dev,0,(IDirect3DBaseTexture9 *)t));
