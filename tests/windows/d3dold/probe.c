@@ -459,6 +459,13 @@ static int third(void) {
     HR(IDirectDraw4_QueryInterface(dd4,&IID_IDirect3D3,(void **)&d3));
     HR(IDirectDrawSurface_QueryInterface(target,&IID_IDirectDrawSurface4,(void **)&s4));
     HR(IDirect3D3_CreateDevice(d3,&IID_IDirect3DHALDevice,s4,&dev,NULL));
+    // The same as in Direct3D 2, but without highlights
+    static const struct { DWORD state, value; } fresh[]={{7,1},{14,1},{17,1},{18,1},{19,2},{20,1},{21,2},{22,3},{23,4},{27,0},{28,0},{29,0},{41,0},{44,1},{45,1}};
+    for (size_t i=0;i<sizeof fresh/sizeof *fresh;i++) {
+        DWORD value=~0u;
+        HR(IDirect3DDevice3_GetRenderState(dev,fresh[i].state,&value));
+        if (value!=fresh[i].value) { printf("%s Direct3D 3 state %lu starts as %08lx not %08lx\n",project ? "FAIL" : "differs",fresh[i].state,value,fresh[i].value); if (project) return 0; }
+    }
     HR(IDirect3D3_CreateViewport(d3,&view,NULL));
     HR(IDirect3DDevice3_AddViewport(dev,view));
     HR(IDirect3DViewport3_SetViewport2(view,&box));

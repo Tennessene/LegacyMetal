@@ -357,11 +357,12 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
     DWORD raw[96]={}; // Render states that became something else
     bool blends=true; // The texture is mixed in as TEXTUREMAPBLEND says, and not by stages
     D3DMATRIX product3=unit(); // All three and the viewport, from the last draw
-    OldDevice(Device7 *d,REFGUID id) : inner(d), parent(d->parent), kind(id) {
+    OldDevice(Device7 *d,REFGUID id,bool shines) : inner(d), parent(d->parent), kind(id) {
         Hold::needed=1;
         inner->old=true;
         inner->take();
-        inner->state(D3DRENDERSTATE_SPECULARENABLE,TRUE);
+        // On at first in Direct3D 1 and 2 only. Programs of the third can leave stray numbers in that color.
+        inner->state(D3DRENDERSTATE_SPECULARENABLE,shines);
         raw[D3DRENDERSTATE_TEXTUREMAPBLEND]=D3DTBLEND_MODULATE;
         raw[D3DRENDERSTATE_TEXTUREMAG]=raw[D3DRENDERSTATE_TEXTUREMIN]=D3DFILTER_NEAREST;
         raw[D3DRENDERSTATE_TEXTUREADDRESS]=raw[D3DRENDERSTATE_TEXTUREADDRESSU]=raw[D3DRENDERSTATE_TEXTUREADDRESSV]=D3DTADDRESS_WRAP;
@@ -1193,7 +1194,7 @@ struct OldDirect3D final : IDirect3D, IDirect3D2, IDirect3D3 {
         Device7 *inner=nullptr;
         const HRESULT hr=parent->make(id==IID_IDirect3DHALDevice ? IID_IDirect3DHALDevice : IID_IDirect3DRGBDevice,target,&inner);
         if (FAILED(hr)) return hr;
-        *out=new OldDevice(inner,id==IID_IDirect3DHALDevice ? IID_IDirect3DHALDevice : IID_IDirect3DRGBDevice);
+        *out=new OldDevice(inner,id==IID_IDirect3DHALDevice ? IID_IDirect3DHALDevice : IID_IDirect3DRGBDevice,!std::is_same_v<I,IDirect3DDevice3>);
         return D3D_OK;
     }
     HRESULT WINAPI CreateDevice(REFCLSID id,IDirectDrawSurface *s,IDirect3DDevice2 **out) override { Hold turn; return device(id,parent->draw->anyVersion(s),out); }
