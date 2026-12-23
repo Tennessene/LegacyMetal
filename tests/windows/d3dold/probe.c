@@ -92,7 +92,8 @@ static HRESULT CALLBACK on_device(GUID *id,char *text,char *name,D3DDEVICEDESC *
     printf("device %s, %s, %08lx models %lx %lx sizes %lu %lu\n",name,text,id->Data1,(DWORD)hal->dcmColorModel,(DWORD)hel->dcmColorModel,hal->dwSize,hel->dwSize);
     return D3DENUMRET_OK;
 }
-static HRESULT CALLBACK on_format(DDSURFACEDESC *d,void *c) { (void)c; formats++; indexed+=(d->ddpfPixelFormat.dwFlags & DDPF_PALETTEINDEXED8)!=0; return D3DENUMRET_OK; }
+static int modern;
+static HRESULT CALLBACK on_format(DDSURFACEDESC *d,void *c) { (void)c; formats++; modern+=(d->ddpfPixelFormat.dwFlags & ~(DDPF_RGB|DDPF_ALPHAPIXELS|DDPF_PALETTEINDEXED8))!=0; indexed+=(d->ddpfPixelFormat.dwFlags & DDPF_PALETTEINDEXED8)!=0; return D3DENUMRET_OK; }
 
 static int start(void) {
     D3DFINDDEVICESEARCH want={.dwSize=sizeof want,.dwFlags=D3DFDS_HARDWARE,.bHardware=TRUE};
@@ -145,7 +146,8 @@ static int first(void) {
     CHECK(hal.dwSize==172 && hal.dcmColorModel);
     HR(IDirect3DDevice_EnumTextureFormats(dev,on_format,NULL));
     CHECK(formats>4 && indexed==1);
-    printf("texture formats %d, %d with a palette\n",formats,indexed);
+    printf("references: texture formats %d, %d with a palette, %d newer than DirectX 5\n",formats,indexed,modern);
+    CHECK(!project || !modern);
     HR(IDirect3D_CreateViewport(d1,&view,NULL));
     HR(IDirect3DDevice_AddViewport(dev,view));
     HR(IDirect3DViewport_SetViewport(view,&v));

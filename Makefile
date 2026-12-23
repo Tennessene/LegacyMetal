@@ -49,7 +49,7 @@ build/x86_64/probe9.exe: MINGW = x86_64-w64-mingw32-gcc
 build/%/probe8.exe: tests/windows/d3d8/probe.c tests/windows/d3d8/more.h
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
-build/%/probe7.exe: tests/windows/d3d7/probe.c
+build/%/probe7.exe: tests/windows/d3d7/probe.c tests/windows/d3d7/more.h
 	mkdir -p $(@D)
 	$(if $(filter i386,$*),i686,x86_64)-w64-mingw32-gcc $(CFLAGS) $< -o $@ -ldxguid -luuid -lgdi32
 build/%/probeold.exe: tests/windows/d3dold/probe.c

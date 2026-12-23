@@ -5,7 +5,7 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**52.92% weighted** · 155 of 294 required subtasks complete
+**55.63% weighted** · 160 of 294 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
@@ -13,7 +13,7 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 | 1. DirectDraw | 20% | 89/92 | 96.7% |
 | 2. D3D9 and 9Ex | 21% | 27/38 | 71.1% |
 | 3. D3D8 | 10% | 15/15 | 100.0% |
-| 4. Early Direct3D | 13% | 7/24 | 29.2% |
+| 4. Early Direct3D | 13% | 12/24 | 50.0% |
 | 5. Glide | 12% | 0/24 | 0.0% |
 | 6. Coverage | 6% | 0/18 | 0.0% |
 | 7. Scaling and release | 10% | 0/55 | 0.0% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8, stock-d3d7-offscreen, crossover-d3d7-offscreen, schnitzel-d3d7-offscreen, crossover-d3d7, stock-d3d7, schnitzel-d3d7, stock-d3dold-offscreen, crossover-d3dold-offscreen, schnitzel-d3dold-offscreen, crossover-d3dold, stock-d3dold, schnitzel-d3dold
 
-Session 71 merged early Direct3D into main. Chicken Tournament, the Tomb Raider II demo and the Monster Truck Madness trial, which uses execute buffers, run on CrossOver, stock Wine and Schnitzel's engine. Chicken Tournament is slow on Schnitzel's engine.
+Session 71 merged early Direct3D into main, ran three games with it on CrossOver, stock Wine and Schnitzel's engine, and added compressed, gray, bump and cube textures. The exit tests of Stage 4 are met on the three engines.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

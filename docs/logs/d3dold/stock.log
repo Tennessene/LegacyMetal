@@ -1,0 +1,34 @@
+Early Direct3D probe d3dold, visible, stock, December 23, 2026, x86 then x64
+PASS pixels, padding, signed pitch and invalid layouts
+PASS view suspension preserves retained pixels and queue
+PASS primary reset clears pixels and retains queue
+PASS indexed upload reused after primary readback
+PASS bounded uploads, fallbacks and in-flight edits in 5 formats
+PASS picture shapes, black bars and retained reads
+PASS newest direct write shown once per refresh
+PASS Direct3D clears, uploads, copies, reads, presents and refused batches
+PASS damaged shaders, 404681 refused and 95319 translated
+device RGB Emulation, LegacyMetal without hardware features, a4665c60 models 0 2 sizes 172 172
+device Direct3D HAL, LegacyMetal on the graphics card, 84e63de0 models 2 0 sizes 172 172
+PASS discovery
+references: texture formats 7, 1 with a palette, 0 newer than DirectX 5
+status of a square on the right 01002002
+references of the target after the first device 0
+PASS Direct3D 1, execute buffers and branches
+transformed 32 24 0.5 1, sides 0 0, off 0
+PASS Direct3D 2, single vertices, ways to mix, color keys, viewports
+spheres 0 11 22
+PASS Direct3D 3, lights, stages and vertex buffers
+PASS probe
+device RGB Emulation, LegacyMetal without hardware features, a4665c60 models 0 2 sizes 172 172
+device Direct3D HAL, LegacyMetal on the graphics card, 84e63de0 models 2 0 sizes 172 172
+PASS discovery
+references: texture formats 7, 1 with a palette, 0 newer than DirectX 5
+status of a square on the right 01002002
+references of the target after the first device 0
+PASS Direct3D 1, execute buffers and branches
+transformed 32 24 0.5 1, sides 0 0, off 0
+PASS Direct3D 2, single vertices, ways to mix, color keys, viewports
+spheres 0 11 22
+PASS Direct3D 3, lights, stages and vertex buffers
+PASS probe

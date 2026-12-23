@@ -506,6 +506,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
             caps.dwRops[code/32] |= 1u<<code%32;
             caps.dwSSBRops[code/32] |= 1u<<code%32;
         }
+        caps.dwNumFourCCCodes=5;
         caps.dwVidMemTotal=videoMemory;
         caps.dwVidMemFree=freeVideoMemory();
         caps.ddsOldCaps.dwCaps=caps.ddsCaps.dwCaps=DDSCAPS_VIDEOMEMORY|DDSCAPS_LOCALVIDMEM|DDSCAPS_PRIMARYSURFACE|DDSCAPS_SYSTEMMEMORY|
@@ -530,9 +531,10 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         *out=current.describe();
         return DD_OK;
     }
-    HRESULT WINAPI GetFourCCCodes(DWORD *count,DWORD *) override {
+    HRESULT WINAPI GetFourCCCodes(DWORD *count,DWORD *codes) override {
         if (!count) return DDERR_INVALIDPARAMS;
-        *count=0;
+        for (DWORD i=0;codes && i<std::min(*count,5ul);i++) codes[i]=MAKEFOURCC('D','X','T','1'+i);
+        *count=5;
         return DD_OK;
     }
     HRESULT WINAPI GetGDISurface(IDirectDrawSurface **) override;
@@ -666,6 +668,11 @@ struct BGR24 {
 };
 static_assert(sizeof(BGR24)==3 && alignof(BGR24)==1);
 
+// Bytes of a block of four by four compressed pixels, or zero
+static DWORD blockBytes(DWORD special) {
+    if ((special & 0xffffff)!=(MAKEFOURCC('D','X','T',0))) return 0;
+    return special==MAKEFOURCC('D','X','T','1') ? 8 : 16;
+}
 // Aliases share the upload stamp and GDI mapping even when GetDC relocates the frame.
 struct SurfacePixels {
     LONG refs=1;
@@ -684,6 +691,10 @@ struct SurfacePixels {
     bool ahead=false; // Drawn there and not fetched yet
     bool alpha=false; // The unused bits of the format are alpha
     bool keyed=false; // The twin has alpha in place of a color key
+    // Textures that hold more than plain colors keep the number of their Direct3D format here. The frame stores
+    // their bytes as pixels of the same size. With blocks, four by four pixels share so many bytes, and a row of
+    // the frame is a row of blocks.
+    DWORD special=0, block=0;
     void part() { // The twin goes, what was drawn on it stays
         arrive();
         if (twin) twin->Release();
@@ -718,6 +729,14 @@ struct SurfacePixels {
         else made->frame=storage;
         return made;
     }
+    static SurfacePixels *createSpecial(DWORD special,DWORD width,DWORD height) {
+        const DWORD block=blockBytes(special);
+        const bool narrow=special==nine::D3DFMT_L8 || special==nine::D3DFMT_A8;
+        auto made=block ? create(LM_XRGB32,(width+3)/4*(block/4),(height+3)/4) :
+                          create(narrow ? LM_INDEX8 : special==nine::D3DFMT_X8L8V8U8 ? LM_XRGB32 : LM_RGB565,width,height);
+        if (made) { made->special=special; made->block=block; }
+        return made;
+    }
     bool adopt(void *bits,LONG pitch) {
         if (!bits || pitch<LONG(frame->src_width*pixel_bytes(frame->format))) return false;
         client=static_cast<BYTE *>(bits);
@@ -748,6 +767,23 @@ struct SurfacePixels {
 
 // Formats that only Direct3D uses. They are never handed to the display.
 enum { LM_ARGB4444=16 };
+// Gray, alpha, bump and compressed textures, by the number of the format in Direct3D
+static DWORD specialFormat(const DDPIXELFORMAT &p) {
+    const auto is=[&](DWORD flags,DWORD bits,DWORD a,DWORD b,DWORD c,DWORD alpha) {
+        return p.dwFlags==flags && p.dwRGBBitCount==bits && p.dwRBitMask==a && p.dwGBitMask==b && p.dwBBitMask==c && p.dwRGBAlphaBitMask==alpha;
+    };
+    if (p.dwFlags & DDPF_FOURCC) {
+        for (char c='1';c<='5';c++) if (p.dwFourCC==MAKEFOURCC('D','X','T',c)) return p.dwFourCC;
+        return 0;
+    }
+    if (is(DDPF_LUMINANCE,8,0xff,0,0,0)) return nine::D3DFMT_L8;
+    if (is(DDPF_LUMINANCE|DDPF_ALPHAPIXELS,16,0xff,0,0,0xff00)) return nine::D3DFMT_A8L8;
+    if (p.dwFlags==DDPF_ALPHA && p.dwAlphaBitDepth==8) return nine::D3DFMT_A8;
+    if (is(DDPF_BUMPDUDV,16,0xff,0xff00,0,0)) return nine::D3DFMT_V8U8;
+    if (is(DDPF_BUMPDUDV|DDPF_BUMPLUMINANCE,16,0x1f,0x3e0,0xfc00,0)) return nine::D3DFMT_L6V5U5;
+    if (is(DDPF_BUMPDUDV|DDPF_BUMPLUMINANCE,32,0xff,0xff00,0xff0000,0)) return nine::D3DFMT_X8L8V8U8;
+    return 0;
+}
 static HRESULT readFormat(const DDPIXELFORMAT &p,DWORD &format) {
     if (p.dwSize!=sizeof p) return DDERR_INVALIDPARAMS;
     if (p.dwRGBBitCount==8 && (p.dwFlags & ~DDPF_RGB)==DDPF_PALETTEINDEXED8) format=LM_INDEX8;
@@ -797,6 +833,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     LONG chainRefs = 1;
     // For Direct3D. The levels of a texture live and die together, like the members of a flip chain.
     Surface *smaller=nullptr, *depth=nullptr; // The next level, and an attached depth buffer with a reference
+    Surface *side=nullptr; // The next side of a cube, also of the first level only
+    int sideNumber() const { int n=0; while (n<5 && !(more.dwCaps2 & DWORD(DDSCAPS2_CUBEMAP_POSITIVEX)<<n)) n++; return n; }
+    // The first level of a texture, on the first side of a cube
+    Surface *top() { return root && !flips() ? root : this; }
+    template<class F> void eachLevel(F use) { for (auto s=this;s;s=s->side) for (auto l=s;l;l=l->smaller) use(l); }
     DDSCAPS2 more{}; // The further capability words
     nine::IDirect3DBaseTexture9 *texture=nullptr; // Of the first level
     DWORD paletteSent=0, keySent=0, depthFill=~0u, handle=0; // The handle names a texture in Direct3D 1 to 3
@@ -908,7 +949,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     void dirty(const RECT &r) {
         RECT all=bounds(), area;
         pixels->version=SurfacePixels::nextVersion();
-        if (IntersectRect(&area,&all,&r)) touch_box(pixels->frame,localBox(area,all));
+        if (pixels->block) touch_all(pixels->frame);
+        else if (IntersectRect(&area,&all,&r)) touch_box(pixels->frame,localBox(area,all));
     }
     static void stamp(Frame *f) {
         if (f->stampLo || f->stampHi) return;
@@ -928,7 +970,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         HRESULT hr = GetSurfaceDesc(out);
         if (FAILED(hr)) return hr;
         const RECT area=rect ? *rect : bounds();
-        if (pixels->frame && !contains(area)) return DDERR_INVALIDRECT;
+        if (pixels->frame && (!contains(area) || !wholeBlocks(area))) return DDERR_INVALIDRECT;
         RECT overlap;
         for (DWORD i=0;i<locks;i++)
             if (IntersectRect(&overlap,&held[i].area,&area)) return DDERR_SURFACEBUSY;
@@ -948,9 +990,10 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             pixels->arrive();
             // The caller may only write inside the rectangle it locked.
             if (next.writable) dirty(area);
-            const LONG inset=area.left*pixel_bytes(pixels->frame->format);
-            next.bits=pixels->client ? pixels->client+area.top*pixels->clientPitch+inset
-                                     : pixel<BYTE>(inset,area.top);
+            const LONG inset=pixels->block ? area.left/4*LONG(pixels->block) : area.left*pixel_bytes(pixels->frame->format);
+            const LONG row=pixels->block ? area.top/4 : area.top;
+            next.bits=pixels->client ? pixels->client+row*pixels->clientPitch+inset
+                                     : pixel<BYTE>(inset,row);
             out->lpSurface=next.bits;
             out->dwFlags |= DDSD_LPSURFACE;
         }
@@ -1008,6 +1051,11 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return r.left >= 0 && r.top >= 0 && r.left < r.right && r.top < r.bottom &&
                r.right <= (LONG)desc.dwWidth && r.bottom <= (LONG)desc.dwHeight;
     }
+    // Compressed pixels can only be reached in whole blocks. The last ones may be cut off.
+    bool wholeBlocks(const RECT &r) const {
+        return !pixels->block || (!(r.left&3) && !(r.top&3) && (!(r.right&3) || r.right==LONG(desc.dwWidth)) && (!(r.bottom&3) || r.bottom==LONG(desc.dwHeight)));
+    }
+    HRESULT unpacked(Surface **);
     template<class Pixel>
     Pixel *pixel(LONG x, LONG y) const {
         return reinterpret_cast<Pixel *>(reinterpret_cast<BYTE *>(pixels->frame+1)+y*pixels->frame->pitch)+x;
@@ -1087,8 +1135,25 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
+        if (pixels->special!=src->pixels->special) {
+            if (!src->pixels->block || pixels->special) REJECT("copy between texture formats",pixels->special);
+            Surface *open=nullptr;
+            hr=src->unpacked(&open);
+            if (FAILED(hr)) return hr;
+            hr=copy(dst,open,from,flags,fx);
+            open->Release();
+            return hr;
+        }
         pixels->pull();
         dirty(dst);
+        if (pixels->block) {
+            const LONG w=from.right-from.left, h=from.bottom-from.top;
+            if (srcKey || dstKey || clipper || dst.right-dst.left!=w || dst.bottom-dst.top!=h) REJECT("copy of compressed pixels",flags);
+            if (!wholeBlocks(dst) || !src->wholeBlocks(from)) return DDERR_INVALIDRECT;
+            for (LONG y=0;y<(h+3)/4;y++)
+                memmove(pixel<BYTE>(dst.left/4*LONG(pixels->block),dst.top/4+y),src->pixel<BYTE>(from.left/4*LONG(pixels->block),from.top/4+y),(w+3)/4*pixels->block);
+            return DD_OK;
+        }
         if (pixels->frame->format!=src->pixels->frame->format) {
             switch (pixels->frame->format) {
                 case LM_XRGB32: {
@@ -1107,7 +1172,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         }
         if (pixels->frame->format==LM_BGR24) return copyPixels<BGR24>(dst,src,from,srcKey,dstKey);
         if (pixel_bytes(pixels->frame->format)==2) return copyPixels<WORD>(dst,src,from,srcKey,dstKey);
-        return indexed() ? copyPixels<BYTE>(dst,src,from,srcKey,dstKey)
+        return pixel_bytes(pixels->frame->format)==1 ? copyPixels<BYTE>(dst,src,from,srcKey,dstKey)
                          : copyPixels<DWORD>(dst,src,from,srcKey,dstKey);
     }
     template<class Pixel>
@@ -1297,6 +1362,8 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (source->surfaceLost()) return DDERR_SURFACELOST;
         if (busy() || source->busy()) return DDERR_SURFACEBUSY;
         source->pixels->pull();
+        // Only copies between surfaces with storage know these formats.
+        if (source->pixels->special && !pixels->frame) REJECT("texture format on the display",source->pixels->special);
         *out = source;
         return DD_OK;
     }
@@ -1373,12 +1440,13 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             if (src || rect || !fx || fx->dwSize!=sizeof *fx) return DDERR_INVALIDPARAMS;
             if (busy()) return DDERR_SURFACEBUSY;
             if (!pixels->frame) return presentRect(dst,nullptr,nullptr,fx->dwFillColor);
+            if (pixels->block) REJECT("fill of compressed pixels",flags);
             pixels->pull();
             dirty(dst ? *dst : bounds());
             return drawn(visiblePieces(dst ? *dst : bounds(),[&](RECT area) {
                 for (LONG y=area.top;y<area.bottom;++y) {
                     LONG width=area.right-area.left;
-                    if (indexed()) memset(pixel<BYTE>(area.left,y),fx->dwFillColor,width);
+                    if (pixel_bytes(pixels->frame->format)==1) memset(pixel<BYTE>(area.left,y),fx->dwFillColor,width);
                     else if (pixels->frame->format==LM_BGR24)
                         std::fill_n(pixel<BGR24>(area.left,y),width,fx->dwFillColor);
                     else if (pixel_bytes(pixels->frame->format)==2)
@@ -1406,6 +1474,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     HRESULT combine(RECT dst,IDirectDrawSurface *src,RECT *rect,int code) {
         if (busy()) return DDERR_SURFACEBUSY;
         if (IsRectEmpty(&dst)) return DDERR_INVALIDRECT;
+        if (pixels->block) REJECT("raster operation on compressed pixels",code);
         IDirectDrawSurface *made=nullptr;
         Surface *input=nullptr;
         if ((code>>2)!=(code&3)) {
@@ -1538,6 +1607,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             return DDERR_INVALIDSURFACETYPE;
         if (busy()) return DDERR_SURFACEBUSY;
         if (pixels->refs>1) REJECT("SetSurfaceDesc on a duplicated surface",d.dwFlags);
+        if (pixels->special && !(d.dwFlags & DDSD_PIXELFORMAT)) REJECT("SetSurfaceDesc on a texture format",pixels->special);
         DWORD format=pixels->frame->format;
         if (d.dwFlags & DDSD_PIXELFORMAT) {
             HRESULT hr=readFormat(d.ddpfPixelFormat,format);
@@ -1564,6 +1634,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // including scaling, keys, conversion and presentation, can then treat it as a source.
     HRESULT mirrored(const RECT &from,DWORD effects,IDirectDrawSurface **out) {
         if (!contains(from)) return DDERR_INVALIDRECT;
+        if (pixels->block) REJECT("mirrored copy of compressed pixels",effects);
         DDSURFACEDESC d=desc;
         d.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_PIXELFORMAT|(desc.dwFlags & (DDSD_CKSRCBLT|DDSD_CKDESTBLT));
         d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
@@ -1837,6 +1908,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     template<class F> void eachAttached(F use) {
         if (flips() && next && !use(next)) return;
         if (smaller && !use(smaller)) return;
+        if (root==this) for (auto s=side;s;s=s->side) if (!use(s)) return;
         if (depth) use(depth);
     }
     HRESULT WINAPI EnumAttachedSurfaces(void *ctx,LPDDENUMSURFACESCALLBACK callback) override {
@@ -1884,11 +1956,12 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
             member->swapStorage(member->next);
         return publish(DD_OK,paced);
     }
-    HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override {
+    HRESULT WINAPI GetAttachedSurface(DDSCAPS *caps,IDirectDrawSurface **out) override { return attached(caps,0,out); }
+    HRESULT attached(DDSCAPS *caps,DWORD further,IDirectDrawSurface **out) {
         if (!caps || !out) return DDERR_INVALIDPARAMS;
         *out=nullptr;
         eachAttached([&](Surface *s) {
-            if ((s->desc.ddsCaps.dwCaps & caps->dwCaps)!=caps->dwCaps) return true;
+            if ((s->desc.ddsCaps.dwCaps & caps->dwCaps)!=caps->dwCaps || (s->more.dwCaps2 & further)!=further) return true;
             *out=s;
             return false;
         });
@@ -2011,6 +2084,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (dc) return DDERR_DCALREADYCREATED;
         if (busy()) return DDERR_SURFACEBUSY;
         if (!pixels->frame) return primaryDC(out);
+        if (pixels->special) return DDERR_CANTCREATEDC;
         if (indexed() && !palette) return DDERR_NOPALETTEATTACHED;
         if (!pixels->bitmap) {
             HRESULT hr=mapBitmap();
@@ -2062,7 +2136,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return chainBusy() ? DDERR_WASSTILLDRAWING : DD_OK;
     }
     STUB(GetOverlayPosition,LONG *,LONG *)
-    bool indexed() const { return pixels->frame && pixels->frame->format==LM_INDEX8; }
+    bool indexed() const { return pixels->frame && pixels->frame->format==LM_INDEX8 && !pixels->special; }
     HRESULT WINAPI GetPalette(IDirectDrawPalette **out) override {
         if (!out) return DDERR_INVALIDPARAMS;
         *out=palette;
@@ -2350,12 +2424,13 @@ HRESULT Draw::createPlain(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *
         if (!(caps & ~DDSCAPS_SYSTEMMEMORY)) caps |= DDSCAPS_OFFSCREENPLAIN;
         if ((caps & ~DDSCAPS_SYSTEMMEMORY) != DDSCAPS_OFFSCREENPLAIN) REJECT("surface caps",caps);
         // The runtime chooses the pitch, and no back buffers means the same as no count.
-        DWORD optional = DDSD_PIXELFORMAT|DDSD_CKSRCBLT|DDSD_CKDESTBLT|DDSD_PITCH|DDSD_LPSURFACE;
+        DWORD optional = DDSD_PIXELFORMAT|DDSD_CKSRCBLT|DDSD_CKDESTBLT|DDSD_PITCH|DDSD_LPSURFACE|DDSD_LINEARSIZE;
         if (!d->dwBackBufferCount) optional |= DDSD_BACKBUFFERCOUNT;
         if ((d->dwFlags & ~optional) != (DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT))
             REJECT("surface description",d->dwFlags);
         DWORD format = mode.width ? mode.format : DWORD(LM_XRGB32);
-        if (d->dwFlags & DDSD_PIXELFORMAT) {
+        const DWORD special=d->dwFlags & DDSD_PIXELFORMAT ? specialFormat(d->ddpfPixelFormat) : 0;
+        if ((d->dwFlags & DDSD_PIXELFORMAT) && !special) {
             HRESULT hr = readFormat(d->ddpfPixelFormat,format);
             if (FAILED(hr)) return hr;
         }
@@ -2364,10 +2439,11 @@ HRESULT Draw::createPlain(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *
         if (!w || !h || w>LM_MAX_DIM || h>LM_MAX_DIM) return DDERR_INVALIDPARAMS;
         const bool owned = d->dwFlags & DDSD_LPSURFACE;
         if (owned && placement!=DDSCAPS_SYSTEMMEMORY) return DDERR_INVALIDCAPS;
-        if (owned && !(d->dwFlags & DDSD_PITCH)) return DDERR_INVALIDPARAMS;
-        pixels = SurfacePixels::create(format,w,h);
+        if (owned && !(d->dwFlags & DDSD_PITCH) && !blockBytes(special)) return DDERR_INVALIDPARAMS;
+        pixels = special ? SurfacePixels::createSpecial(special,w,h) : SurfacePixels::create(format,w,h);
         if (!pixels) return DDERR_OUTOFMEMORY;
-        if (owned && !pixels->adopt(d->lpSurface,d->lPitch)) {
+        // Rows of blocks follow each other without a gap.
+        if (owned && !pixels->adopt(d->lpSurface,pixels->block ? LONG(pixels->frame->pitch) : d->lPitch)) {
             delete pixels;
             return DDERR_INVALIDPARAMS;
         }
@@ -2385,6 +2461,11 @@ HRESULT Draw::createPlain(DDSURFACEDESC *d, IDirectDrawSurface **out, IUnknown *
         if ((d->dwFlags & DDSD_PIXELFORMAT) && (d->ddpfPixelFormat.dwFlags & DDPF_ALPHAPIXELS)) {
             made->desc.ddpfPixelFormat = d->ddpfPixelFormat;
             made->pixels->alpha = true;
+        }
+        if (made->pixels->special) made->desc.ddpfPixelFormat = d->ddpfPixelFormat;
+        if (made->pixels->block) {
+            made->desc.dwFlags = (made->desc.dwFlags & ~DDSD_PITCH)|DDSD_LINEARSIZE;
+            made->desc.dwLinearSize = made->desc.lPitch*made->pixels->frame->src_height;
         }
         if (d->dwFlags & DDSD_CKSRCBLT) made->SetColorKey(DDCKEY_SRCBLT,&d->ddckCKSrcBlt);
         if (d->dwFlags & DDSD_CKDESTBLT) made->SetColorKey(DDCKEY_DESTBLT,&d->ddckCKDestBlt);

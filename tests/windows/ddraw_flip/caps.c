@@ -35,7 +35,14 @@ int test_caps(IDirectDraw *dd,int project) {
         CHECK(driver.ddsCaps.dwCaps&DDSCAPS_OFFSCREENPLAIN);
         CHECK((driver.dwCaps&DDCAPS_3D) && !(driver.dwCaps&(DDCAPS_OVERLAY|DDCAPS_BLTFOURCC)));
         CHECK((driver.ddsCaps.dwCaps&DDSCAPS_TEXTURE) && !(driver.ddsCaps.dwCaps&DDSCAPS_OVERLAY));
-        CHECK(!n && driver.dwVidMemTotal && driver.dwVidMemFree<=driver.dwVidMemTotal);
+        // The compressed textures, and nothing for video
+        DWORD codes[6]={0}, room=6;
+        CHECK(n==5 && IDirectDraw_GetFourCCCodes(dd,&room,codes)==DD_OK && room==5 && !codes[5]);
+        for (int i=0;i<5;i++) CHECK(codes[i]==MAKEFOURCC('D','X','T','1'+i));
+        room=1;
+        codes[1]=0;
+        CHECK(IDirectDraw_GetFourCCCodes(dd,&room,codes)==DD_OK && room==5 && !codes[1]);
+        CHECK(driver.dwVidMemTotal && driver.dwVidMemFree<=driver.dwVidMemTotal);
         CHECK(IDirectDraw_GetFourCCCodes(dd,NULL,NULL)==DDERR_INVALIDPARAMS);
         software.dwSize=sizeof software-1;
         CHECK(IDirectDraw_GetCaps(dd,&driver,&software)==DDERR_INVALIDPARAMS);

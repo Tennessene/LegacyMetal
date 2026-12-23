@@ -16,7 +16,7 @@ run() {
     local label=$1
     shift
     wine "$@" > "$base/$label.log" 2>&1 || { tail -25 "$base/$label.log"; return 1; }
-    grep -E '^(PASS|device|references|spheres|vertex|differs)' "$base/$label.log"
+    grep -E '^(PASS|device|references|spheres|vertex|differs|texture format|unpacking)' "$base/$label.log"
     grep -q '^PASS probe' "$base/$label.log"
 }
 if [[ $control == 1 ]]; then

@@ -90,7 +90,10 @@ struct SurfaceView : I {
         if (!caps || !out) return DDERR_INVALIDPARAMS;
         DDSCAPS wanted={caps->dwCaps};
         IDirectDrawSurface *found=nullptr;
-        HRESULT hr=core->GetAttachedSurface(&wanted,&found);
+        DWORD further=0;
+        // The sides of a cube differ only in the second word.
+        if constexpr (std::is_same_v<Caps,DDSCAPS2>) further=caps->dwCaps2 & (DDSCAPS2_CUBEMAP|DDSCAPS2_CUBEMAP_ALLFACES|DDSCAPS2_MIPMAPSUBLEVEL);
+        HRESULT hr=core->attached(&wanted,further,&found);
         *out=view(found);
         return hr;
     }

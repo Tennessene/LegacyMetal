@@ -10,9 +10,11 @@
 - The [Monster Truck Madness trial](compatibility.md#monster-truck-madness-trial) races in fullscreen with execute buffers on CrossOver, where CrossOver's own ddraw.dll cannot switch to fullscreen. Its smoke is solid, probably as the game asks for it, but there is no working version to compare with.
 - LegacyMetal can log the kinds of execute buffer instructions. With this last change the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines. The visible ones were not rerun after it.
 - All three games of Stage 4 also run on [stock Wine](logs/early-games-stock.log) and [Schnitzel's engine](logs/early-games-schnitzel.log). Chicken Tournament is slow on Schnitzel's engine, also with that engine's own ddraw.dll. The cause is open.
-- The exit tests of Stage 4 stay partial, because fog by table is unchecked and several textures are not built.
-- The owner wants to compare with real Windows, for every version of DirectX. No Windows machine is set up for it yet.
-- Next, a reference on real Windows if there is a machine for it, the missing textures and fog by table of early Direct3D, and showing its pictures without fetching them back.
+- Built for [early Direct3D](compatibility.md#direct3d-7-the-first-part): compressed, gray, alpha, bump and cube textures. Checked fog by table, clip planes and stencil, which needed no change.
+- With this code the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines, and the visible ones of Direct3D 1 to 3 and 7 as well. One DirectDraw check expected no compressed formats. It expects five now. The visible suites of DirectDraw were not rerun. The three games look the same as before on stock Wine and were not rerun on the other two.
+- The exit tests of Stage 4 are met on the three engines: branches in execute buffers, indexed draws, fog, 2D and 3D on one surface, a game with execute buffers and one with Direct3D 7.
+- The owner wants to compare with real Windows, for every version of DirectX. The PC for it is out of reach for now, so this comes later.
+- Next, what early Direct3D still misses: Pick, LightElements, spans, stippling, drawing on surfaces with a palette and calls from several threads. Then showing its pictures without fetching them back.
 
 # Session 70, stopped midway
 

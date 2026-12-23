@@ -409,6 +409,8 @@ struct OldDevice final : IDirect3DDevice, IDirect3DDevice2, IDirect3DDevice3 {
         if (!callback) return DDERR_INVALIDPARAMS;
         struct Call { LPD3DENUMTEXTUREFORMATSCALLBACK callback; void *context; } call={callback,context};
         return inner->EnumTextureFormats([](DDPIXELFORMAT *f,void *p) CALLBACK -> HRESULT {
+            // Gray, bump and compressed textures came with DirectX 6. Older programs do not expect them in the list.
+            if (f->dwFlags & ~DWORD(DDPF_RGB|DDPF_ALPHAPIXELS|DDPF_PALETTEINDEXED8)) return D3DENUMRET_OK;
             DDSURFACEDESC d{};
             d.dwSize=sizeof d;
             d.dwFlags=DDSD_CAPS|DDSD_PIXELFORMAT;
@@ -1200,7 +1202,7 @@ HRESULT Surface::nameTexture(DWORD *out) {
 HRESULT Surface::loadTexture(Surface *from) {
     if (from==this) return D3D_OK;
     for (auto to=this;to && from;to=to->smaller,from=from->smaller) {
-        if (to->desc.dwWidth!=from->desc.dwWidth || to->desc.dwHeight!=from->desc.dwHeight || to->pixels->frame->format!=from->pixels->frame->format)
+        if (to->desc.dwWidth!=from->desc.dwWidth || to->desc.dwHeight!=from->desc.dwHeight || to->pixels->frame->format!=from->pixels->frame->format || to->pixels->special!=from->pixels->special)
             return D3DERR_TEXTURE_LOAD_FAILED;
         if (to->indexed() && from->palette) {
             PALETTEENTRY colors[256];

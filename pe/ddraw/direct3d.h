@@ -144,6 +144,7 @@ DWORD partsOf(D3DPRIMITIVETYPE type,DWORD corners) {
 
 // Twins
 nine::D3DFORMAT twinFormat(const SurfacePixels &p) {
+    if (p.special) return nine::D3DFORMAT(p.special);
     if (p.keyed) return nine::D3DFMT_A8R8G8B8;
     switch (p.frame->format) {
         case LM_XRGB32: return p.alpha ? nine::D3DFMT_A8R8G8B8 : nine::D3DFMT_X8R8G8B8;
@@ -153,7 +154,7 @@ nine::D3DFORMAT twinFormat(const SurfacePixels &p) {
         default: return nine::D3DFMT_X8R8G8B8; // Converted on the way
     }
 }
-bool converts(const SurfacePixels &p) { return p.frame->format==LM_INDEX8 || p.frame->format==LM_BGR24; }
+bool converts(const SurfacePixels &p) { return !p.special && (p.frame->format==LM_INDEX8 || p.frame->format==LM_BGR24); }
 // Gives a surface its twin. A texture gets one for each level.
 bool Direct3D::fit(Surface *s) {
     if (s->pixels->twin) return true;
@@ -169,23 +170,34 @@ bool Direct3D::fit(Surface *s) {
     if (target && converts(*s->pixels)) return false;
     if (!(caps & DDSCAPS_TEXTURE))
         return SUCCEEDED(real->CreateRenderTarget(s->desc.dwWidth,s->desc.dwHeight,twinFormat(*s->pixels),nine::D3DMULTISAMPLE_NONE,0,FALSE,&s->pixels->twin,nullptr));
-    Surface *first=s->root ? s->root : s;
+    Surface *first=s->top();
+    if (target && first->pixels->special) return false;
     UINT levels=0;
     for (auto l=first;l;l=l->smaller) levels++;
-    for (auto l=first;l;l=l->smaller) l->pixels->keyed=first->keyWanted && !target;
-    nine::IDirect3DTexture9 *made=nullptr;
-    if (FAILED(real->CreateTexture(first->desc.dwWidth,first->desc.dwHeight,levels,target ? D3DUSAGE_RENDERTARGET : 0,twinFormat(*first->pixels),
-                                   nine::D3DPOOL_DEFAULT,&made,nullptr))) return false;
-    first->texture=made;
-    owners[made]=first;
-    UINT n=0;
-    for (auto l=first;l;l=l->smaller) made->GetSurfaceLevel(n++,&l->pixels->twin);
+    first->eachLevel([&](Surface *l) { l->pixels->keyed=first->keyWanted && !target; });
+    const DWORD usage=target ? D3DUSAGE_RENDERTARGET : 0;
+    if (first->more.dwCaps2 & DDSCAPS2_CUBEMAP) {
+        nine::IDirect3DCubeTexture9 *made=nullptr;
+        if (FAILED(real->CreateCubeTexture(first->desc.dwWidth,levels,usage,twinFormat(*first->pixels),nine::D3DPOOL_DEFAULT,&made,nullptr))) return false;
+        first->texture=made;
+        for (auto side=first;side;side=side->side) {
+            UINT n=0;
+            for (auto l=side;l;l=l->smaller) made->GetCubeMapSurface(nine::D3DCUBEMAP_FACES(side->sideNumber()),n++,&l->pixels->twin);
+        }
+    } else {
+        nine::IDirect3DTexture9 *made=nullptr;
+        if (FAILED(real->CreateTexture(first->desc.dwWidth,first->desc.dwHeight,levels,usage,twinFormat(*first->pixels),nine::D3DPOOL_DEFAULT,&made,nullptr))) return false;
+        first->texture=made;
+        UINT n=0;
+        for (auto l=first;l;l=l->smaller) made->GetSurfaceLevel(n++,&l->pixels->twin);
+    }
+    owners[first->texture]=first;
     return true;
 }
 // A texture whose color key counts needs a twin in another format.
 void Direct3D::rekey(Surface *s) {
     if (!s->texture || s->keyWanted==s->pixels->keyed || (s->desc.ddsCaps.dwCaps & DDSCAPS_3DDEVICE)) return;
-    for (auto l=s;l;l=l->smaller) l->pixels->part();
+    s->eachLevel([](Surface *l) { l->pixels->part(); });
     owners.erase(s->texture);
     s->texture->Release();
     s->texture=nullptr;
@@ -224,7 +236,7 @@ void Direct3D::refresh(Surface *s) {
     auto &p=*s->pixels;
     if (p.ahead) return;
     if (p.client) { p.pull(); p.version=SurfacePixels::nextVersion(); } // It may have changed without a word
-    Surface *first=s->root ? s->root : s;
+    Surface *first=s->top();
     auto colors=p.frame->format==LM_INDEX8 ? static_cast<Palette *>(first->palette) : nullptr;
     const DWORD key=first->desc.ddckCKSrcBlt.dwColorSpaceLowValue;
     if (p.sent==p.version && (!colors || s->paletteSent==colors->version) && (!p.keyed || s->keySent==key)) return;
@@ -276,7 +288,7 @@ void describe(REFGUID id,D3DDEVICEDESC7 *out) {
     t.dwDestBlendCaps=0x3ff;
     t.dwShadeCaps=D3DPSHADECAPS_COLORFLATRGB|D3DPSHADECAPS_COLORGOURAUDRGB|D3DPSHADECAPS_SPECULARFLATRGB|D3DPSHADECAPS_SPECULARGOURAUDRGB|
         D3DPSHADECAPS_ALPHAFLATBLEND|D3DPSHADECAPS_ALPHAGOURAUDBLEND|D3DPSHADECAPS_FOGFLAT|D3DPSHADECAPS_FOGGOURAUD;
-    t.dwTextureCaps=D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_BORDER|D3DPTEXTURECAPS_PROJECTED;
+    t.dwTextureCaps=D3DPTEXTURECAPS_PERSPECTIVE|D3DPTEXTURECAPS_ALPHA|D3DPTEXTURECAPS_BORDER|D3DPTEXTURECAPS_PROJECTED|D3DPTEXTURECAPS_CUBEMAP;
     t.dwTextureFilterCaps=D3DPTFILTERCAPS_NEAREST|D3DPTFILTERCAPS_LINEAR|D3DPTFILTERCAPS_MIPNEAREST|D3DPTFILTERCAPS_MIPLINEAR|D3DPTFILTERCAPS_LINEARMIPNEAREST|
         D3DPTFILTERCAPS_LINEARMIPLINEAR|D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MINFANISOTROPIC|D3DPTFILTERCAPS_MIPFPOINT|
         D3DPTFILTERCAPS_MIPFLINEAR|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MAGFLINEAR|D3DPTFILTERCAPS_MAGFANISOTROPIC;
@@ -294,7 +306,7 @@ void describe(REFGUID id,D3DDEVICEDESC7 *out) {
     out->dvGuardBandRight=out->dvGuardBandBottom=32768;
     out->dwStencilCaps=0xff;
     out->dwFVFCaps=8;
-    out->dwTextureOpCaps=0x03ffffff & ~(D3DTEXOPCAPS_PREMODULATE|D3DTEXOPCAPS_BUMPENVMAP|D3DTEXOPCAPS_BUMPENVMAPLUMINANCE);
+    out->dwTextureOpCaps=0x03ffffff & ~(D3DTEXOPCAPS_PREMODULATE);
     out->wMaxTextureBlendStages=out->wMaxSimultaneousTextures=8;
     out->dwMaxActiveLights=8;
     out->dvMaxVertexW=1e10f;
@@ -310,6 +322,12 @@ DDPIXELFORMAT colorFormat(DWORD bits,DWORD alpha,DWORD r,DWORD g,DWORD b) {
     p.dwFlags=DDPF_RGB|(alpha ? DDPF_ALPHAPIXELS : 0);
     p.dwRGBBitCount=bits;
     p.dwRBitMask=r; p.dwGBitMask=g; p.dwBBitMask=b; p.dwRGBAlphaBitMask=alpha;
+    return p;
+}
+DDPIXELFORMAT plainFormat(DWORD flags,DWORD fourcc,DWORD bits=0,DWORD a=0,DWORD b=0,DWORD c=0,DWORD alpha=0) {
+    DDPIXELFORMAT p=colorFormat(bits,alpha,a,b,c);
+    p.dwFlags=flags;
+    p.dwFourCC=fourcc;
     return p;
 }
 DDPIXELFORMAT depthFormat(DWORD bits,DWORD stencil) {
@@ -523,7 +541,13 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         DDPIXELFORMAT indexed=colorFormat(8,0,0,0,0);
         indexed.dwFlags|=DDPF_PALETTEINDEXED8;
         for (DDPIXELFORMAT f : {colorFormat(32,0,0xff0000,0xff00,0xff),colorFormat(32,0xff000000,0xff0000,0xff00,0xff),colorFormat(16,0,0xf800,0x7e0,31),
-                                colorFormat(16,0,0x7c00,0x3e0,31),colorFormat(16,0x8000,0x7c00,0x3e0,31),colorFormat(16,0xf000,0xf00,0xf0,15),indexed})
+                                colorFormat(16,0,0x7c00,0x3e0,31),colorFormat(16,0x8000,0x7c00,0x3e0,31),colorFormat(16,0xf000,0xf00,0xf0,15),indexed,
+                                plainFormat(DDPF_FOURCC,MAKEFOURCC('D','X','T','1')),plainFormat(DDPF_FOURCC,MAKEFOURCC('D','X','T','2')),
+                                plainFormat(DDPF_FOURCC,MAKEFOURCC('D','X','T','3')),plainFormat(DDPF_FOURCC,MAKEFOURCC('D','X','T','4')),
+                                plainFormat(DDPF_FOURCC,MAKEFOURCC('D','X','T','5')),plainFormat(DDPF_LUMINANCE,0,8,0xff),
+                                plainFormat(DDPF_LUMINANCE|DDPF_ALPHAPIXELS,0,16,0xff,0,0,0xff00),plainFormat(DDPF_ALPHA,0,8),
+                                plainFormat(DDPF_BUMPDUDV,0,16,0xff,0xff00),plainFormat(DDPF_BUMPDUDV|DDPF_BUMPLUMINANCE,0,16,0x1f,0x3e0,0xfc00),
+                                plainFormat(DDPF_BUMPDUDV|DDPF_BUMPLUMINANCE,0,32,0xff,0xff00,0xff0000)})
             if (callback(&f,context)!=D3DENUMRET_OK) break;
         return D3D_OK;
     }
@@ -564,7 +588,7 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
     }
     static HRESULT usable(Surface *s) {
         if (!(s->desc.ddsCaps.dwCaps & DDSCAPS_3DDEVICE) || !s->pixels->frame || s->isDepth()) return DDERR_INVALIDCAPS;
-        return converts(*s->pixels) || s->pixels->frame->format==LM_ARGB4444 ? DDERR_INVALIDPIXELFORMAT : D3D_OK;
+        return s->pixels->special || converts(*s->pixels) || s->pixels->frame->format==LM_ARGB4444 ? DDERR_INVALIDPIXELFORMAT : D3D_OK;
     }
     // Everything that a clear or a draw needs on the graphics card
     HRESULT ready(bool textures) {
@@ -588,12 +612,12 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         for (DWORD i=0;i<8;i++) {
             Surface *t=bound[i];
             if (!t) continue;
-            t->keyWanted=on && t->hasKey();
+            t->keyWanted=on && t->hasKey() && !t->pixels->special;
             if (t->keyWanted!=t->pixels->keyed) {
                 parent->rekey(t);
                 real->SetTexture(i,t->texture);
             }
-            for (auto l=t;l;l=l->smaller) if (!l->busy()) parent->refresh(l);
+            t->eachLevel([&](Surface *l) { if (!l->busy()) parent->refresh(l); });
             if (t->pixels->keyed) keys|=1u<<i;
         }
         coreOld(real,keys,old);
@@ -814,12 +838,24 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         if (!s || !(s->desc.ddsCaps.dwCaps & DDSCAPS_TEXTURE)) return DDERR_INVALIDPARAMS;
         take();
         if (!parent->fit(s)) return DDERR_GENERIC;
-        for (auto l=s;l;l=l->smaller) if (!l->busy()) parent->refresh(l);
+        s->eachLevel([&](Surface *l) { if (!l->busy()) parent->refresh(l); });
         return D3D_OK;
     }
     HRESULT WINAPI Load(IDirectDrawSurface7 *to,POINT *at,IDirectDrawSurface7 *from,RECT *rect,DWORD flags) override {
         Surface *d=parent->draw->find(to), *s=parent->draw->find(from);
-        if (!d || !s || !(d->desc.ddsCaps.dwCaps & DDSCAPS_TEXTURE) || !(s->desc.ddsCaps.dwCaps & DDSCAPS_TEXTURE) || flags) return DDERR_INVALIDPARAMS;
+        if (!d || !s || !(d->desc.ddsCaps.dwCaps & DDSCAPS_TEXTURE) || !(s->desc.ddsCaps.dwCaps & DDSCAPS_TEXTURE)) return DDERR_INVALIDPARAMS;
+        const bool cube=d->more.dwCaps2 & DDSCAPS2_CUBEMAP;
+        if (cube!=bool(s->more.dwCaps2 & DDSCAPS2_CUBEMAP) || (flags & ~DWORD(DDSCAPS2_CUBEMAP|DDSCAPS2_CUBEMAP_ALLFACES)) || (!cube && flags)) return DDERR_INVALIDPARAMS;
+        if (!cube) return loadLevels(d,at,s,rect);
+        if (!(flags & DDSCAPS2_CUBEMAP_ALLFACES)) flags=DDSCAPS2_CUBEMAP_ALLFACES;
+        for (auto a=d->top();a;a=a->side) for (auto b=s->top();b;b=b->side) {
+            if (a->sideNumber()!=b->sideNumber() || !(a->more.dwCaps2 & flags & DDSCAPS2_CUBEMAP_ALLFACES)) continue;
+            const HRESULT hr=loadLevels(a,at,b,rect);
+            if (FAILED(hr)) return hr;
+        }
+        return D3D_OK;
+    }
+    HRESULT loadLevels(Surface *d,const POINT *at,Surface *s,const RECT *rect) {
         RECT r=rect ? *rect : s->bounds();
         POINT p=at ? *at : POINT{};
         // The larger levels of the source are skipped until both match.
@@ -1075,6 +1111,47 @@ void Surface::leaveDirect3D() {
     texture->Release();
 }
 
+// Opens blocks of four by four pixels into a picture with alpha.
+HRESULT Surface::unpacked(Surface **out) {
+    DDSURFACEDESC d{};
+    d.dwSize=sizeof d;
+    d.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_PIXELFORMAT;
+    d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;
+    d.dwWidth=desc.dwWidth;
+    d.dwHeight=desc.dwHeight;
+    d.ddpfPixelFormat=colorFormat(32,0xff000000,0xff0000,0xff00,0xff);
+    IDirectDrawSurface *made=nullptr;
+    const HRESULT hr=draw->CreateSurface(&d,&made,nullptr);
+    if (FAILED(hr)) return hr;
+    *out=static_cast<Surface *>(made);
+    const bool first=pixels->block==8, steps=pixels->special==MAKEFOURCC('D','X','T','4') || pixels->special==MAKEFOURCC('D','X','T','5');
+    for (DWORD y=0;y<desc.dwHeight;y+=4) for (DWORD x=0;x<desc.dwWidth;x+=4) {
+        const BYTE *in=pixel<BYTE>(x/4*pixels->block,y/4), *colors=in+pixels->block-8;
+        const DWORD a=colors[0]|colors[1]<<8, b=colors[2]|colors[3]<<8;
+        DWORD c[4]={unpack<true>(a),unpack<true>(b),0,0}, alpha[8]={in[0],in[1]};
+        const bool four=!first || a>b;
+        for (int shift=0;shift<24;shift+=8) {
+            const DWORD p=c[0]>>shift&255, q=c[1]>>shift&255;
+            c[2]|=(four ? (2*p+q)/3 : (p+q)/2)<<shift;
+            if (four) c[3]|=(p+2*q)/3<<shift;
+        }
+        for (int i=0;i<4;i++) if (four || i<3) c[i]|=0xff000000;
+        const DWORD more=alpha[0]>alpha[1] ? 7 : 5;
+        for (DWORD i=1;i<more;i++) alpha[i+1]=((more-i)*alpha[0]+i*alpha[1])/more;
+        if (more==5) { alpha[6]=0; alpha[7]=255; }
+        uint64_t list=0;
+        memcpy(&list,in,8);
+        for (DWORD n=0;n<16;n++) {
+            if (x+n%4>=desc.dwWidth || y+n/4>=desc.dwHeight) continue;
+            DWORD to=c[colors[4+n/4]>>n%4*2&3];
+            if (!first) to=(to & 0xffffff)|DWORD(steps ? alpha[list>>(16+n*3)&7] : (list>>n*4&15)*17)<<24;
+            *(*out)->pixel<DWORD>(x+n%4,y+n/4)=to;
+        }
+    }
+    (*out)->dirtyAll();
+    return DD_OK;
+}
+
 // Surfaces with a part in Direct3D. Below they are plain ones.
 HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d,IDirectDrawSurface **out,IUnknown *outer) {
     const DDSCAPS2 more=further;
@@ -1092,7 +1169,9 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d,IDirectDrawSurface **out,IUn
     if (texture && depth) return DDERR_INVALIDCAPS;
     if ((caps & DDSCAPS_MIPMAP) && !texture) return DDERR_INVALIDCAPS;
     if (managed && (!texture || (caps & (DDSCAPS_VIDEOMEMORY|DDSCAPS_SYSTEMMEMORY)))) return DDERR_INVALIDCAPS;
-    if (more.dwCaps2 & DDSCAPS2_CUBEMAP) REJECT("cube textures of early Direct3D",more.dwCaps2);
+    const bool cube=more.dwCaps2 & DDSCAPS2_CUBEMAP;
+    if (cube && (!texture || !(caps & DDSCAPS_COMPLEX) || !(more.dwCaps2 & DDSCAPS2_CUBEMAP_ALLFACES))) return DDERR_INVALIDCAPS;
+    if (cube && d->dwWidth!=d->dwHeight) return DDERR_INVALIDPARAMS;
     DDSURFACEDESC plain=*d;
     plain.ddsCaps.dwCaps&=~ours;
     DWORD levels=1;
@@ -1115,39 +1194,51 @@ HRESULT WINAPI Draw::CreateSurface(DDSURFACEDESC *d,IDirectDrawSurface **out,IUn
     }
     // On a card, what Direct3D draws with lies in video memory unless the program says otherwise.
     if (!managed && !(caps & (DDSCAPS_SYSTEMMEMORY|DDSCAPS_VIDEOMEMORY|DDSCAPS_PRIMARYSURFACE)) && !(d->dwFlags & DDSD_LPSURFACE)) plain.ddsCaps.dwCaps|=DDSCAPS_VIDEOMEMORY;
-    Surface *first=nullptr, *last=nullptr;
-    for (DWORD i=0;i<levels;i++) {
-        IDirectDrawSurface *made=nullptr;
-        const HRESULT hr=createPlain(&plain,&made,outer);
-        if (FAILED(hr)) {
-            if (first) first->Release();
-            return hr;
-        }
-        auto s=static_cast<Surface *>(made);
-        s->more=more;
-        for (auto member=s;member;member=member->next==s ? nullptr : member->next) {
-            member->desc.ddsCaps.dwCaps|=caps & ours;
-            if (texture || depth) member->desc.ddsCaps.dwCaps&=~DDSCAPS_OFFSCREENPLAIN;
-        }
-        if (depth) s->desc.ddpfPixelFormat=format;
-        if (texture && (caps & DDSCAPS_MIPMAP)) {
-            s->desc.dwFlags|=DDSD_MIPMAPCOUNT;
-            s->desc.dwMipMapCount=levels-i;
-            s->desc.ddsCaps.dwCaps|=caps & DDSCAPS_COMPLEX;
-        }
-        if (!first) first=s;
-        if (levels>1) {
-            s->root=first;
-            s->next=first;
-            if (last) {
-                s->refs=0;
-                s->more.dwCaps2|=DDSCAPS2_MIPMAPSUBLEVEL;
-                last->next=last->smaller=s;
+    Surface *first=nullptr, *last=nullptr, *lastSide=nullptr;
+    for (DWORD bit=DDSCAPS2_CUBEMAP_POSITIVEX,n=0;n<(cube ? 6 : 1);n++,bit<<=1) {
+        if (cube && !(more.dwCaps2 & bit)) continue;
+        plain.dwWidth=d->dwWidth;
+        plain.dwHeight=d->dwHeight;
+        for (DWORD i=0;i<levels;i++) {
+            IDirectDrawSurface *made=nullptr;
+            const HRESULT hr=createPlain(&plain,&made,outer);
+            if (FAILED(hr)) {
+                if (first) first->Release();
+                return hr;
             }
+            auto s=static_cast<Surface *>(made);
+            s->more=more;
+            if (cube) s->more.dwCaps2=(more.dwCaps2 & ~DWORD(DDSCAPS2_CUBEMAP_ALLFACES))|bit;
+            for (auto member=s;member;member=member->next==s ? nullptr : member->next) {
+                member->desc.ddsCaps.dwCaps|=caps & ours;
+                if (texture || depth) member->desc.ddsCaps.dwCaps&=~DDSCAPS_OFFSCREENPLAIN;
+            }
+            if (depth) s->desc.ddpfPixelFormat=format;
+            if (texture && (caps & DDSCAPS_MIPMAP)) {
+                s->desc.dwFlags|=DDSD_MIPMAPCOUNT;
+                s->desc.dwMipMapCount=levels-i;
+            }
+            if (texture && ((caps & DDSCAPS_MIPMAP) || cube)) s->desc.ddsCaps.dwCaps|=caps & DDSCAPS_COMPLEX;
+            if (!first) first=s;
+            if (levels>1 || cube) {
+                s->root=first;
+                s->next=first;
+                if (last) {
+                    s->refs=0;
+                    last->next=s;
+                }
+                if (i) {
+                    s->more.dwCaps2|=DDSCAPS2_MIPMAPSUBLEVEL;
+                    last->smaller=s;
+                } else {
+                    if (lastSide) lastSide->side=s;
+                    lastSide=s;
+                }
+            }
+            last=s;
+            plain.dwWidth=std::max(plain.dwWidth/2,1ul);
+            plain.dwHeight=std::max(plain.dwHeight/2,1ul);
         }
-        last=s;
-        plain.dwWidth=std::max(plain.dwWidth/2,1ul);
-        plain.dwHeight=std::max(plain.dwHeight/2,1ul);
     }
     *out=first;
     return DD_OK;

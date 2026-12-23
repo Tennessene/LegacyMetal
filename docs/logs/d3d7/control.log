@@ -1,4 +1,4 @@
-Direct3D 7 probe on CrossOver's own ddraw.dll, December 23, 2026. Lines with differs are not failures.
+Direct3D 7 probe on CrossOver's own ddraw.dll, December 23, 2026, x64
 device RGB Emulation, WINE Direct3D7 RGB Software Emulation using WineD3D, caps 00002ff1 lights 8 stages 8
 device Direct3D HAL, WINE Direct3D7 Hardware acceleration using WineD3D, caps 0008aff1 lights 8 stages 8
 device Wine D3D7 T&L HAL, WINE Direct3D7 Hardware Transform and Lighting acceleration using WineD3D, caps 0009aff1 lights 8 stages 8
@@ -15,6 +15,35 @@ PASS 2D and 3D on one surface
 spheres 0 2 2002 1f 8008
 vertex 16 12 0.5 0.5
 PASS matrices, light, fog, spheres and vertices worked out in advance
+PASS fog by table and by vertex
+PASS clip planes
+PASS stencil
+texture format flags 00040 code none bits 16 masks 00007c00 000003e0 0000001f 00000000
+texture format flags 00041 code none bits 16 masks 00007c00 000003e0 0000001f 00008000
+texture format flags 00041 code none bits 16 masks 00000f00 000000f0 0000000f 0000f000
+texture format flags 00040 code none bits 16 masks 0000f800 000007e0 0000001f 00000000
+texture format flags 00040 code none bits 32 masks 00ff0000 0000ff00 000000ff 00000000
+texture format flags 00041 code none bits 32 masks 00ff0000 0000ff00 000000ff ff000000
+texture format flags 00004 code DXT1 bits  0 masks 00000000 00000000 00000000 00000000
+texture format flags 00004 code DXT2 bits  0 masks 00000000 00000000 00000000 00000000
+texture format flags 00004 code DXT3 bits  0 masks 00000000 00000000 00000000 00000000
+texture format flags 00004 code DXT4 bits  0 masks 00000000 00000000 00000000 00000000
+texture format flags 00004 code DXT5 bits  0 masks 00000000 00000000 00000000 00000000
+texture format flags 80000 code none bits 16 masks 000000ff 0000ff00 00000000 00000000
+texture format flags c0000 code none bits 16 masks 0000001f 000003e0 0000fc00 00000000
+texture format flags c0000 code none bits 32 masks 000000ff 0000ff00 00ff0000 00000000
+differs L8 is not offered
+differs A8L8 is not offered
+differs A8 is not offered
+PASS gray and alpha textures
+unpacking DXT1 gives 00000000 ff0000 00ff00
+unpacking DXT2 gives 00000000 ff0000 00ff00
+unpacking DXT3 gives 00000000 ff0000 00ff00
+unpacking DXT4 gives 00000000 ff0000 00ff00
+unpacking DXT5 gives 00000000 ff0000 00ff00
+PASS compressed textures
+PASS bump maps
+PASS cube textures
 PASS drawn textures and two devices
 PASS thirty pictures in a window
 PASS probe

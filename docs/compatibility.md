@@ -597,11 +597,14 @@ ddraw.dll holds the project's Direct3D core now and adds Direct3D 7 on top, with
 - The window of a fullscreen game covers the desktop here, whatever mode it chose. A game that takes its size from the window gets views and positions scaled to its picture, which then fills the window.
 - Differences from CrossOver's own: a texture in use counts one more reference, TEXTUREPERSPECTIVE starts switched on as documented, and textures with a palette show their colors, which CrossOver's own did not in this test.
 - DirectDraw reports 3D now. The older versions are in the [next section](#direct3d-1-to-3-the-first-part).
-- Not built: cube textures, compressed, gray and bump textures, and calls from several threads at once. The first is logged when a program asks for it. Not checked are user clip planes, fog by table, stencil, Load and spheres with other matrices.
+- Also checked since the evening of December 23 are fog by table and by vertex, clip planes, stencil, compressed textures DXT1 to DXT5, bump maps in three formats, and cube textures with levels, by loading and by drawing on one side. CrossOver's own gives the same results in all of these. Gray and alpha textures in three formats work too, but CrossOver's own does not offer them, so only the documentation stands behind them.
+- Copying a compressed picture to a plain one unpacks it, as on CrossOver's own. Not built are packing a plain picture, and stretching, filling or mirroring compressed ones. These are logged when a program asks for them.
+- The formats that came with DirectX 6 are left out of the lists for Direct3D 1 and 2, whose programs do not expect them. CrossOver's own does the same.
+- Not built: calls from several threads at once. Not checked are spheres with other matrices.
 
 ## Direct3D 1 to 3, the first part
 
-The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their probe passes hidden and visible on CrossOver, stock Wine 11.23 and Schnitzel's engine, on x86 and x64. The [Tomb Raider II demo](#tomb-raider-ii-demo) uses Direct3D 2 and the [Monster Truck Madness trial](#monster-truck-madness-trial) uses execute buffers.
+The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their probe passes hidden and visible on [CrossOver](logs/d3dold/crossover.log), [stock Wine 11.23](logs/d3dold/stock.log) and [Schnitzel's engine](logs/d3dold/schnitzel.log), on x86 and x64. The [Tomb Raider II demo](#tomb-raider-ii-demo) uses Direct3D 2 and the [Monster Truck Madness trial](#monster-truck-madness-trial) uses execute buffers.
 
 - Checked are discovery, viewports of both kinds, materials, lights, texture handles, matrices by number, execute buffers with every kind of vertex, branches and status, single vertices, the old ways to mix a texture in, color keys, loading textures, stages, vertex buffers and TransformVertices.
 - CrossOver's own ddraw.dll agrees in most shared checks. It leaves out BeginIndexed, does not work out the clip status of an execute buffer, and does not use a matrix that was multiplied inside one. For these only the documentation as remembered stands behind our behavior.
