@@ -1,0 +1,23 @@
+The same place on LegacyMetal (A) and CrossOver's own Direct3D 8 (B), December 22, 2026, 1024x768. Average color of 255, average difference, pixels that differ by more than 16 of 255.
+CrossOver's colors are read as sRGB here, since it hands them to the display unchanged. The weapon, water and the player move between two pictures.
+
+DM-Antalus, start, without that conversion
+mean A ["75.33", "66.62", "51.67"] B ["76.72", "66.19", "49.26"] avg diff 3.10 over 16: 3.41% equal: 8.8%
+DM-Antalus, start
+mean A ["75.33", "66.62", "51.67"] B ["75.20", "66.57", "51.66"] avg diff 1.82 over 16: 2.92% equal: 47.5%
+DM-Antalus, looking down
+mean A ["99.14", "86.67", "63.98"] B ["99.13", "86.67", "63.94"] avg diff 0.55 over 16: 0.74% equal: 67.5%
+LegacyMetal against itself seven seconds later
+mean A ["99.14", "86.67", "63.98"] B ["99.20", "86.74", "63.97"] avg diff 0.34 over 16: 0.46% equal: 91.3%
+CTF-Citadel, looking down
+mean A ["46.81", "31.42", "27.09"] B ["46.84", "31.49", "27.21"] avg diff 1.02 over 16: 1.60% equal: 49.9%
+CTF-Citadel, player from behind with shadow
+mean A ["48.85", "31.48", "26.25"] B ["48.96", "31.61", "26.39"] avg diff 0.69 over 16: 0.85% equal: 50.9%
+
+Kinds of draw with a depth bias of 5 steps on LegacyMetal, four in DM-Antalus and two in CTF-Citadel. By time and blending the fourth and fifth are most likely the glow of a shot on the floor and the last one the shadow of the player.
+trace 2.23 count=3411 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=0 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 3.02 count=3411 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000400 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 3.20 count=2158 first=2391 base=155 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 20.26 count=6 first=4089 base=800 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 24.63 count=2 first=1662 base=1650 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 30.04 count=4 first=14499 base=578 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3

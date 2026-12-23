@@ -1,0 +1,136 @@
+Unreal Tournament 2003 demo 2206 on LegacyMetal's d3d8.dll, CrossOver, December 22, 2026. First start, menu, 1024x768 window. From the game's own log:
+Init: Version: 2206 (121.29)
+Log: Bound to D3DDrv.dll
+Init: Direct3D adapters detected:
+Log: 	nvd3dum.dll/NVIDIA GeForce 8800 GTX
+Init: D3D Driver: MaxTextureBlendStages=8
+Init: D3D Driver: MaxSimultaneousTextures=8
+Init: D3D Driver: MaxActiveLights=8
+Init: D3D Driver: MaxPrimitiveCount=1048575
+Init: D3D Driver: MaxVertexIndex=16777215
+Init: D3D Driver: MaxStreams=16
+Init: D3D Driver: MaxStreamStride=508
+Init: D3D Driver: MaxVertexShaderConst=256
+Init: D3D Driver: VertexShaderVersion=1.1
+Init: D3D Driver: PixelShaderVersion=1.4
+Init: D3D Driver: WARNING : no AGP support detected
+Init: D3D Driver: Using w- pixel fog
+Init: D3D Driver: Supports trilinear
+Init: D3D Driver: Supports BLENDDIFFUSEALPHA
+Init: D3D Driver: Supports LOD biasing
+Init: D3D Driver: Supports Z biasing
+Init: D3D Driver: Supports D3DTOP_ADDSIGNED2X
+Init: D3D Driver: Supports D3DTOP_BUMPENVMAP
+Init: D3D Driver: Supports D3DTOP_BUMPENVMAPLUMINANCE
+Init: D3D Driver: Supports D3DTOP_DOTPRODUCT3
+Init: D3D Driver: Supports D3DTOP_MODULATEALPHA_ADDCOLOR
+Init: D3D Driver: Supports D3DTOP_MODULATECOLOR_ADDALPHA
+Init: Unreal Engine Direct3D support - internal version: SB3
+Init: D3D Device: szDriver=nvd3dum.dll
+Init: D3D Device: szDescription=NVIDIA GeForce 8800 GTX
+Init: D3D Device: wProduct=9
+Init: D3D Device: wVersion=18
+Init: D3D Device: wSubVersion=13
+Init: D3D Device: wBuild=4052
+Init: D3D Device: dwVendorId=4318
+Init: D3D Device: dwDeviceId=401
+Init: D3D Device: dwSubSysId=0
+Init: D3D Device: dwRevision=0
+Init: D3D Detected: NVidia video card
+Init: D3D Device: using cubemaps [with mipmaps]
+Log: xD3DHelper::Init (QuadEmulation)
+Init: D3D Driver: CreateDevice: will use hardware transform and lighting.
+Init: D3D Driver: CreateDevice: will use hardware vertex processing
+
+LEGACYMETAL_TRACE=1, each kind of draw once. Nothing was refused.
+trace 0.00 count=4 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=0 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.01 count=38 first=54 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=0 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 0.01 count=534 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.31 count=2 first=640 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=0 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.32 count=16 first=1344 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3
+trace 0.32 count=80 first=1392 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures
+trace 0.34 count=534 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:5
+trace 0.35 count=240 first=1632 base=485 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.35 count=2200 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:5
+trace 0.35 count=5966 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.35 count=2 first=1287 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.36 count=16 first=2352 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 8.63 count=704 first=0 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:5
+trace 8.64 count=1060 first=2112 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000e00 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 11.77 count=2 first=2560 base=0 viewport=0,0,1024x768,0-1 kind=6 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:2,4,1,2,4,1 mask=f cull=1 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 12.39 count=6 first=0 base=2595 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=104 stencil=0 blend=1:5,2,1,5,2,1 mask=f cull=1 alpha=5/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 12.93 count=4 first=3360 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 12.93 count=42 first=3414 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures
+trace 20.24 count=2 first=2202 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 20.25 count=2 first=2208 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=108 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 20.25 count=2 first=2214 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 20.25 count=112 first=2220 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 20.25 count=18 first=2616 base=0 viewport=0,0,1024x768,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=1024x768/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+
+Fullscreen, 800x600, twelve bots in DM-Antalus
+trace 0.00 count=13324 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.00 count=33 first=17910 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=0 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 0.00 count=16 first=18417 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=0 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 0.03 count=2004 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000e00 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 2.19 count=3411 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=0 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 3.00 count=4 first=3556 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=0 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 3.02 count=13324 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=239 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 3.02 count=1210 first=816 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 3.02 count=2 first=4446 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 3.02 count=2004 first=4452 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=239 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 3.02 count=86 first=10464 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 3.02 count=1762 first=12546 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 3.03 count=1801 first=0 base=0 viewport=0,0,128x128,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=128x128/21 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures
+trace 3.03 count=2 first=3568 base=0 viewport=0,0,128x128,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=128x128/21 depth=1 z=108 stencil=0 blend=1:5,2,1,5,2,1 mask=f cull=1 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 3.04 count=33 first=17910 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:5
+trace 3.04 count=25 first=18342 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 3.04 count=16 first=18417 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3
+trace 3.05 count=101 first=20709 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 3.05 count=88 first=21048 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=2 alpha=5/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 3.06 count=1682 first=21840 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=2 alpha=5/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:5 1:3 2:3 4:3
+trace 3.06 count=144 first=27150 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:2,6,1,2,6,1 mask=f cull=1 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 1:5 2:3 3:3 4:3
+trace 3.66 count=208 first=27582 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:5,2,1,5,2,1 mask=f cull=1 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:5 1:3 2:5
+trace 3.70 count=3411 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000400 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 3.71 count=136 first=10233 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 3.71 count=126 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=1 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:5
+trace 3.71 count=214 first=21939 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 3.72 count=110 first=36417 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 3.77 count=56 first=6984 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:5
+trace 3.95 count=176 first=16758 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,4,1,2,4,1 mask=f cull=1 alpha=0/0 fog=8128e00 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.00 count=28 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/57 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.00 count=4 first=3556 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=0 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=8000400 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.20 count=9818 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=239 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 4.20 count=286 first=30270 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 4.21 count=2 first=31128 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 4.21 count=1486 first=31134 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=239 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 4.21 count=86 first=35592 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:3
+trace 4.21 count=900 first=37242 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 4.21 count=1801 first=0 base=0 viewport=0,0,128x128,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=128x128/21 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures
+trace 4.21 count=33 first=78 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:5
+trace 4.22 count=10 first=510 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3
+trace 4.22 count=290 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.22 count=206 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000e78 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.23 count=56 first=672 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 4.24 count=178 first=2646 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.24 count=2842 first=1707 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3
+trace 4.24 count=126 first=10233 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.25 count=1682 first=14307 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=2 alpha=5/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:5 1:3 2:3 4:3
+trace 4.26 count=144 first=24819 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:2,6,1,2,6,1 mask=f cull=1 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 1:5 2:3 3:3 4:3
+trace 4.26 count=208 first=25251 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:5,2,1,5,2,1 mask=f cull=1 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:5 1:3 2:5
+trace 4.26 count=56 first=25875 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:5
+trace 4.26 count=88 first=28719 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=2 alpha=5/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.26 count=176 first=28983 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,4,1,2,4,1 mask=f cull=1 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.27 count=214 first=30195 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.27 count=780 first=35049 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=1 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:3 3:5
+trace 4.28 count=28 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/57 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.91 count=48 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=1 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 4.99 count=2 first=8778 base=1013 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,2,1,2,2,1 mask=f cull=1 alpha=5/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 5.25 count=2 first=0 base=1362 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,4,1,2,4,1 mask=f cull=1 alpha=5/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 5.56 count=2 first=0 base=1367 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:2,4,1,2,4,1 mask=f cull=1 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 5.77 count=512 first=21579 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 5.89 count=84 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,2,1,5,2,1 mask=f cull=1 alpha=0/0 fog=8128e78 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 5.92 count=48 first=0 base=1362 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,2,1,5,2,1 mask=f cull=1 alpha=5/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 6.19 count=205 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=2 alpha=0/0 fog=8000478 bias=-7.62939e-05,0 fvf=0 visible=1 textures 0:3 1:3 2:5
+trace 17.96 count=60 first=0 base=1008 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:5,2,1,5,2,1 mask=f cull=1 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3
+trace 24.17 count=206 first=0 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=2 alpha=0/0 fog=8000e78 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3
+trace 28.12 count=120 first=360 base=0 viewport=0,0,800x600,0-1 kind=4 indexed=2 inline=0 vs=0 ps=0 target=800x600/22 depth=1 z=104 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=1 alpha=0/0 fog=8000478 bias=-0,0 fvf=0 visible=1 textures 0:3 1:3 2:5

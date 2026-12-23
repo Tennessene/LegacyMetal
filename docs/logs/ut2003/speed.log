@@ -1,0 +1,9 @@
+The demo's own benchmark, camera flight through DM-Antalus, default settings, 1024x768 window, no sound, AC power, low power mode off, December 22, 2026. Lowest / average / highest frames per second.
+
+LegacyMetal, 77 s of game time: 12.692622 / 62.157421 / 935.800781 fps -- Score = 62.164059 rand[892]
+LegacyMetal, 35 s, run 1: 12.428650 / 54.748413 / 554.260254 fps -- Score = 54.778027 rand[28504]
+CrossOver's own, 35 s, run 1: 12.897433 / 43.655731 / 348.952881 fps -- Score = 43.668724 rand[28504]
+LegacyMetal, 35 s, run 2: 12.362575 / 61.218727 / 709.944031 fps -- Score = 61.260395 rand[28504]
+CrossOver's own, 35 s, run 2: 9.184670 / 43.149357 / 278.666351 fps -- Score = 43.238991 rand[28504]
+
+CrossOver's own did not finish the 77 s flight before the script ended it after 55 seconds.

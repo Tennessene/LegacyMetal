@@ -1,3 +1,11 @@
+# Session 66
+
+- Direct3D 8 has its first game. The [demo of Unreal Tournament 2003](compatibility.md#unreal-tournament-2003-demo) started at the first try on CrossOver, in a window and in fullscreen. It looks like CrossOver's own Direct3D 8 and is faster in its own benchmark, 55 and 61 frames per second against 44 and 43.
+- Shadows and glows that use the old depth bias look right with LegacyMetal's larger step. No lasting mark of a shot was seen on either version, so that part stays open.
+- No code changed. The test suites were not rerun.
+- The owner's own Halo still has the build from before session 65.
+- Next for Stage 3: the demo and the visible suite on stock Wine and Schnitzel's engine, losing the foreground in the demo, its highest settings and its other maps. Dashed lines are still not built.
+
 # Session 65
 
 - Checked [what was only written before](compatibility.md#direct3d-8-the-first-part) in Direct3D 8, from cube textures to several threads. It passes hidden on the three engines and visibly on CrossOver, on x86 and x64. The visible run also loses and regains a fullscreen device. The visible runs on stock Wine and Schnitzel's engine are missing.

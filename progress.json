@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 65 checked the rest of Direct3D 8, hidden on the three engines and visibly on CrossOver, fixed the faults that this showed and put d3d8.dll into the component folder. Halo and TrackMania look right on the new build. Direct3D 8 still needs a game.",
+  "session": "Session 66 ran the first Direct3D 8 game, the demo of Unreal Tournament 2003, on CrossOver. It needed no change, looks like CrossOver's own Direct3D 8 and is faster in its benchmark. The other two engines, its other maps and its highest settings are still untested.",
   "tests": {
     "native": {
       "status": "pass",
@@ -1105,7 +1105,8 @@
         },
         {
           "name": "Run a D3D8 game",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/ut2003/pictures.log"
         },
         {
           "name": "Stock Wine exit tests",

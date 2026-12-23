@@ -576,13 +576,27 @@ d3d8.dll holds the project's Direct3D core and adds the older interface on top. 
 - CrossOver's own d3d8.dll agrees where it can. It has no patches and no palettes there, and copying a back buffer with several samples gives black. For these only the documented formulas stand behind the expected values.
 - Comparing all starting states, capabilities and format answers with CrossOver's own found these faults, now fixed. The order of curved patches could not be set. State blocks left out the depth bias, and recording changed it at once. PATCHSEGMENTS and ZVISIBLE started with wrong values. A depth buffer smaller than its target and a view outside of it were accepted. Drawing in a window was not reported as possible.
 - Pictures in memory can have formats that the card does not know, such as R8G8B8 and YUY2. The same formats work in Direct3D 9 for memory surfaces.
-- One step of the old depth bias is one part in 65536 here. [CrossOver's own takes about one part in 16 million](logs/d3d8/answers.log). The difference is deliberate. DXVK uses nearly the same step as LegacyMetal, and d3d8to9 one of about a millionth for deep buffers. No game has shown yet which one is best.
+- One step of the old depth bias is one part in 65536 here. [CrossOver's own takes about one part in 16 million](logs/d3d8/answers.log). The difference is deliberate. DXVK uses nearly the same step as LegacyMetal, and d3d8to9 one of about a millionth for deep buffers. The first game draws shadows and glows with it, and they [look the same on both](#unreal-tournament-2003-demo).
 - Layouts can ask a patch for its normal and coordinates.
 - `make component` includes d3d8.dll. The hidden probe [passes from that folder](logs/d3d8/builtin.log) on Schnitzel's engine, with the hidden Metal side in place of the usual one. Run by hand, not part of a make target.
 - Not built: dashed lines, which are logged and not reported as possible, and GetInfo, which answers that there is nothing.
 - The [visible run](logs/d3d8/visible.log) passes on CrossOver, on x86 and x64, with fullscreen and a lost device. Visible runs on the other two engines are missing.
-- No game yet.
+- The first game is the [demo of Unreal Tournament 2003](#unreal-tournament-2003-demo).
 - The probe found a fault in Direct3D 9. A new device with its own depth buffer started with the depth test off, and only a Reset turned it on. Halo and TrackMania set it themselves. It is fixed and checked in both probes.
+
+## Unreal Tournament 2003 demo
+
+The first Direct3D 8 game. Version 2206 [started on LegacyMetal](logs/ut2003/start.log) on CrossOver at the first try on December 22, 2026. No change to LegacyMetal was needed.
+
+- It runs in a throwaway bottle without network. Its renderer imports Direct3DCreate8 from d3d8.dll. The project's d3d8.dll lies beside the program.
+- Checked are the menu, a camera flight, playing and firing in DM-Antalus and CTF-Citadel in a window of 1024x768, and a match of twelve bots in fullscreen at 800x600. LegacyMetal logged nothing as unsupported.
+- It uses the old pipeline for vertices, and both the old one and shaders for pixels, with up to four textures at once.
+- Two maps were compared with CrossOver's own Direct3D 8 [from the same spot](logs/ut2003/pictures.log). After the known difference in color handling, 0.7 to 2.9 percent of the pixels differ by more than 16 of 255. In the difference pictures that were looked at, these are the swaying weapon, the breathing player, water and an icon of the display that changes.
+- The old depth bias is used with 5 steps for the player's shadow and the glow of a shot on the floor. Both look the same as on CrossOver, whose steps are much smaller. Here the larger step did no harm. No lasting mark of a shot was seen on either, so marks on walls are still open.
+- Speed: in the demo's own benchmark LegacyMetal [averages 55 and 61 frames per second](logs/ut2003/speed.log) and CrossOver's own Direct3D 8 averages 44 and 43, over the same frames.
+- The demo is from [archive.org](https://archive.org/details/unreal-tournament-2003-windows-demo-v-2206), SHA-1 of the archive 6d0b03f460ba6e95f394f76e1e07301473d9d349. The owner accepted its license, which forbids taking the program apart or changing it.
+- The files were unpacked and copied without running the installer.
+- Not checked yet are the other maps, the highest settings, sound, losing the foreground, long play and the other two engines. DM-Asbestos was still loading when its run ended.
 
 ## Halo: Combat Evolved
 
