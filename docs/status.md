@@ -3,7 +3,6 @@
 - The hidden suites that session 70 left out passed with its code: Direct3D 8 and 9 on the three engines, and Direct3D 7 on Schnitzel's engine. With session 70's runs, every hidden suite of DirectDraw and Direct3D 1 to 3, 7, 8 and 9 has passed on the three engines.
 - Nine visible suites passed as well: Direct3D 1 to 3 and Direct3D 7 on the three engines, and DirectDraw, Direct3D 8 and Direct3D 9 on CrossOver.
 - [Chicken Tournament](compatibility.md#chicken-tournament) starts with this code in a window and in fullscreen, and was watched up to the first seconds of play. It loads more slowly than before, and so did the one run on CrossOver's own ddraw.dll.
-- Not run with this code: the visible suites of DirectDraw, Direct3D 8 and 9 on stock Wine and Schnitzel's engine, the activation suites, Halo, TrackMania and the Unreal Tournament 2003 demo.
 - Early Direct3D is merged into main.
 - The [Tomb Raider II demo](compatibility.md#tomb-raider-ii-demo) runs on Direct3D 2 without any change to LegacyMetal, in a window and in fullscreen on CrossOver, and looks like CrossOver's own. It uses no execute buffers.
 - The owner's own Halo still has the build from before session 65.
@@ -20,7 +19,9 @@
 - The last code passed `make test hosts test-ddraw`, all fifteen hidden suites, the visible ones of DirectDraw and of Direct3D 1 to 3 and 7 on the three engines, and those of Direct3D 8 and 9 on CrossOver. The three games run on all three engines. Not rerun were the activation suites, the visible suites of Direct3D 8 and 9 on the other two engines, Halo, TrackMania and the Unreal Tournament 2003 demo.
 - Twice the first key for Tomb Raider II was lost on stock Wine, each time in the first start after a pause. Later starts were fine.
 - Left in Stage 4: a depth picture behind a viewport, raster operations while drawing, and packing compressed textures.
-- Next, Halo, TrackMania and Unreal Tournament 2003 on this build, then Stage 5, Glide, which needs a game. Its download needs the owner's approval.
+- Stage 5 is prepared, not begun. The [Glide plan](glide.md) lists what to build, and the Unreal Tournament demo of 1999 is downloaded as its game. It has not been set up or started. Its installer names a license file that the download does not hold. The owner knows and agreed to run the demo unchanged.
+- The owner allows dgVoodoo2 as a reference for the whole project. It is not downloaded.
+- Next, glide2x.dll and its probe. After Glide, one check of Halo, TrackMania and Unreal Tournament 2003 for everything that changed in the core since session 65 to 68, as the owner decided.
 
 # Session 70, stopped midway
 

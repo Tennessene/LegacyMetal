@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 71 merged early Direct3D into main and finished most of it: three games on CrossOver, stock Wine and Schnitzel's engine, all texture types, the rare functions, several threads, and pictures that go to the display without a detour through memory.",
+  "session": "Session 71 merged early Direct3D into main and finished most of it, with three games on CrossOver, stock Wine and Schnitzel's engine. Its pictures go to the display without a detour through memory. Glide is planned in docs/glide.md and not begun.",
   "tests": {
     "native": {
       "status": "pass",
