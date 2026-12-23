@@ -2,9 +2,8 @@
 
 // Start and end
 API(uint32_t) grSstWinOpen(uint32_t window,int resolution,int,int colors,int origin,int buffers,int) {
-    if ((resolution<0 || resolution>=int(std::size(resolutions))) && resolution!=255) return 0;
-    const bool named=resolution!=255;
-    if (!glide.open(reinterpret_cast<HWND>(uintptr_t(window)),named ? resolutions[resolution][0] : 0,named ? resolutions[resolution][1] : 0,colors&3,origin,buffers)) return 0;
+    if (resolution<0 || resolution>=int(std::size(resolutions))) return 0; // Also without a size, which only later cards had
+    if (!glide.open(reinterpret_cast<HWND>(uintptr_t(window)),resolutions[resolution][0],resolutions[resolution][1],colors&3,origin,buffers)) return 0;
     // Each unit has numbers of its own here, see vertex().
     glide.change([](State &s) { s.hints=W_DIFF_TMU0|ST_DIFF_TMU1|W_DIFF_TMU1; });
     layout={};

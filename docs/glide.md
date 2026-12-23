@@ -1,6 +1,6 @@
 # Glide plan
 
-Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-as-built) and runs its first game. [Glide 3](#glide-3-as-built) is built and passes its probe, but no game has used it. The early glide.dll is not begun.
+Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-as-built) and runs its first game. [Glide 3](#glide-3-as-built) is built and runs its first game on CrossOver. The early glide.dll is not begun.
 
 ## Glide 2, as built
 
@@ -25,6 +25,8 @@ Dithering does nothing, since pictures have 8 bits for each color. A program see
 - Levels and shapes are powers of two there, both units share their tables, textures can be mirrored, and vertices can come before the division by w.
 - A part that a layout leaves out gets white, w 1, or the coordinates of the unit before. The header does not say what the cards did.
 - Not built, besides what Glide 2 misses: fog by a coordinate of its own, palettes with alpha and other extensions. grGetString names no extension, so programs should not ask for them.
+- A start without a size (GR_RESOLUTION_NONE) fails, as on a Voodoo2. Slave Zero found a mode of size 0 before.
+- With LEGACYMETAL_TRACE=1 every new way to color pixels is written to the log, for both versions.
 - The sizes of memory, revisions and limits are those of a Voodoo2. A game that wants a Voodoo3 or larger textures may not like that.
 
 ## The first game

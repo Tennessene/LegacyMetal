@@ -630,7 +630,18 @@ Session 72, December 23, 2026, in the same logs as Glide 2.
 
 - The probe passes hidden and visible on the three engines. It covers the answers to questions, vertex layouts, all nine kinds of vertex arrays with culling, clip coordinates with viewport and depth range, two texture chips with coordinates and w of their own, mirroring, tables, shapes, levels, levels spread over texture memory, fog, the frame buffer, swaps, saved states and a second start.
 - The units, texture formats and depth are the code of Glide 2, whose probe has every combination. They were not repeated.
-- No game has used it yet. The [Glide page](glide.md#glide-3-as-built) lists what is missing.
+- [Slave Zero](#slave-zero-demo) is its first game. The [Glide page](glide.md#glide-3-as-built) lists what is missing.
+
+## Slave Zero demo
+
+Session 72, December 23, 2026, on CrossOver only. The demo of June 1999, unpacked without its installer, its files unchanged except for settings. [Log](logs/glide/slave-zero.log).
+
+- It finds its video modes through glide3x.dll by itself and plays in fullscreen at 640 by 480: intro, menu, and a mission with walking, turning and shooting. It uses both texture chips, the W-buffer, alpha test and blending. Nothing it asks for is missing.
+- The program needs Windows 95 or 98. It switches interrupts off and on, which ends a program on every newer Windows and on Wine. The test launcher watches it as a debugger and passes over those two instructions, as the old systems did. Without that it does not start here, with any renderer. LegacyMetal itself does nothing about it.
+- Its Direct3D version crashes with CrossOver's own ddraw.dll and runs with LegacyMetal's. Shapes, textures and lights agree at the same place. Direct3D is about twice as bright there, because the game doubles the light by blending in Direct3D and not in Glide. In Glide it asks for a gamma of 1.8 instead.
+- One picture of the Direct3D version showed white parts right after the mission began and none two seconds later. This was not looked into.
+- The Direct3D version ignored its gamma setting. LegacyMetal's ddraw.dll has no gamma control, which is the likely reason.
+- Not tried: sound was on but not listened to, speed was not measured, and long play, other sizes, losing the foreground, stock Wine and Schnitzel's engine are open. The license allows one computer and copies for backup, so copies for the other engines need the owner's word.
 
 ## Unreal Tournament demo of 1999
 

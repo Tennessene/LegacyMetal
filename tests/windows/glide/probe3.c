@@ -374,6 +374,7 @@ static int run(void) {
     GetWindowRect(win,&before);
     grGlideInit();
     CHECK(!grSelectContext(1));
+    CHECK(!grSstWinOpen((DWORD)(uintptr_t)win,255,0,0,0,2,1)); // No size, which a Voodoo2 refuses
     const DWORD context=grSstWinOpen((DWORD)(uintptr_t)win,7,0,0,0,2,1);
     CHECK(context==1);
     CHECK(answers() && layouts() && kinds() && spaces() && textures() && fog() && buffers());

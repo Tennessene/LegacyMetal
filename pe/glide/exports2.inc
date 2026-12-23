@@ -12,9 +12,8 @@ API(int) grSstQueryHardware(GrHwConfiguration *out) {
     return 1;
 }
 API(int) grSstWinOpen(uint32_t window,int resolution,int,int colors,int origin,int buffers,int) {
-    if ((resolution<0 || resolution>15) && resolution!=255) return 0;
-    const bool named=resolution!=255;
-    return glide.open(reinterpret_cast<HWND>(uintptr_t(window)),named ? resolutions[resolution][0] : 0,named ? resolutions[resolution][1] : 0,colors&3,origin,buffers);
+    if (resolution<0 || resolution>15) return 0; // Also without a size, which only later cards had
+    return glide.open(reinterpret_cast<HWND>(uintptr_t(window)),resolutions[resolution][0],resolutions[resolution][1],colors&3,origin,buffers);
 }
 API(void) grSstWinClose() { glide.close(); }
 API(int) grSstControl(uint32_t) { return 1; }

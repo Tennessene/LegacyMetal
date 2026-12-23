@@ -159,8 +159,6 @@ struct Glide {
         // can stop drawing, so the picture gets a window of its own.
         if (given) given=GetAncestor(given,GA_ROOT);
         else given=GetActiveWindow();
-        RECT client;
-        if (!w && GetClientRect(given,&client)) { w=client.right; h=client.bottom; }
         window=cover(given);
         if (!window || w<=0 || h<=0 || FAILED(Direct3DCreate9Ex(D3D_SDK_VERSION,&parent))) return fail("a window");
         D3DPRESENT_PARAMETERS p{};
@@ -399,6 +397,14 @@ struct Glide {
         const auto raw=reinterpret_cast<const uint8_t *>(&k);
         auto &s=shaders[std::vector<uint8_t>(raw,raw+sizeof k)];
         if (!s) {
+            // With LEGACYMETAL_TRACE=1 every new way to color pixels is written to the log once.
+            char traced[2];
+            if (GetEnvironmentVariableA("LEGACYMETAL_TRACE",traced,2)==1 && traced[0]=='1') {
+                std::fprintf(stderr,"trace units color=%d,%d,%d,%d,%d alpha=%d,%d,%d,%d,%d",k.function,k.factor,k.local,k.other,k.invert,k.alphaFunction,k.alphaFactor,k.alphaLocal,k.alphaOther,k.alphaInvert);
+                for (int n=0;n<TMUS;n++) { auto &u=k.units[n]; std::fprintf(stderr," chip%d=%d,%d,%d,%d,%d%d%d format=%d size=%d-%d/%d",n,u.function,u.factor,u.alphaFunction,u.alphaFactor,u.invert,u.alphaInvert,u.trilinear,state.units[n].format,state.units[n].large,state.units[n].small,state.units[n].shape); }
+                std::fprintf(stderr," chroma=%d lit=%d fog=%d%d%d blend=%d,%d,%d,%d test=%d/%d depth=%d,%d,%d constant=%08x vertex=%.0f,%.0f,%.0f,%.0f\n",k.chroma,k.lit,k.fog,k.multiply,k.add,state.blend[0],state.blend[1],state.blend[2],state.blend[3],state.alphaTest,state.reference,
+                             state.depthMode,state.depthTest,state.depthMask,unsigned(state.color),waiting[0].color[0]*255,waiting[0].color[1]*255,waiting[0].color[2]*255,waiting[0].color[3]*255);
+            }
             const auto code=ShaderWriter().write(k);
             if (FAILED(device->CreatePixelShader(reinterpret_cast<const DWORD *>(code.data()),&s))) std::fprintf(stderr,"LegacyMetal Glide shader refused\n");
         }

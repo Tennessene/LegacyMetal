@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 72 built Glide 2 and Glide 3 on the Direct3D core. Both probes pass hidden and visible on CrossOver, stock Wine and Schnitzel's engine, and the Unreal Tournament demo of 1999 plays through Glide 2 on all three. No game has used Glide 3 yet, and the early glide.dll is not begun.",
+  "session": "Session 72 built Glide 2 and Glide 3 on the Direct3D core. Both probes pass on CrossOver, stock Wine and Schnitzel's engine. The Unreal Tournament demo of 1999 plays through Glide 2 on all three, and the Slave Zero demo through Glide 3 on CrossOver. The early glide.dll is not begun.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T20:09:35+00:00"
+      "recorded": "2026-12-23T20:30:20+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T20:09:35+00:00"
+      "recorded": "2026-12-23T20:30:20+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T20:09:35+00:00"
+      "recorded": "2026-12-23T20:30:20+00:00"
     },
     "control": {
       "status": "pass",
@@ -168,15 +168,15 @@
     },
     "stock-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T20:07:45+00:00"
+      "recorded": "2026-12-23T20:30:42+00:00"
     },
     "crossover-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T20:07:50+00:00"
+      "recorded": "2026-12-23T20:30:33+00:00"
     },
     "schnitzel-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T20:07:43+00:00"
+      "recorded": "2026-12-23T20:30:45+00:00"
     },
     "crossover-glide": {
       "status": "pass",

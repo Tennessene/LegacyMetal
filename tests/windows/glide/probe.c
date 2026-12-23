@@ -669,6 +669,7 @@ static int run(void) {
     GetWindowRect(win,&before);
     grGlideInit();
     grSstSelect(0);
+    CHECK(!grSstWinOpen((DWORD)(uintptr_t)win,255,0,0,0,2,1)); // No size, which a Voodoo2 refuses
     CHECK(grSstWinOpen((DWORD)(uintptr_t)win,7,0,0,0,2,1));
     CHECK(part==1 || combiners());
     if (part>1) { grGlideShutdown(); return 1; }

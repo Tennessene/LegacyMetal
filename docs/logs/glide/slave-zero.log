@@ -1,0 +1,32 @@
+Session 72, December 23, 2026. The Slave Zero demo through glide3x.dll on CrossOver, with every way it colors pixels.
+LegacyMetal Glide opened 640x480 colors=0 origin=0 buffers=2
+window 00020058 [Slave Zero] class [Slave Zero] 792x566
+window 00010068 [Glide] class [LegacyMetal Glide] 1470x956
+trace units color=3,8,1,1,0 alpha=1,8,1,2,0 chip0=1,0,1,0,000 format=11 size=0-0/3 chip1=0,0,0,0,000 format=0 size=0-0/3 chroma=0 lit=0 fog=000 blend=1,5,0,0 test=4/0 depth=2,3,1 constant=ff000000 vertex=0,0,0,0
+trace 0.00 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=6 target=640x480/21 depth=1 z=117 stencil=0 blend=1:5,6,1,1,1,1 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace units color=3,8,1,1,0 alpha=3,1,1,1,0 chip0=1,0,1,0,000 format=12 size=3-3/3 chip1=0,0,0,0,000 format=0 size=0-0/3 chroma=0 lit=0 fog=000 blend=1,5,0,0 test=4/0 depth=2,3,1 constant=ff000000 vertex=0,0,0,112
+trace 0.00 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=8 target=640x480/21 depth=1 z=117 stencil=0 blend=1:5,6,1,1,1,1 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace units color=3,8,1,1,0 alpha=3,1,1,1,0 chip0=3,1,3,1,000 format=11 size=0-0/3 chip1=1,0,1,0,000 format=11 size=7-7/3 chroma=0 lit=0 fog=000 blend=4,0,4,0 test=4/0 depth=2,3,1 constant=ffffffff vertex=0,0,0,0
+trace 1.01 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=13 target=640x480/21 depth=1 z=117 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3 1:3
+trace units color=3,1,0,1,0 alpha=1,8,1,2,0 chip0=1,0,1,0,000 format=11 size=5-5/3 chip1=0,0,0,0,000 format=11 size=7-7/3 chroma=0 lit=0 fog=000 blend=1,5,0,0 test=4/0 depth=2,3,1 constant=ff000000 vertex=0,0,0,0
+trace 1.01 count=4 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=18 target=640x480/21 depth=1 z=117 stencil=0 blend=1:5,6,1,1,1,1 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace units color=3,8,1,1,0 alpha=1,8,1,2,0 chip0=3,1,3,1,000 format=11 size=0-0/3 chip1=1,0,1,0,000 format=11 size=7-7/3 chroma=0 lit=0 fog=000 blend=4,0,4,0 test=4/0 depth=2,3,1 constant=ffffffff vertex=0,0,0,0
+trace 1.02 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=20 target=640x480/21 depth=1 z=117 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3 1:3
+trace units color=3,1,0,1,0 alpha=3,1,1,1,0 chip0=1,0,1,0,000 format=12 size=0-0/3 chip1=0,0,0,0,000 format=11 size=7-7/3 chroma=0 lit=0 fog=000 blend=1,5,0,0 test=4/0 depth=2,3,1 constant=00000000 vertex=51,255,0,0
+trace 1.60 count=44 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=21 target=640x480/21 depth=1 z=117 stencil=0 blend=1:5,6,1,1,1,1 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace 5.51 count=17 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=18 target=640x480/21 depth=1 z=117 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace 5.51 count=6 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=6 target=640x480/21 depth=1 z=117 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace units color=3,1,0,1,0 alpha=3,8,1,1,0 chip0=1,0,1,0,000 format=12 size=3-3/3 chip1=0,0,0,0,000 format=11 size=5-5/4 chroma=0 lit=0 fog=000 blend=1,5,0,0 test=4/0 depth=2,3,1 constant=ffffffff vertex=26,26,26,0
+trace 5.52 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=28 target=640x480/21 depth=1 z=117 stencil=0 blend=1:5,6,1,1,1,1 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace units color=3,8,1,1,0 alpha=3,8,1,1,0 chip0=1,0,1,0,000 format=12 size=3-3/3 chip1=0,0,0,0,000 format=11 size=5-5/4 chroma=0 lit=0 fog=000 blend=1,5,0,0 test=4/0 depth=2,3,1 constant=ffffffff vertex=42,42,42,0
+trace 5.52 count=5 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=30 target=640x480/21 depth=1 z=117 stencil=0 blend=1:5,6,1,1,1,1 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace 5.53 count=17 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=21 target=640x480/21 depth=1 z=117 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace 5.53 count=6 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=8 target=640x480/21 depth=1 z=117 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace 13.01 count=15 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=8 target=640x480/21 depth=1 z=118 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+trace 13.06 count=15 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=0 inline=1 vs=0 ps=6 target=640x480/21 depth=1 z=118 stencil=0 blend=0:0,0,0,0,0,0 mask=7 cull=1 alpha=5/0 fog=1 bias=0,0 fvf=520404 visible=1 textures 0:3
+
+The same start with its Direct3D renderer on LegacyMetal's ddraw.dll
+trace 0.00 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=1 z=114 stencil=0 blend=1:5,6,1,5,6,1 mask=f cull=1 alpha=5/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 1.07 count=2 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=1 z=114 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 1.07 count=1 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=1 z=114 stencil=0 blend=1:9,3,1,9,3,1 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3
+trace 17.23 count=15 first=0 base=0 viewport=0,0,640x480,0-1 kind=4 indexed=2 inline=1 vs=0 ps=0 target=640x480/23 depth=1 z=118 stencil=0 blend=0:0,0,0,0,0,0 mask=f cull=1 alpha=0/0 fog=5 bias=0,0 fvf=0 visible=1 textures 0:3

@@ -6,9 +6,10 @@
 - The picture of Glide has a window of its own. The game stopped drawing when its window was changed.
 - Not built in Glide 2: smoothed edges, writes to the frame buffer through the pixel units, a depth test against the bias, packed textures, texture files and smaller parts. They are written to the log when a program asks for them. The [Glide page](glide.md#glide-2-as-built) has the list.
 - glide2x.dll and glide3x.dll are not part of `make component` yet, so Schnitzel cannot offer them.
-- [Glide 3](compatibility.md#glide-3-the-first-part) is built on the same code, as glide3x.dll. Its probe passes hidden and visible on the three engines. No game has used it, so it needs one, and a download needs the owner's approval.
+- [Glide 3](compatibility.md#glide-3-the-first-part) is built on the same code, as glide3x.dll. Its probe passes hidden and visible on the three engines. The [Slave Zero demo](compatibility.md#slave-zero-demo) plays through it on CrossOver, with a test launcher that passes over two instructions of Windows 98.
 - After the code was divided between both versions, the probe of Glide 2 passed again everywhere, and Unreal Tournament was played again on CrossOver only.
-- Next, the early glide.dll and a game for Glide 3. After Glide, one check of Halo, TrackMania and Unreal Tournament 2003, as the owner decided.
+- LegacyMetal's ddraw.dll has no gamma control. Slave Zero's Direct3D version seems to miss it, and once showed white parts at the start of a mission. Both are open.
+- Next, the early glide.dll. After Glide, one check of Halo, TrackMania and Unreal Tournament 2003, as the owner decided.
 
 # Session 71
 
