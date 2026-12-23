@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 72 built all three versions of Glide on the Direct3D core. Their probes pass on CrossOver, stock Wine and Schnitzel's engine. The Unreal Tournament demo of 1999 plays through Glide 2 on all three, and the Slave Zero demo through Glide 3 on CrossOver. No game has used the early glide.dll yet.",
+  "session": "Session 72 built all three versions of Glide on the Direct3D core. Their probes pass on CrossOver, stock Wine and Schnitzel's engine. The Unreal Tournament demo of 1999 plays through Glide 2 on all three, and the Slave Zero demo through Glide 3 on CrossOver. No game has used the early glide.dll yet. Halo, TrackMania and Unreal Tournament 2003 look and run as before with this build on CrossOver.",
   "tests": {
     "native": {
       "status": "pass",

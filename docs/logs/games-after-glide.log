@@ -1,0 +1,22 @@
+Session 72, December 23, 2026. Halo, TrackMania Nations Forever and the Unreal Tournament 2003 demo on CrossOver with the build of commit 9b1aed3, against pictures and numbers of the build from December 22.
+
+Unreal Tournament 2003, CTF-Citadel, pictures at 35, 38 and 40 seconds: 98.2, 98.0 and 96.9 percent of the pixels equal. 79 kinds of draws, as before.
+TrackMania, loading screen and choice of opponent: 100.0 and 99.9 percent equal. Start line, with moving parts: 66.8 and 82.0 percent equal, average difference 1.8 and 0.6 of 255.
+
+Halo's benchmark, 800x600, no vsync. First run with the new build and with pictures:
+Total Time=101.80s
+Average frame rate=46.17fps
+Below  5fps= 10% (time)  0% (frames) (10.916s spent in 13 frames)
+Second run, without pictures:
+Total Time=91.31s
+Average frame rate=51.47fps
+Below  5fps= 3% (time)  0% (frames) (3.381s spent in 10 frames)
+Four runs of December 22, two builds, without pictures:
+Average frame rate=50.65fps
+Below  5fps= 3% (time)  0% (frames) (3.375s spent in 10 frames)
+Average frame rate=45.84fps
+Below  5fps= 3% (time)  0% (frames) (3.718s spent in 11 frames)
+Average frame rate=47.42fps
+Below  5fps= 3% (time)  0% (frames) (3.457s spent in 10 frames)
+Average frame rate=47.48fps
+Below  5fps= 3% (time)  0% (frames) (3.599s spent in 10 frames)
