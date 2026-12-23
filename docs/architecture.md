@@ -234,3 +234,11 @@ macOS did not show the first two pictures of a new layer in this setup. The host
 ### Controls inside the picture
 
 The Metal view covers everything Wine draws in the client. With WS_CLIPCHILDREN, DirectDraw must leave child windows alone. The PE computes the client area without its visible direct children and sends it as LM_SHAPE, new in bridge version 9, whenever it changes. The host sets a mask on the layer, so Wine's own drawing shows through. Pixels in the drawable stay complete. More than 256 parts, or an exclusive display mode, show the whole picture. Dialogs are separate macOS windows and need nothing.
+
+### Early Direct3D
+
+ddraw.dll contains the core of Direct3D 9, as d3d8.dll does. A DirectDraw object owns one device of the core with a hidden window of one pixel, made when the first Direct3D device or vertex buffer is created. Several Direct3D devices share it. Each keeps its states in a block while another one is active.
+
+SurfacePixels holds the pixels of a surface and, once Direct3D uses it, a twin on the graphics card. A version number says whether the twin is up to date, and a flag says that the card has drawn since. Every path that reads or writes the memory calls arrive or pull first, which fetches the picture when needed. Draws send changed memory first. Flips exchange the whole storage, so the twin moves along.
+
+The desktop keeps its size in a logical mode. When a program sets a view that is larger than its target but fits its window, positions are taken as pixels of the window from then on, and the picture fills the window.

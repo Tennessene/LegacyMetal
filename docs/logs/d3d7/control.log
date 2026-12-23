@@ -1,0 +1,20 @@
+Direct3D 7 probe on CrossOver's own ddraw.dll, December 23, 2026. Lines with differs are not failures.
+device RGB Emulation, WINE Direct3D7 RGB Software Emulation using WineD3D, caps 00002ff1 lights 8 stages 8
+device Direct3D HAL, WINE Direct3D7 Hardware acceleration using WineD3D, caps 0008aff1 lights 8 stages 8
+device Wine D3D7 T&L HAL, WINE Direct3D7 Hardware Transform and Lighting acceleration using WineD3D, caps 0009aff1 lights 8 stages 8
+references target 2 depth 2
+PASS devices, formats, depth buffer and render target
+differs state 4 starts as 00000000 not 00000001
+PASS states, stages and blocks
+PASS clears, squares, depth, blending, buffers and indices
+references of a texture in use 1
+differs line 325 a texture with a palette at 4,16 is ff0000 not c86432
+differs line 329 after a change of the palette at 4,16 is ff0000 not 010203
+PASS textures, levels and palettes
+PASS 2D and 3D on one surface
+spheres 0 2 2002 1f 8008
+vertex 16 12 0.5 0.5
+PASS matrices, light, fog, spheres and vertices worked out in advance
+PASS drawn textures and two devices
+PASS thirty pictures in a window
+PASS probe

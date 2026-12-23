@@ -587,6 +587,30 @@ d3d8.dll holds the project's Direct3D core and adds the older interface on top. 
 - The first game is the [demo of Unreal Tournament 2003](#unreal-tournament-2003-demo).
 - The probe found a fault in Direct3D 9. A new device with its own depth buffer started with the depth test off, and only a Reset turned it on. Halo and TrackMania set it themselves. It is fixed and checked in both probes.
 
+## Direct3D 7, the first part
+
+ddraw.dll holds the project's Direct3D core now and adds Direct3D 7 on top, without loading another DLL of the project. The probe passes hidden and visible on [CrossOver](logs/d3d7/crossover.log), [stock Wine 11.23](logs/d3d7/stock.log) and [Schnitzel's engine](logs/d3d7/schnitzel.log), on x86 and x64. CrossOver's own ddraw.dll gives [the same results](logs/d3d7/control.log) in nearly all shared checks.
+
+- Checked are devices and formats, starting values, states and their blocks, clears, depth, blending, alpha test, indices, vertex buffers, gathered vertices, textures in five formats and with a palette, mip levels, light, fog by distance, spheres in the view, vertices worked out in advance, drawing into a texture, two devices at once, pictures in a window, and fullscreen with flips.
+- DirectDraw keeps every surface in ordinary memory. One that Direct3D uses also has a twin on the graphics card, and only one of them is newer at a time. The probe draws in turns with Direct3D, fills, copies and GDI on one surface.
+- Every picture is fetched back from the graphics card before DirectDraw shows it. That is correct but not the fastest way.
+- The window of a fullscreen game covers the desktop here, whatever mode it chose. A game that takes its size from the window gets views and positions scaled to its picture, which then fills the window.
+- Differences from CrossOver's own: a texture in use counts one more reference, TEXTUREPERSPECTIVE starts switched on as documented, and textures with a palette show their colors, which CrossOver's own did not in this test.
+- DirectDraw reports 3D now. The interfaces of Direct3D 1 to 3 are still missing, so an older 3D game that would have fallen back to its own drawing can stop with an error instead.
+- Not built: cube textures, color keys of textures, compressed, gray and bump textures, and calls from several threads at once. The first two are logged when a program asks for them. Not checked are user clip planes, fog by table, stencil, Load and spheres with other matrices.
+
+## Chicken Tournament
+
+A free 3D game by Sascha Hlusiak from 2003, made with the DirectX 7 SDK. It is the first Direct3D 7 game. On December 23, 2026 it [started on LegacyMetal](logs/chicken/first-start.log) on CrossOver at the first try.
+
+- It draws its landscape, trees, sky, radar, chickens and display in a window and in fullscreen at 1024x768. LegacyMetal logged nothing as unsupported.
+- Its [calls](logs/chicken/calls.log) were listed on CrossOver's own ddraw.dll first and decided what to build.
+- Fullscreen first stopped with an error, because the game takes its size from its window. That is fixed as described above.
+- The landscape is different in every game, so pictures were compared with CrossOver's own by eye only and never of the same place.
+- The game shows about 200 frames per second in a window and about 120 on CrossOver's own. That one was recording every call then, so the two numbers are not a comparison.
+- It is version ct.zip from the [author's page](https://www.saschahlusiak.de/chicken-tournament/), SHA-256 db7e728167e694e6fea3fa9858f457ec2c4d076c25cc67225f0a976603eeb240.
+- Not checked yet are longer play, the harvester and weapons, other resolutions, sound, losing the foreground and the other two engines.
+
 ## Unreal Tournament 2003 demo
 
 The first Direct3D 8 game. Version 2206 [started on LegacyMetal](logs/ut2003/start.log) on CrossOver at the first try on December 22, 2026. No change to LegacyMetal was needed.

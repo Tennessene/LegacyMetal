@@ -359,8 +359,9 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
     DWORD nextBlock=1;
     bool recording=false, scene=false;
     nine::D3DVIEWPORT9 view{};
+    POINT room; // The size that the program counts in, which is that of the target or of the window
     D3DCLIPSTATUS clipped{};
-    Device7(Direct3D *p,REFGUID id,Surface *t) : parent(p), real(p->real), kind(id), target(t), following(p->devices) {
+    Device7(Direct3D *p,REFGUID id,Surface *t) : parent(p), real(p->real), kind(id), target(t), following(p->devices), room{LONG(t->desc.dwWidth),LONG(t->desc.dwHeight)} {
         parent->AddRef();
         target->AddRef();
         parent->devices=this;
@@ -495,6 +496,7 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         next->AddRef();
         target->Release();
         target=next;
+        room={LONG(next->desc.dwWidth),LONG(next->desc.dwHeight)};
         return D3D_OK;
     }
     HRESULT WINAPI GetRenderTarget(IDirectDrawSurface7 **out) override {
@@ -519,6 +521,7 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         if (now) now->Release();
         if (now!=target->pixels->twin && FAILED(real->SetRenderTarget(0,target->pixels->twin))) return DDERR_GENERIC;
         real->SetViewport(&view); // A new target resets it
+        coreStretch(real,float(target->desc.dwWidth)/room.x,float(target->desc.dwHeight)/room.y);
         Surface *depth=target->depth;
         if (depth && !parent->fit(depth)) return DDERR_GENERIC;
         real->SetDepthStencilSurface(depth ? depth->pixels->twin : nullptr);
@@ -535,7 +538,16 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         if ((flags & D3DCLEAR_STENCIL) && (!target->depth || !(target->depth->desc.ddpfPixelFormat.dwFlags & DDPF_STENCILBUFFER))) return D3DERR_STENCILBUFFER_NOTPRESENT;
         HRESULT hr=ready(false);
         if (FAILED(hr)) return hr;
-        hr=real->Clear(count,reinterpret_cast<const nine::D3DRECT *>(rects),flags,color,z,stencil);
+        std::vector<nine::D3DRECT> areas(reinterpret_cast<const nine::D3DRECT *>(rects),reinterpret_cast<const nine::D3DRECT *>(rects)+count);
+        const LONG w=target->desc.dwWidth, h=target->desc.dwHeight;
+        if (room.x!=w || room.y!=h) {
+            // Clears take pixels of the target.
+            for (auto &a : areas) a={MulDiv(a.x1,w,room.x),MulDiv(a.y1,h,room.y),MulDiv(a.x2,w,room.x),MulDiv(a.y2,h,room.y)};
+            const LONG x=MulDiv(view.X,w,room.x), y=MulDiv(view.Y,h,room.y);
+            const nine::D3DVIEWPORT9 scaled={DWORD(x),DWORD(y),DWORD(MulDiv(view.X+view.Width,w,room.x)-x),DWORD(MulDiv(view.Y+view.Height,h,room.y)-y),0,1};
+            real->SetViewport(&scaled);
+        }
+        hr=real->Clear(count,count ? areas.data() : nullptr,flags,color,z,stencil);
         return flags & D3DCLEAR_TARGET ? done(hr) : said(hr);
     }
 
@@ -565,8 +577,19 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
     static_assert(sizeof(D3DVIEWPORT7)==sizeof(nine::D3DVIEWPORT9));
     HRESULT WINAPI SetViewport(D3DVIEWPORT7 *v) override {
         if (!v) return DDERR_INVALIDPARAMS;
-        if (!v->dwWidth || !v->dwHeight || v->dwX>target->desc.dwWidth || v->dwY>target->desc.dwHeight || v->dwWidth>target->desc.dwWidth-v->dwX ||
-            v->dwHeight>target->desc.dwHeight-v->dwY) return DDERR_INVALIDPARAMS;
+        if (!v->dwWidth || !v->dwHeight) return DDERR_INVALIDPARAMS;
+        // The window of a fullscreen program covers the desktop here, whatever mode it chose. Some take their size from
+        // it, where Windows would give that of the mode. From the first such view on they count in pixels of the window.
+        const uint64_t right=uint64_t(v->dwX)+v->dwWidth, bottom=uint64_t(v->dwY)+v->dwHeight;
+        if (right>uint64_t(room.x) || bottom>uint64_t(room.y)) {
+            RECT client;
+            if (!parent->draw->mode.width || !GetClientRect(parent->draw->hwnd,&client) || right>uint64_t(client.right) || bottom>uint64_t(client.bottom)) {
+                std::fprintf(stderr,"LegacyMetal refused a view of %lux%lu at %lu,%lu on %lux%lu\n",v->dwWidth,v->dwHeight,v->dwX,v->dwY,target->desc.dwWidth,target->desc.dwHeight);
+                return DDERR_INVALIDPARAMS;
+            }
+            room={client.right,client.bottom};
+            parent->draw->windowShaped=true;
+        }
         take();
         nine::D3DVIEWPORT9 next;
         memcpy(&next,v,sizeof next);

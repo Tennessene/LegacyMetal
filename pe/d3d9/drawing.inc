@@ -796,10 +796,10 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
     memcpy(c.transform,&all,sizeof c.transform);
     c.origin[0]=v.X; c.origin[1]=v.Y;
     c.size[0]=v.Width; c.size[1]=v.Height;
-    c.half[0]=63.f/64/v.Width; c.half[1]=-63.f/64/v.Height;
-    const float view[]={float(v.X),float(v.Y),float(v.Width),float(v.Height),screen ? 0 : v.MinZ,screen ? 1 : v.MaxZ};
+    c.half[0]=63.f/64/(v.Width*stretch[0]); c.half[1]=-63.f/64/(v.Height*stretch[1]);
+    const float view[]={v.X*stretch[0],v.Y*stretch[1],v.Width*stretch[0],v.Height*stretch[1],screen ? 0 : v.MinZ,screen ? 1 : v.MaxZ};
     memcpy(d.viewport,view,sizeof view);
-    RECT area={LONG(v.X),LONG(v.Y),LONG(v.X+v.Width),LONG(v.Y+v.Height)}, whole=target->bounds();
+    RECT area={LONG(view[0]+0.5f),LONG(view[1]+0.5f),LONG(view[0]+view[2]+0.5f),LONG(view[1]+view[3]+0.5f)}, whole=target->bounds();
     for (auto o : {others[0],others[1],others[2],depth}) {
         RECT size;
         if (shown && o && !IntersectRect(&whole,&whole,&(size=o->bounds()))) return false;

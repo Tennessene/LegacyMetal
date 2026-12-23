@@ -5,7 +5,7 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**49.13% weighted** · 148 of 294 required subtasks complete
+**52.38% weighted** · 154 of 294 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
@@ -13,7 +13,7 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 | 1. DirectDraw | 20% | 89/92 | 96.7% |
 | 2. D3D9 and 9Ex | 21% | 27/38 | 71.1% |
 | 3. D3D8 | 10% | 15/15 | 100.0% |
-| 4. Early Direct3D | 13% | 0/24 | 0.0% |
+| 4. Early Direct3D | 13% | 6/24 | 25.0% |
 | 5. Glide | 12% | 0/24 | 0.0% |
 | 6. Coverage | 6% | 0/18 | 0.0% |
 | 7. Scaling and release | 10% | 0/55 | 0.0% |
@@ -22,9 +22,9 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 **Last recorded tests**
 
-- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8
+- Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8, stock-d3d7-offscreen, crossover-d3d7-offscreen, schnitzel-d3d7-offscreen, crossover-d3d7, stock-d3d7, schnitzel-d3d7
 
-Session 68 built dashed lines, the last drawing feature that Direct3D 8 missed, and checked them on the three engines. Every task of Direct3D 8 is done. Next is a game for early Direct3D, or the open parts of Direct3D 9.
+Session 69 began early Direct3D. The first part of Direct3D 7 passes its probe on the three engines, and Chicken Tournament, a free DirectX 7 game, runs in a window and in fullscreen. Direct3D 1 to 3 and execute buffers are next.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

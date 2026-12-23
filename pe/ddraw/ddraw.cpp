@@ -29,6 +29,7 @@ namespace nine {
 extern bool linePatterns;
 bool corePut(void *surface,const void *bits,LONG pitch);
 bool coreGet(void *surface,void *bits,LONG pitch);
+void coreStretch(void *device,float x,float y);
 bool coreFillDepth(void *surface,const RECT &area,float depth,DWORD stencil,DWORD flags);
 
 // As a Wine builtin this DLL reaches Metal through its own Unix library. As a native
@@ -313,6 +314,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
     Surface *primary = nullptr;
     Surface *surfaces = nullptr;
     Mode mode{};
+    bool windowShaped=false; // The program took its size from the window, see Device7::SetViewport
     FullscreenWindow fullscreen;
     bool exclusive = false, leveled = false;
     inline static void *exclusiveOwner = nullptr;
@@ -617,6 +619,7 @@ struct Draw final : Object<Draw,IDirectDraw,&IID_IDirectDraw>, IDirectDraw2 {
         fullscreen.release(); // The next picture confines the pointer to the new size.
         losePrimary();
         mode={width,height,format,hz};
+        windowShaped=false;
         return DD_OK;
     }
     HRESULT WINAPI WaitForVerticalBlank(DWORD flags,HANDLE) override {
@@ -1693,7 +1696,9 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         pixels->frame->keys={};
         pixels->frame->op=LM_BLIT;
         pixels->frame->paced=flip;
-        pixels->frame->dest=picture_box(draw->mode.width,draw->mode.height,client.right,client.bottom);
+        // A picture made for the shape of the window fills it.
+        pixels->frame->dest=draw->windowShaped ? Box{0,0,DWORD(client.right),DWORD(client.bottom)} :
+            picture_box(draw->mode.width,draw->mode.height,client.right,client.bottom);
         stamp(pixels->frame);
         hr=submit(pixels->frame,client);
         if (SUCCEEDED(hr)) {

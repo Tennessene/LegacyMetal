@@ -483,6 +483,49 @@ static int targets(void) {
     puts("PASS drawn textures and two devices");
     return 1;
 }
+// Fullscreen with a flip. The window covers the desktop, and a program may take its size from that.
+static int fullscreen(void) {
+    DDSURFACEDESC2 d={.dwSize=sizeof d,.dwFlags=DDSD_CAPS|DDSD_BACKBUFFERCOUNT,.dwBackBufferCount=1};
+    DDSCAPS2 want={DDSCAPS_BACKBUFFER,0,0,{0}};
+    Surf *front, *back, *keep=target;
+    IDirect3DDevice7 *saved=dev;
+    RECT r;
+    HR(IDirectDraw7_SetCooperativeLevel(dd,win,DDSCL_EXCLUSIVE|DDSCL_FULLSCREEN));
+    HR(IDirectDraw7_SetDisplayMode(dd,320,240,32,0,0));
+    d.ddsCaps.dwCaps=DDSCAPS_PRIMARYSURFACE|DDSCAPS_COMPLEX|DDSCAPS_FLIP|DDSCAPS_3DDEVICE;
+    HR(IDirectDraw7_CreateSurface(dd,&d,&front,NULL));
+    HR(IDirectDrawSurface7_GetAttachedSurface(front,&want,&back));
+    HR(IDirect3D7_CreateDevice(d3d,&IID_IDirect3DHALDevice,back,&dev));
+    target=back;
+    if (hidden) SetWindowPos(win,NULL,0,0,700,500,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE); // Only a visible one was enlarged
+    GetClientRect(win,&r);
+    CHECK(r.right>320 && r.bottom>240);
+    D3DVIEWPORT7 v={0,0,r.right,r.bottom,0,1}, beyond={0,0,r.right+1,r.bottom,0,1};
+    STATE(D3DRENDERSTATE_CULLMODE,D3DCULL_NONE);
+    STATE(D3DRENDERSTATE_LIGHTING,FALSE);
+    CHECK(IDirect3DDevice7_SetViewport(dev,&beyond)==DDERR_INVALIDPARAMS);
+    HR(IDirect3DDevice7_SetViewport(dev,&v));
+    for (int i=0;i<4;i++) {
+        HR(IDirect3DDevice7_BeginScene(dev));
+        HR(IDirect3DDevice7_Clear(dev,0,NULL,D3DCLEAR_TARGET,0x102030,1,0));
+        CHECK(square(r.right/2.f,r.bottom/2.f,(float)r.right,(float)r.bottom,0.5f,0xff00ff00));
+        HR(IDirect3DDevice7_EndScene(dev));
+        SHOWS("a square in pixels of the window",310,230,0x00ff00);
+        SHOWS("its first corner",162,122,0x00ff00);
+        SHOWS("before its first corner",157,117,0x102030);
+        HRESULT hr=IDirectDrawSurface7_Flip(front,NULL,DDFLIP_WAIT);
+        if (hr==DDERR_SURFACELOST) HR(IDirectDrawSurface7_Restore(front)); else HR(hr);
+    }
+    CHECK(!IDirect3DDevice7_Release(dev));
+    IDirectDrawSurface7_Release(back);
+    CHECK(!IDirectDrawSurface7_Release(front));
+    HR(IDirectDraw7_RestoreDisplayMode(dd));
+    HR(IDirectDraw7_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
+    dev=saved;
+    target=keep;
+    puts("PASS fullscreen, flips and a view as large as the window");
+    return 1;
+}
 static int run(void) {
     WNDCLASSA wc={.lpfnWndProc=DefWindowProcA,.hInstance=GetModuleHandleA(NULL),.lpszClassName="LegacyMetal7"};
     char path[MAX_PATH], exe[MAX_PATH];
@@ -525,6 +568,7 @@ static int run(void) {
     puts("PASS thirty pictures in a window");
     IDirectDrawClipper_Release(clip);
     IDirectDrawSurface7_Release(primary);
+    if (project) CHECK(fullscreen());
     CHECK(!IDirect3DDevice7_Release(dev));
     IDirectDrawSurface7_DeleteAttachedSurface(target,0,zbuffer);
     CHECK(!IDirectDrawSurface7_Release(zbuffer) && !IDirectDrawSurface7_Release(target));

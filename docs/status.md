@@ -1,3 +1,13 @@
+# Session 69
+
+- Stage 4 has begun. The [first part of Direct3D 7](compatibility.md#direct3d-7-the-first-part) stands on the shared core inside ddraw.dll, and its probe passes hidden and visible on the three engines.
+- [Chicken Tournament](compatibility.md#chicken-tournament), a free game for DirectX 7, runs in a window and in fullscreen on CrossOver.
+- The hidden suites of DirectDraw and Direct3D 7, 8 and 9 passed on the three engines with the final code. Visible on the final code were Direct3D 7 on the three engines and DirectDraw on CrossOver. DirectDraw on the other two passed visibly before the last changes for fullscreen views. The visible suites of Direct3D 8 and 9, the activation suites and the other games were not rerun.
+- One test expected that DirectDraw reports no 3D. It expects 3D now.
+- This work is on the branch early-direct3d and not merged. DirectDraw reports 3D while Direct3D 1 to 3 are missing, which can stop older 3D games that ran without it.
+- The owner's own Halo still has the build from before session 65.
+- Next, the interfaces of Direct3D 1 to 3 with viewports, materials and lights as objects, then execute buffers. Then the missing textures of Direct3D 7, and showing pictures without fetching them back.
+
 # Session 68
 
 - Built [dashed lines](compatibility.md#direct3d-8-the-first-part), the last drawing feature that Direct3D 8 missed. Its rules follow OpenGL's line stipple, because CrossOver's own version ignores them and nothing else could be compared.

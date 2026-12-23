@@ -1,50 +1,50 @@
 {
   "schema": 1,
-  "session": "Session 68 built dashed lines, the last drawing feature that Direct3D 8 missed, and checked them on the three engines. Every task of Direct3D 8 is done. Next is a game for early Direct3D, or the open parts of Direct3D 9.",
+  "session": "Session 69 began early Direct3D. The first part of Direct3D 7 passes its probe on the three engines, and Chicken Tournament, a free DirectX 7 game, runs in a window and in fullscreen. Direct3D 1 to 3 and execute buffers are next.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T04:07:34+00:00"
+      "recorded": "2026-12-23T16:09:42+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T03:52:09+00:00"
+      "recorded": "2026-12-23T15:46:08+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T01:54:04+00:00"
+      "recorded": "2026-12-23T15:46:02+00:00"
     },
     "control": {
       "status": "pass",
-      "recorded": "2026-12-22T21:35:31+00:00"
+      "recorded": "2026-12-23T16:11:03+00:00"
     },
     "metal32": {
       "status": "pass",
-      "recorded": "2026-12-22T21:35:31+00:00"
+      "recorded": "2026-12-23T16:11:03+00:00"
     },
     "metal64": {
       "status": "pass",
-      "recorded": "2026-12-22T21:35:31+00:00"
+      "recorded": "2026-12-23T16:11:03+00:00"
     },
     "ddraw-i386": {
       "status": "pass",
-      "recorded": "2026-12-22T21:35:31+00:00"
+      "recorded": "2026-12-23T16:11:03+00:00"
     },
     "ddraw-x86_64": {
       "status": "pass",
-      "recorded": "2026-12-22T21:35:31+00:00"
+      "recorded": "2026-12-23T16:11:03+00:00"
     },
     "async": {
       "status": "pass",
-      "recorded": "2026-12-22T21:35:31+00:00"
+      "recorded": "2026-12-23T16:11:03+00:00"
     },
     "crossover": {
       "status": "pass",
-      "recorded": "2026-12-22T21:35:31+00:00"
+      "recorded": "2026-12-23T16:11:03+00:00"
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:55:15+00:00"
+      "recorded": "2026-12-23T16:03:40+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -52,15 +52,15 @@
     },
     "schnitzel": {
       "status": "pass",
-      "recorded": "2026-12-22T21:37:20+00:00"
+      "recorded": "2026-12-23T15:55:48+00:00"
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:22:47+00:00"
+      "recorded": "2026-12-23T16:04:09+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T01:22:07+00:00"
+      "recorded": "2026-12-23T16:03:31+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -68,7 +68,7 @@
     },
     "stock": {
       "status": "pass",
-      "recorded": "2026-12-23T03:55:15+00:00"
+      "recorded": "2026-12-23T15:53:46+00:00"
     },
     "crossover-d3d9": {
       "status": "pass",
@@ -84,27 +84,27 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T04:04:47+00:00"
+      "recorded": "2026-12-23T16:06:47+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T04:05:25+00:00"
+      "recorded": "2026-12-23T16:07:24+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T04:04:54+00:00"
+      "recorded": "2026-12-23T16:06:56+00:00"
     },
     "stock-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T04:03:45+00:00"
+      "recorded": "2026-12-23T16:05:38+00:00"
     },
     "crossover-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T04:03:52+00:00"
+      "recorded": "2026-12-23T16:05:47+00:00"
     },
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T04:04:24+00:00"
+      "recorded": "2026-12-23T16:06:19+00:00"
     },
     "crossover-d3d8": {
       "status": "pass",
@@ -117,6 +117,30 @@
     "schnitzel-d3d8": {
       "status": "pass",
       "recorded": "2026-12-23T04:07:31+00:00"
+    },
+    "stock-d3d7-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:04:34+00:00"
+    },
+    "crossover-d3d7-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:04:42+00:00"
+    },
+    "schnitzel-d3d7-offscreen": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:05:13+00:00"
+    },
+    "crossover-d3d7": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:08:10+00:00"
+    },
+    "stock-d3d7": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:08:32+00:00"
+    },
+    "schnitzel-d3d7": {
+      "status": "pass",
+      "recorded": "2026-12-23T16:09:38+00:00"
     }
   },
   "milestones": [
@@ -1150,7 +1174,7 @@
       "tasks": [
         {
           "name": "DirectDraw device discovery",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Immediate mode 1",
@@ -1166,11 +1190,11 @@
         },
         {
           "name": "Immediate mode 7",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Device enumeration",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Execute buffers",
@@ -1178,15 +1202,15 @@
         },
         {
           "name": "Viewports",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Materials",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Lights",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Texture handles",
@@ -1194,19 +1218,25 @@
         },
         {
           "name": "Transformed vertices",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d7/crossover.log",
+          "check": "crossover-d3d7"
         },
         {
           "name": "Vertex processing",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Attached depth",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d7/crossover.log",
+          "check": "crossover-d3d7"
         },
         {
           "name": "Shared 2D and 3D surface ownership",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d7/crossover.log",
+          "check": "crossover-d3d7"
         },
         {
           "name": "Execute-buffer branch test",
@@ -1214,15 +1244,19 @@
         },
         {
           "name": "Indexed draws",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d7/crossover.log",
+          "check": "crossover-d3d7"
         },
         {
           "name": "Fog",
-          "state": "pending"
+          "state": "partial"
         },
         {
           "name": "Mixed 2D and 3D on one surface",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/d3d7/crossover.log",
+          "check": "crossover-d3d7"
         },
         {
           "name": "Execute-buffer game",
@@ -1230,19 +1264,20 @@
         },
         {
           "name": "D3D7 game",
-          "state": "pending"
+          "state": "done",
+          "evidence": "docs/logs/chicken/first-start.log"
         },
         {
           "name": "Stock Wine exit tests",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "CrossOver exit tests",
-          "state": "untested"
+          "state": "partial"
         },
         {
           "name": "Schnitzel engine exit tests",
-          "state": "untested"
+          "state": "partial"
         }
       ]
     },
