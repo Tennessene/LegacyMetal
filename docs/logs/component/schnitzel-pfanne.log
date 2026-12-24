@@ -8,3 +8,9 @@ LegacyMetal chosen    glide.dll glide2x.dll glide3x.dll
 Choice taken back     no glide files in syswow64    probeglide3 exit 1, nothing from LegacyMetal
 
 A ddraw.dll beside the program, LegacyMetal chosen: Wine's load log says "builtin" for that file, and LegacyMetal drew. Exit 0.
+
+Unreal Tournament demo 348 of 1999, visible, same Pfanne with the normal build of make component, December 23, 2026
+Its folder held no glide2x.dll. A small program started the game and pressed the keys. The sandbox gave it no network. Sound was off.
+Open files of the game: component/i386-windows/glide2x.dll and component/x86_64-unix/glide2x.so from Schnitzel's component folder
+Window 1470x956 with a 4:3 picture between black bars. Seen: start place, match begun, weapon and display, menu. Played for 25 seconds, then ended by the test.
+LegacyMetal's own log lines did not reach Schnitzel's log in this run, so unsupported calls would not have been seen.
