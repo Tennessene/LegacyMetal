@@ -1,0 +1,47 @@
+== crossover, hidden, December 23, 2026
+PASS probe
+PASS smoothed edges
+PASS probe
+PASS smoothed edges
+PASS tests against the bias
+PASS blending with the color before fog
+PASS alpha plane
+PASS packed pixels
+PASS orders of bytes
+PASS fog on written pixels
+PASS files with textures
+PASS probe
+PASS probe
+PASS probe
+== stock, hidden, December 23, 2026
+Engine wine-11.23
+PASS probe
+PASS smoothed edges
+PASS probe
+PASS probe
+PASS smoothed edges
+PASS tests against the bias
+PASS blending with the color before fog
+PASS alpha plane
+PASS packed pixels
+PASS orders of bytes
+PASS fog on written pixels
+PASS files with textures
+PASS probe
+PASS probe
+== schnitzel, hidden, December 23, 2026
+Engine wine-11.0
+PASS probe
+PASS smoothed edges
+PASS tests against the bias
+PASS blending with the color before fog
+PASS alpha plane
+PASS packed pixels
+PASS orders of bytes
+PASS fog on written pixels
+PASS files with textures
+PASS probe
+PASS smoothed edges
+PASS probe
+PASS probe
+PASS probe

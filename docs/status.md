@@ -7,10 +7,12 @@
 - The hidden suites of Direct3D 8, Direct3D 9 and Glide passed on the three engines with the current build, and so did `make test hosts test-ddraw`. Session 72 had left them out after the brightness curve.
 - The white glare on the road in TrackMania's highest level is [the game's own effect](logs/trackmania/glare.log). CrossOver's Direct3D 9 shows the same with the same answers. Nothing in LegacyMetal had to change, and it still answers as Wine does, so the game does not pick that level by itself.
 - A first try of that comparison ended at once, because the DLL in between lacked a function. The two runs after it were complete.
+- Built most of the [rarer parts of Glide](glide.md#rarer-parts-as-built): smoothed edges, the depth test against the bias, blending with the color before fog, the alpha plane, fog on written pixels, packed pixels, byte orders and texture files. The hidden Glide suites passed with them on the three engines and from the component folder. Some rules are assumptions, which the page names.
+- The vertices of Glide got larger for this. Unreal Tournament and Slave Zero were not played again since.
 - Not run: the visible suites, activation on Schnitzel's engine, and all other games. In TrackMania, the start and the first seconds of one track were compared.
 - The owner's own Halo still has the build from before session 65.
 - The owner imported LegacyMetal in the app, chose it for the demo and played it in a D3DMetal Pfanne. On Auto the demo still runs, in a window, because it falls back to [its own software renderer](logs/component/schnitzel-pfanne.log).
-- The app's texts name Direct3D and Glide now, on Schnitzel's local branch legacymetal-glide.
+- The app's texts name Direct3D and Glide now, on Schnitzel's branch legacymetal.
 - Next, a game that Steam starts, or the open parts of Stages 2, 4 and 5. Stage 2 also has partial tasks and its exit tests open, see progress.json. A question for real Windows: whether a GeForce allows blending for A8, A8L8, V8U8 and Q8W8V8U8.
 
 # Session 72
@@ -19,7 +21,7 @@
 - Its probe passes hidden and visible on the three engines, and `make test hosts test-ddraw` passed. The core did not change, so the suites of DirectDraw and Direct3D were not rerun.
 - The [Unreal Tournament demo of 1999](compatibility.md#unreal-tournament-demo-of-1999) plays through Glide on the three engines and looks like its own Direct3D renderer. Sound, losing the foreground and long play are untried.
 - The picture of Glide has a window of its own. The game stopped drawing when its window was changed.
-- Not built in Glide 2: smoothed edges, a depth test against the bias, packed textures, texture files and smaller parts. They are written to the log when a program asks for them. The [Glide page](glide.md#glide-2-as-built) has the list.
+- Some rarer parts were left out of Glide 2 in this session. Most were built in session 73.
 - The [early glide.dll](compatibility.md#early-glide) is built as well. Its probe passes hidden and visible on the three engines. No game has used it, and its names were not compared with a real one.
 - With all three versions, the exit tests of Stage 5 are met on the three engines. Open in Stage 5 are a game for glide.dll, the rarer functions, and dithering, which has nothing to do with 8 bits for each color.
 - [Glide 3](compatibility.md#glide-3-the-first-part) is built on the same code, as glide3x.dll. Its probe passes hidden and visible on the three engines. The [Slave Zero demo](compatibility.md#slave-zero-demo) plays through it on CrossOver, with a test launcher that passes over two instructions of Windows 98.

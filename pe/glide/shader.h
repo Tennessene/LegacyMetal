@@ -8,12 +8,12 @@
 struct ShaderKey {
     struct Unit { uint8_t function, factor, alphaFunction, alphaFactor, invert, alphaInvert, trilinear, spare; } units[TMUS];
     uint8_t function, factor, local, other, invert, alphaFunction, alphaFactor, alphaLocal, alphaOther, alphaInvert;
-    uint8_t chroma, lit, fog, multiply, add, spare;
+    uint8_t chroma, lit, fog, multiply, add, held; // held: which results of the bias against the stored depth pass, 1 less, 2 equal, 4 greater
 };
 static_assert(sizeof(ShaderKey)==32);
 // Registers of constants that the drawing code fills in
-enum { C_COLOR, C_FOG, C_CHROMA, C_SCALE, C_DETAIL0, C_DETAIL1, C_LOD0, C_LOD1, C_COUNT, C_NUMBERS=16, C_MORE };
-// Coordinates: 0 is the color, 1 has 1/w and depth, 2 and 3 belong to the texture units.
+enum { C_COLOR, C_FOG, C_CHROMA, C_SCALE, C_DETAIL0, C_DETAIL1, C_LOD0, C_LOD1, C_DEPTH, C_COUNT, C_NUMBERS=16, C_MORE };
+// Coordinates: 0 is the color, 1 has 1/w and depth, 2 and 3 belong to the texture units, 4 is the place in the picture.
 
 inline bool usesOther(int function,int factor) {
     return (function>=FN_OTHER && function<=FN_DIFFERENCE_ADD_ALPHA) || (function>FN_LOCAL_ALPHA && (factor&7)==BY_OTHER_ALPHA);
@@ -138,6 +138,24 @@ public:
         define(C_NUMBERS,0,1,0.5f,4);
         define(C_MORE,8,-8,1/64.f,0.5f/64);
         const bool textured=usesTexture(k), second=usesSecond(k);
+        if (k.held) {
+            // Against a copy of the depth buffer, so that another depth can be written
+            const From d=number(C_DEPTH);
+            put(TEX,to(WORK),{input(4),{place(10,3)|0xe40000u}});
+            put(MAD,to(MORE,1),{temp(WORK,0),one(d,2),one(d,1)}); // As far apart as equal ones can be
+            put(SUB,to(WORK,2),{one(d,0),temp(WORK,0)});          // Over 0 if greater
+            put(SUB,to(PLACE,1),{minus(temp(WORK,0x55)),temp(MORE,0)}); // Less
+            put(MAX,to(PLACE,2),{temp(WORK,0x55),minus(temp(WORK,0x55))});
+            put(SUB,to(PLACE,2),{temp(MORE,0),temp(PLACE,0x55)});       // Equal
+            put(SUB,to(PLACE,4),{temp(WORK,0x55),temp(MORE,0)});        // Greater
+            int any=-1;
+            for (int i=0;i<3;i++) if (k.held>>i&1) {
+                if (any<0) { put(MOV,to(WORK),{temp(PLACE,i*0x55)}); any=i; }
+                else put(MAX,to(WORK),{temp(WORK),temp(PLACE,i*0x55)});
+            }
+            code.push_back(KILL|1u<<24);
+            code.push_back(to(WORK).token);
+        }
         if (second) unit(k.units[1],1,false);
         if (textured) unit(k.units[0],0,second);
         put(MOV,to(COLOR,15,true),{input(0)});

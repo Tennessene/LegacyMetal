@@ -31,7 +31,8 @@ typedef struct { float s1, t1, q1; DWORD packed; float x, y, gap, r, g, b, a, q,
     F(void,grTexDownloadTable,8,(DWORD,void *)) F(void,grTexDownloadTablePartial,16,(DWORD,void *,int,int)) F(void,grTexNCCTable,4,(DWORD)) \
     F(void,grTexMultibase,8,(int,int)) F(void,grTexMultibaseAddress,20,(int,DWORD,DWORD,DWORD,Info *)) \
     F(int,grLfbLock,24,(int,int,int,int,int,Lfb *)) F(int,grLfbUnlock,8,(int,int)) F(int,grLfbReadRegion,28,(int,DWORD,DWORD,DWORD,DWORD,DWORD,void *)) \
-    F(int,grLfbWriteRegion,36,(int,DWORD,DWORD,int,DWORD,DWORD,int,int,void *)) F(void,grLoadGammaTable,16,(DWORD,DWORD *,DWORD *,DWORD *)) F(void,guGammaCorrectionRGB,12,(float,float,float))
+    F(int,grLfbWriteRegion,36,(int,DWORD,DWORD,int,DWORD,DWORD,int,int,void *)) F(void,grLoadGammaTable,16,(DWORD,DWORD *,DWORD *,DWORD *)) F(void,guGammaCorrectionRGB,12,(float,float,float)) \
+    F(void,grEnable,4,(DWORD)) F(void,grDisable,4,(DWORD)) F(void,grAADrawTriangle,24,(const V *,const V *,const V *,int,int,int))
 #define F(result,name,size,args) static result (__stdcall *name) args;
 LIST
 #undef F
@@ -370,6 +371,33 @@ static int buffers(void) {
     puts("PASS saved states");
     return 1;
 }
+static int rims(void) {
+    plain();
+    grAlphaBlendFunction(1,5,4,0);
+    grBufferClear(0,0,0);
+    grEnable(1);
+    // The same square as fan, strip and polygon, whose inner edge stays as it is
+    static const int modes[]={5,4,3};
+    for (int m=0;m<3;m++) {
+        const float l=(float)(10+m*30);
+        V v[4]={at(l,10,1,0,0,0x80ffffff),at(l+10,10,1,0,0,0x80ffffff),at(l+10,20,1,0,0,0x80ffffff),at(l,20,1,0,0,0x80ffffff)};
+        if (modes[m]==4) { const V last=v[2]; v[2]=v[3]; v[3]=last; }
+        grDrawVertexArrayContiguous(modes[m],4,v,sizeof *v);
+        const int x=(int)l;
+        for (int i=0;i<10;i++) SHOWS("inside",x+i,10+i,0x808080);
+        for (int i=0;i<10;i++) SHOWS("inside",x+i,19-i,0x808080);
+        SHOWS("left rim",x-1,15,0x404040); SHOWS("right rim",x+10,15,0x404040); SHOWS("upper rim",x+5,9,0x404040); SHOWS("lower rim",x+5,20,0x404040);
+        SHOWS("beyond",x-2,15,0);
+    }
+    grDisable(1);
+    quad(100,10,110,20,~0u);
+    SHOWS("without a rim",99,15,0);
+    V a=at(130,10,1,0,0,~0u), b=at(150,10,1,0,0,~0u), c=at(130,30,1,0,0,~0u);
+    grAADrawTriangle(&a,&b,&c,1,0,0);
+    SHOWS("chosen edge",135,9,0x808080); SHOWS("other edge",129,15,0);
+    puts("PASS smoothed edges");
+    return 1;
+}
 static int run(void) {
     WNDCLASSA c={.lpfnWndProc=DefWindowProcA,.hInstance=GetModuleHandleA(NULL),.lpszClassName="glide 3 probe"};
     RegisterClassA(&c);
@@ -383,7 +411,7 @@ static int run(void) {
     CHECK(!grSstWinOpen((DWORD)(uintptr_t)win,255,0,0,0,2,1)); // No size, which a Voodoo2 refuses
     const DWORD context=grSstWinOpen((DWORD)(uintptr_t)win,7,0,0,0,2,1);
     CHECK(context==1);
-    CHECK(answers() && layouts() && kinds() && spaces() && textures() && fog() && buffers());
+    CHECK(answers() && layouts() && kinds() && spaces() && textures() && fog() && buffers() && rims());
     DWORD ramp[256];
     for (int i=0;i<256;i++) ramp[i]=(DWORD)(255-i);
     grLoadGammaTable(256,ramp,ramp,ramp);

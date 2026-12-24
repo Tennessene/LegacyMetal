@@ -39,7 +39,7 @@ struct State {
     uint8_t alphaFunction=FN_OTHER, alphaFactor=BY_ONE, alphaLocal=LOCAL_CONSTANT, alphaOther=OTHER_CONSTANT, alphaInvert=0;
     uint8_t blend[4]={BLEND_ONE,BLEND_ZERO,BLEND_ONE,BLEND_ZERO};
     uint8_t alphaTest=7, reference=0, chroma=0, lit=0, flat=0, cull=0, depthMode=DEPTH_OFF, depthTest=1, depthMask=0, colorMask=1, alphaMask=1;
-    uint8_t buffer=BUFFER_BACK, lowerLeft=0, lfbAlpha=255, lfbFormat=0, pad=0;
+    uint8_t buffer=BUFFER_BACK, lowerLeft=0, lfbAlpha=255, lfbFormat=0, lfbOrder=0; // The last one: 1 turns the bytes of a word around, 2 changes its halves
     int16_t bias=0;
     uint16_t lfbDepth=0;
     uint32_t fogMode=0, color=0xffffffff, chromaColor=0, fogColor=0, hints=0;
@@ -48,10 +48,10 @@ struct State {
 };
 static_assert(sizeof(State)<=sizeof(GrState));
 
-struct Vertex { float x, y, z, rhw, color[4], oow, depth, first[3], second[3]; };
-static_assert(sizeof(Vertex)==64);
+struct Vertex { float x, y, z, rhw, color[4], oow, depth, first[3], second[3], at[2]; };
+static_assert(sizeof(Vertex)==72);
 constexpr DWORD AT_ONCE=0x100; // D3DPRESENT_FORCEIMMEDIATE, which the headers here lack
-constexpr DWORD LAYOUT=D3DFVF_XYZRHW|D3DFVF_TEX4|D3DFVF_TEXCOORDSIZE4(0)|D3DFVF_TEXCOORDSIZE2(1)|D3DFVF_TEXCOORDSIZE3(2)|D3DFVF_TEXCOORDSIZE3(3);
+constexpr DWORD LAYOUT=D3DFVF_XYZRHW|D3DFVF_TEX5|D3DFVF_TEXCOORDSIZE4(0)|D3DFVF_TEXCOORDSIZE2(1)|D3DFVF_TEXCOORDSIZE3(2)|D3DFVF_TEXCOORDSIZE3(3)|D3DFVF_TEXCOORDSIZE2(4);
 
 struct TextureKey {
     uint32_t unit, address, shape, tables; // The last one is a sum over the palette or the NCC table
@@ -60,7 +60,7 @@ struct TextureKey {
 struct Made { IDirect3DTexture9 *texture; uint32_t from, to; uint32_t bytes; uint64_t used; };
 
 struct Lock {
-    bool on=false, pipeline=false;
+    bool on=false, pipeline=false, alpha=false;
     int buffer=0, mode=0, origin=0;
     uint32_t stride=0;
     std::vector<uint32_t> bits, before; // Rows of the program
@@ -76,7 +76,7 @@ struct Glide {
     IDirect3DDevice9Ex *device=nullptr;
     IDirect3DSurface9 *output=nullptr, *deep=nullptr, *memory=nullptr;
     std::vector<IDirect3DSurface9 *> pictures; // The visible one first, then the ones to draw into
-    IDirect3DTexture9 *fogTable=nullptr;
+    IDirect3DTexture9 *fogTable=nullptr, *deepCopy=nullptr;
     HWND window=nullptr;
     bool frontDrawn=false;
     int width=0, height=0, colors=0;
@@ -114,6 +114,12 @@ struct Glide {
     uint32_t color(uint32_t c) const { return ordered(c,colors); }
 
     bool waved() const { return state.depthMode==DEPTH_W || state.depthMode==DEPTH_W_BIAS; } // With a W-buffer
+    // The bias stands in for the depth of a pixel when it is compared, and the pixel's own depth is written.
+    bool stands() const { return state.depthMode>=DEPTH_Z_BIAS; }
+    // Only then both are needed at once. A test that always or never passes does not need the bias.
+    bool held() const { return stands() && state.depthMask && state.depthTest!=0 && state.depthTest!=7; }
+    // Blending with the color before fog takes two steps for each triangle.
+    bool unfogged() const { return state.blend[1]==BLEND_SATURATE && (state.fogMode&3); }
     // Depth numbers of the program against ours. A W-buffer has floats with 4 bits of exponent and 12 of mantissa.
     // Ours holds 1/w, which stays precise far away.
     float depthOf(uint16_t v) const { return waved() ? 1/std::ldexp(1+(v&4095)/4096.f,v>>12) : v/65535.f; }
@@ -215,6 +221,7 @@ struct Glide {
         pictures.clear();
         for (auto &l : locks) l=Lock();
         drop(fogTable);
+        drop(deepCopy);
         drop(memory);
         drop(deep);
         drop(output);
@@ -264,9 +271,27 @@ struct Glide {
         device->SetScissorRect(&r);
         device->SetRenderState(D3DRS_SCISSORTESTENABLE,TRUE);
         const DWORD flags=(state.colorMask ? D3DCLEAR_TARGET : 0)|(state.depthMode!=DEPTH_OFF && state.depthMask ? D3DCLEAR_ZBUFFER : 0);
-        if (!state.colorMask && alphaPlane()) missing("clearing alpha without color");
-        if (flags) device->Clear(0,nullptr,flags,(color(c)&0xffffff)|(alphaPlane() ? uint32_t(alpha)<<24 : 0xff000000),depthOf(depth),0);
+        if (!state.colorMask && alphaPlane()) clearAlpha(alpha);
+        else if (flags) device->Clear(0,nullptr,flags,(color(c)&0xffffff)|(alphaPlane() ? uint32_t(alpha)<<24 : 0xff000000),depthOf(depth),0);
         frontDrawn |= state.buffer==BUFFER_FRONT && state.colorMask;
+        dirty=true;
+    }
+
+    void clearAlpha(int alpha) {
+        const State keep=state;
+        const uint32_t in=trianglesIn, out=trianglesOut;
+        state.alphaFunction=FN_LOCAL; state.alphaLocal=LOCAL_CONSTANT; state.alphaInvert=0;
+        state.color=uint32_t(alpha)<<24;
+        state.blend[0]=state.blend[2]=BLEND_ONE; state.blend[1]=state.blend[3]=BLEND_ZERO;
+        state.alphaTest=7; state.chroma=state.cull=state.lit=0; state.fogMode=0;
+        dirty=true;
+        const float w=float(width), h=float(height);
+        const GrVertex a{0,0,0,0,0,0,0,0,1,{}}, b{w,0,0,0,0,0,0,0,1,{}}, c{w,h,0,0,0,0,0,0,1,{}}, d{0,h,0,0,0,0,0,0,1,{}};
+        triangle(a,b,c,a);
+        triangle(a,c,d,a);
+        flush();
+        state=keep;
+        trianglesIn=in; trianglesOut=out;
         dirty=true;
     }
 
@@ -390,6 +415,10 @@ struct Glide {
         k.fog=s.fogMode&3;
         k.multiply=k.fog && (s.fogMode&FOG_MULT2);
         k.add=k.fog && (s.fogMode&FOG_ADD2);
+        if (held()) {
+            k.held=s.depthTest&7;
+            if (waved()) k.held=(k.held&2)|(k.held&1)<<2|(k.held&4)>>2; // 1/w turns the order around
+        }
         // A unit that nobody asks counts as empty, so that its states make no new shaders.
         for (int n=0;n<TMUS && (n ? usesSecond(k) : usesTexture(k));n++) {
             auto &u=s.units[n];
@@ -449,14 +478,13 @@ struct Glide {
         // 1/w falls with the distance, so the order turns around.
         int test=s.depthTest&7;
         if (waved()) test=(test&2)|(test&1)<<2|(test&4)>>2;
-        set(D3DRS_ZFUNC,test+D3DCMP_NEVER);
+        set(D3DRS_ZFUNC,held() ? D3DCMP_ALWAYS : test+D3DCMP_NEVER); // The shader compares then
         set(D3DRS_ALPHATESTENABLE,s.alphaTest!=7);
         set(D3DRS_ALPHAFUNC,(s.alphaTest&7)+D3DCMP_NEVER);
         set(D3DRS_ALPHAREF,s.reference);
         const bool plane=alphaPlane();
         const DWORD from=blend(s.blend[0],true,plane), to=blend(s.blend[1],false,plane);
         const DWORD alphaFrom=s.blend[2]==BLEND_ONE ? D3DBLEND_ONE : D3DBLEND_ZERO, alphaTo=s.blend[3]==BLEND_ONE ? D3DBLEND_ONE : D3DBLEND_ZERO;
-        if (s.blend[1]==BLEND_SATURATE && (s.fogMode&3)) missing("blending with the color before fog");
         set(D3DRS_ALPHABLENDENABLE,from!=D3DBLEND_ONE || to!=D3DBLEND_ZERO || alphaFrom!=D3DBLEND_ONE || alphaTo!=D3DBLEND_ZERO);
         set(D3DRS_SRCBLEND,from);
         set(D3DRS_DESTBLEND,to);
@@ -472,6 +500,8 @@ struct Glide {
         floats(s.fogColor,c[C_FOG]);
         floats(s.chromaColor,c[C_CHROMA]);
         c[C_CHROMA][3]=3.8e-6f; // Half a step of 8 bits, squared
+        c[C_DEPTH][0]=depthOf(uint16_t(s.bias));
+        c[C_DEPTH][waved() ? 2 : 1]=waved() ? 1/8192.f : 0.5f/65535; // Half a step of the buffer
         for (int n=0;n<TMUS;n++) {
             auto &u=s.units[n];
             // 256 steps along the longer side, whatever the size
@@ -517,11 +547,43 @@ struct Glide {
         }
         device->SetPixelShaderConstantF(0,c[0],C_COUNT);
     }
+    // A copy of the depth buffer that shaders can read
+    void copyDepth() {
+        std::vector<float> all;
+        D3DLOCKED_RECT l;
+        if (!deepCopy && FAILED(device->CreateTexture(width,height,1,D3DUSAGE_DYNAMIC,D3DFMT_R32F,D3DPOOL_DEFAULT,&deepCopy,nullptr))) return;
+        if (!readDepth(all) || FAILED(deepCopy->LockRect(0,&l,nullptr,0))) return;
+        for (int y=0;y<height;y++) memcpy(static_cast<char *>(l.pBits)+y*l.Pitch,&all[size_t(y)*width],width*4);
+        deepCopy->UnlockRect(0);
+        device->SetTexture(3,deepCopy);
+        for (auto t : {D3DSAMP_ADDRESSU,D3DSAMP_ADDRESSV}) device->SetSamplerState(3,t,D3DTADDRESS_CLAMP);
+        for (auto t : {D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER}) device->SetSamplerState(3,t,D3DTEXF_POINT);
+    }
     void flush() {
         if (waiting.empty() || !device) return;
         prepare();
+        if (held()) copyDepth();
         const UINT corners=waitingType==D3DPT_TRIANGLELIST ? 3 : waitingType==D3DPT_LINELIST ? 2 : 1;
-        device->DrawPrimitiveUP(waitingType,UINT(waiting.size())/corners,waiting.data(),sizeof(Vertex));
+        const auto draw=[&] { device->DrawPrimitiveUP(waitingType,UINT(waiting.size())/corners,waiting.data(),sizeof(Vertex)); };
+        if (unfogged()) {
+            // First the picture times the color before fog, then the fogged color on top
+            const auto &s=state;
+            if (s.blend[0]==BLEND_COLOR || s.blend[0]==BLEND_INV_COLOR || s.blend[0]==BLEND_SATURATE) missing("this blending with the color before fog");
+            ShaderKey k=shaderKey();
+            k.fog=k.multiply=k.add=0;
+            device->SetPixelShader(shader(k));
+            device->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE);
+            device->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_ZERO);
+            device->SetRenderState(D3DRS_ZWRITEENABLE,FALSE);
+            device->SetRenderState(D3DRS_COLORWRITEENABLE,s.colorMask ? 7 : 0);
+            draw();
+            dirty=true;
+            prepare();
+            device->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE);
+            device->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_ONE);
+            dirty=true;
+        }
+        draw();
         frontDrawn |= state.buffer==BUFFER_FRONT;
         waiting.clear();
     }
@@ -541,7 +603,10 @@ struct Glide {
         o.color[0]=c.r/255; o.color[1]=c.g/255; o.color[2]=c.b/255; o.color[3]=c.a/255;
         o.oow=v.oow;
         o.depth=v.ooz/65535;
-        o.z=s.depthMode==DEPTH_OFF ? 0 : waved() ? v.oow*std::exp2(-s.bias/4096.f) : o.depth+s.bias/65535.f;
+        o.at[0]=(o.x+0.5f)/width;
+        o.at[1]=(o.y+0.5f)/height;
+        if (stands()) o.z=s.depthMask ? (waved() ? v.oow : o.depth) : depthOf(uint16_t(s.bias));
+        else o.z=s.depthMode==DEPTH_OFF ? 0 : waved() ? v.oow*std::exp2(-s.bias/4096.f) : o.depth+s.bias/65535.f;
         // The second unit uses the numbers of the first, unless a hint says that they differ.
         const float q=s.hints&W_DIFF_TMU0 ? v.tmu[0].oow : v.oow;
         o.first[0]=v.tmu[0].sow; o.first[1]=v.tmu[0].tow; o.first[2]=q;
@@ -550,7 +615,7 @@ struct Glide {
         waiting.push_back(o);
     }
     void begin(D3DPRIMITIVETYPE type) {
-        if (type!=waitingType || waiting.size()>=30000) flush();
+        if (type!=waitingType || waiting.size()>=30000 || held() || unfogged()) flush();
         waitingType=type;
     }
     void triangle(const GrVertex &a,const GrVertex &b,const GrVertex &c,const GrVertex &first) {
@@ -581,6 +646,78 @@ struct Glide {
         if (!device) return;
         begin(D3DPT_POINTLIST);
         add(p,p);
+    }
+
+    // Smoothed edges. The cards had the alpha of vertices run out to zero over a rim outside the shape, and
+    // programs blend by it. The rim here is one pixel wide.
+    void rim(const GrVertex &v,const GrVertex &first,float x,float y) {
+        GrVertex o=v;
+        o.x=place(v.x)+x;
+        o.y=place(v.y)+y;
+        add(o,first);
+        if (x || y) waiting.back().color[3]=0;
+    }
+    // The edge after corner i gets a rim if its bit is set, and with all bits set the corners as well.
+    void smooth(const GrVertex *const *p,int count,uint32_t edges,const GrVertex &first) {
+        if (!device || count<3) return;
+        float area=0;
+        for (int i=0;i<count;i++) { const auto &a=*p[i], &b=*p[(i+1)%count]; area+=place(a.x)*place(b.y)-place(b.x)*place(a.y); }
+        if (area==0 || (state.cull && (area<0)==(state.cull==1))) return;
+        const auto out=[&](int i,float &x,float &y) {
+            const auto &a=*p[i], &b=*p[(i+1)%count];
+            x=place(b.y)-place(a.y);
+            y=place(a.x)-place(b.x);
+            const float l=std::sqrt(x*x+y*y)*(area<0 ? -1 : 1);
+            if (l==0) return false;
+            x/=l; y/=l;
+            return true;
+        };
+        for (int i=0;i<count;i++) {
+            float x, y, u, w;
+            if (!(i>31 || edges>>i&1) || !out(i,x,y)) continue;
+            const auto &a=*p[i], &b=*p[(i+1)%count];
+            begin(D3DPT_TRIANGLELIST);
+            rim(a,first,0,0); rim(b,first,0,0); rim(b,first,x,y);
+            begin(D3DPT_TRIANGLELIST);
+            rim(a,first,0,0); rim(b,first,x,y); rim(a,first,x,y);
+            if (edges!=~0u || !out((i+1)%count,u,w)) continue;
+            const float l=std::hypot(x+u,y+w), mx=l>0 ? (x+u)/l : x, my=l>0 ? (y+w)/l : y; // Halfway, for a round corner
+            begin(D3DPT_TRIANGLELIST);
+            rim(b,first,0,0); rim(b,first,x,y); rim(b,first,mx,my);
+            begin(D3DPT_TRIANGLELIST);
+            rim(b,first,0,0); rim(b,first,mx,my); rim(b,first,u,w);
+        }
+    }
+    void smoothPolygon(int count,const int *list,const GrVertex *v) {
+        if (!v || count<3) return;
+        polygon(count,list,v);
+        std::vector<const GrVertex *> p;
+        for (int i=0;i<count;i++) p.push_back(&v[list ? list[i] : i]);
+        smooth(p.data(),count,~0u,*p[0]);
+    }
+    void smoothTriangle(const GrVertex &a,const GrVertex &b,const GrVertex &c,uint32_t edges) {
+        triangle(a,b,c,a);
+        const GrVertex *const p[]={&a,&b,&c};
+        if (edges) smooth(p,3,edges,a);
+    }
+    void smoothLine(const GrVertex &a,const GrVertex &b) {
+        if (!device) return;
+        const bool flat=std::fabs(place(b.x)-place(a.x))>=std::fabs(place(b.y)-place(a.y));
+        for (float side : {-1.f,1.f}) {
+            const float x=flat ? 0 : side, y=flat ? side : 0;
+            begin(D3DPT_TRIANGLELIST);
+            rim(a,a,0,0); rim(b,a,0,0); rim(b,a,x,y);
+            begin(D3DPT_TRIANGLELIST);
+            rim(a,a,0,0); rim(b,a,x,y); rim(a,a,x,y);
+        }
+    }
+    void smoothPoint(const GrVertex &p) { // Reaches up to four pixels
+        if (!device) return;
+        static constexpr float at[][2]={{-1,-1},{1,-1},{1,1},{-1,1},{-1,-1}};
+        for (int i=0;i<4;i++) {
+            begin(D3DPT_TRIANGLELIST);
+            rim(p,p,0,0); rim(p,p,at[i][0],at[i][1]); rim(p,p,at[i+1][0],at[i+1][1]);
+        }
     }
 
     // The frame buffer
@@ -627,8 +764,8 @@ struct Glide {
         device->UpdateSurface(memory,&r,picture(buffer),&p);
         frontDrawn |= buffer==BUFFER_FRONT;
     }
-    bool fetchDepth(std::vector<float> &to) {
-        flush();
+    bool fetchDepth(std::vector<float> &to) { flush(); return readDepth(to); }
+    bool readDepth(std::vector<float> &to) {
         D3DLOCKED_RECT l;
         if (FAILED(deep->LockRect(&l,nullptr,D3DLOCK_READONLY))) return false;
         to.resize(size_t(width)*height);
@@ -641,6 +778,10 @@ struct Glide {
         if (IsRectEmpty(&r) || FAILED(deep->LockRect(&l,&r,0))) return;
         for (int y=r.top;y<r.bottom;y++) memcpy(static_cast<char *>(l.pBits)+(y-r.top)*l.Pitch,&from[size_t(y)*width+r.left],(r.right-r.left)*4);
         deep->UnlockRect();
+    }
+    uint32_t reordered(uint32_t v) const {
+        if (state.lfbOrder&1) v=__builtin_bswap32(v);
+        return state.lfbOrder&2 ? v<<16|v>>16 : v;
     }
     static bool deepMode(int mode) { return mode>=LFB_565_DEPTH && mode<=LFB_ZA16; }
     static int bytesOf(int mode) { return mode==LFB_888 || mode==LFB_8888 || (mode>=LFB_565_DEPTH && mode<=LFB_1555_DEPTH) ? 4 : 2; }
@@ -658,7 +799,6 @@ struct Glide {
         if (aux) mode=LFB_ZA16;
         else if (!write || mode==LFB_ANY) mode=LFB_565;
         if (!known(mode)) return false;
-        if (aux && state.depthMode==DEPTH_OFF && buffer!=BUFFER_DEPTH) missing("a lock of the alpha plane");
         if (origin==ORIGIN_ANY) origin=ORIGIN_UPPER;
         const int bytes=bytesOf(mode);
         l.stride=(width<=1024 ? 1024 : 2048)*bytes;
@@ -666,15 +806,17 @@ struct Glide {
         l.mode=mode;
         l.pipeline=write && pipeline && mode!=LFB_ZA16;
         l.origin=origin;
+        l.alpha=aux && buffer!=BUFFER_DEPTH && alphaPlane(); // Depth and alpha share this memory.
         l.bits.assign(size_t(l.stride)/4*height,0);
-        if (mode!=LFB_ZA16 && !fetch(buffer,l.picture)) return false;
-        if ((deepMode(mode) || (l.pipeline && state.depthMode!=DEPTH_OFF)) && !fetchDepth(l.depth)) return false;
+        if ((mode!=LFB_ZA16 || l.alpha) && !fetch(l.alpha ? state.buffer : buffer,l.picture)) return false;
+        if (((deepMode(mode) && !l.alpha) || (l.pipeline && state.depthMode!=DEPTH_OFF)) && !fetchDepth(l.depth)) return false;
         for (int y=0;y<height;y++) {
             auto row=reinterpret_cast<char *>(l.bits.data())+size_t(origin==ORIGIN_LOWER ? height-1-y : y)*l.stride;
             for (int x=0;x<width;x++) {
                 const size_t at=size_t(y)*width+x;
                 uint32_t v;
-                if (mode==LFB_ZA16) v=depthNumber(l.depth[at]);
+                if (l.alpha) v=l.picture[at]>>24;
+                else if (mode==LFB_ZA16) v=depthNumber(l.depth[at]);
                 else {
                     uint32_t c=l.picture[at];
                     // The same change twice leads back. For the two orders with alpha last it is another one.
@@ -705,8 +847,15 @@ struct Glide {
         const RECT open=clip();
         for (int y=0;y<height;y++) {
             const size_t start=size_t(l.origin==ORIGIN_LOWER ? height-1-y : y)*l.stride;
-            const auto row=reinterpret_cast<const char *>(l.bits.data())+start, old=reinterpret_cast<const char *>(l.before.data())+start;
+            auto row=reinterpret_cast<const char *>(l.bits.data())+start, old=reinterpret_cast<const char *>(l.before.data())+start;
             if (!memcmp(row,old,width*bytes)) continue;
+            std::vector<uint32_t> turned[2];
+            if (state.lfbOrder) for (int n=0;n<2;n++) {
+                turned[n].resize((width*bytes+3)/4);
+                memcpy(turned[n].data(),n ? old : row,turned[n].size()*4);
+                for (auto &w : turned[n]) w=reordered(w);
+                (n ? old : row)=reinterpret_cast<const char *>(turned[n].data());
+            }
             all.top=std::min<LONG>(all.top,y);
             all.bottom=y+1;
             for (int x=0;x<width;x++) {
@@ -714,12 +863,14 @@ struct Glide {
                 if (v==pixel(old,x,bytes)) continue;
                 all.left=std::min<LONG>(all.left,x);
                 all.right=std::max<LONG>(all.right,x+1);
-                if (l.pipeline) through(l.picture,l.depth,open,x,y,v,l.mode);
+                if (l.alpha) { auto &p=l.picture[size_t(y)*width+x]; p=(p&0xffffff)|v<<24; }
+                else if (l.pipeline) through(l.picture,l.depth,open,x,y,v,l.mode);
                 else put(l.picture,l.depth,size_t(y)*width+x,v,l.mode);
             }
         }
-        if (l.mode!=LFB_ZA16) store(buffer,l.picture,all);
-        if (l.pipeline ? state.depthMode!=DEPTH_OFF && state.depthMask : deepMode(l.mode)) storeDepth(l.depth,all);
+        if (l.mode!=LFB_ZA16 || l.alpha) store(l.alpha ? state.buffer : buffer,l.picture,all);
+        if (l.alpha) {}
+        else if (l.pipeline ? state.depthMode!=DEPTH_OFF && state.depthMask : deepMode(l.mode)) storeDepth(l.depth,all);
         dirty=true;
         if (frontDrawn) show(0);
         return true;
@@ -744,6 +895,17 @@ struct Glide {
         }
         return 0;
     }
+    // How much fog a written pixel gets. The manual only says that its depth counts for fog. As with drawn ones, a
+    // Z-buffer is taken to hold 65535/w.
+    float fogAt(uint16_t z,uint32_t alpha) const {
+        if ((state.fogMode&3)==FOG_ALPHA) return alpha/255.f;
+        if ((state.fogMode&3)==FOG_Z) return z/65535.f;
+        const float w=std::clamp(1/std::max(depthOf(z),1/65535.f),1.f,65535.f);
+        int e;
+        const float m=std::frexp(w,&e), at=std::min((e-1)*4+8-4/m,float(FOG_STEPS-1));
+        const int i=std::min(int(at),FOG_STEPS-2);
+        return (state.fog[i]+(at-i)*(state.fog[i+1]-state.fog[i]))/255;
+    }
     void through(std::vector<uint32_t> &picture,std::vector<float> &depth,const RECT &open,int x,int y,uint32_t v,int mode) const {
         const size_t at=size_t(y)*width+x;
         const auto &s=state;
@@ -756,15 +918,18 @@ struct Glide {
         if (s.chroma && !((c^s.chromaColor)&0xffffff)) return;
         if (!passes(s.alphaTest,c>>24,s.reference)) return;
         if (tests && !passes(s.depthTest,z,depthNumber(depth[at]))) return;
-        if (s.fogMode&3) missing("fog on frame buffer writes");
+        const float fog=s.fogMode&3 ? fogAt(z,c>>24) : 0;
+        const bool only=s.fogMode&FOG_MULT2, own=s.fogMode&FOG_ADD2;
         uint32_t &to=picture[at];
         const bool plane=alphaPlane();
         const float alpha=(c>>24)/255.f, toAlpha=plane ? (to>>24)/255.f : 1;
         if (s.colorMask) {
             uint32_t made=to&0xff000000;
             for (int i=0;i<24;i+=8) {
-                const float a=(c>>i&255)/255.f, b=(to>>i&255)/255.f;
-                made|=uint32_t(std::clamp(a*factor(s.blend[0],true,a,b,alpha,toAlpha)+b*factor(s.blend[1],false,a,b,alpha,toAlpha),0.f,1.f)*255+0.5f)<<i;
+                const float plain=(c>>i&255)/255.f, b=(to>>i&255)/255.f;
+                float a=plain;
+                if (s.fogMode&3) a=(only ? 0 : a*(1-fog))+(own ? 0 : fog*(s.fogColor>>i&255)/255.f);
+                made|=uint32_t(std::clamp(a*factor(s.blend[0],true,a,b,alpha,toAlpha)+b*factor(s.blend[1],false,s.blend[1]==BLEND_SATURATE ? plain : a,b,alpha,toAlpha),0.f,1.f)*255+0.5f)<<i;
             }
             to=made;
         }
@@ -774,19 +939,41 @@ struct Glide {
     bool readRegion(int buffer,uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint32_t stride,void *to) {
         if (!device || !to || x>uint32_t(width) || y>uint32_t(height) || w>width-x || h>height-y) return false;
         const bool aux=buffer>=BUFFER_AUX && buffer<=BUFFER_ALPHA;
+        const bool plane=aux && buffer!=BUFFER_DEPTH && alphaPlane();
         std::vector<uint32_t> picture;
         std::vector<float> depth;
-        if (aux ? !fetchDepth(depth) : !fetch(buffer,picture)) return false;
+        if (aux && !plane ? !fetchDepth(depth) : !fetch(plane ? state.buffer : buffer,picture)) return false;
         for (uint32_t j=0;j<h;j++) for (uint32_t i=0;i<w;i++) {
             const size_t at=size_t(y+j)*width+x+i;
-            const uint16_t v=aux ? depthNumber(depth[at]) : uint16_t(pack(picture[at],LFB_565));
+            const uint16_t v=plane ? uint16_t(picture[at]>>24) : aux ? depthNumber(depth[at]) : uint16_t(pack(picture[at],LFB_565));
             memcpy(static_cast<char *>(to)+size_t(j)*stride+i*2,&v,2);
         }
         return true;
     }
+    // Runs of a count and a color with 16 bits each, over all rows. The manual names both words and says that
+    // counts below zero are ignored. The rest is not described.
+    static std::vector<uint16_t> unpackRuns(const int16_t *from,size_t pixels) {
+        std::vector<uint16_t> to;
+        to.reserve(pixels);
+        for (size_t n=0;to.size()<pixels && n<pixels;n++) {
+            int16_t count;
+            uint16_t color;
+            memcpy(&count,from+n*2,2);
+            memcpy(&color,from+n*2+1,2);
+            if (count>0) to.insert(to.end(),std::min(size_t(count),pixels-to.size()),color);
+        }
+        to.resize(pixels);
+        return to;
+    }
     bool writeRegion(int buffer,uint32_t x,uint32_t y,int mode,uint32_t w,uint32_t h,int stride,const void *from,bool pipeline=false) {
         if (!device || !from || x>uint32_t(width) || y>uint32_t(height)) return false;
-        if (mode==LFB_RLE16) missing("packed pixels for the frame buffer");
+        std::vector<uint16_t> unpacked;
+        if (mode==LFB_RLE16) {
+            unpacked=unpackRuns(static_cast<const int16_t *>(from),size_t(w)*h);
+            from=unpacked.data();
+            stride=int(w)*2;
+            mode=LFB_565;
+        }
         if (!known(mode)) return false;
         w=std::min<uint32_t>(w,width-x);
         h=std::min<uint32_t>(h,height-y);

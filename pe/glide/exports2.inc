@@ -42,15 +42,19 @@ API(void) grDrawPolygonVertexList(int count,const GrVertex *v) { glide.polygon(c
 API(void) grDrawPlanarPolygonVertexList(int count,const GrVertex *v) { glide.polygon(count,nullptr,v); }
 API(void) grDrawLine(const GrVertex *a,const GrVertex *b) { glide.line(*a,*b); }
 API(void) grDrawPoint(const GrVertex *p) { glide.point(*p); }
-// Without smoothed edges for now
-API(void) grAADrawTriangle(const GrVertex *a,const GrVertex *b,const GrVertex *c,int,int,int) { missing("smoothed edges"); glide.triangle(*a,*b,*c,*a); }
-API(void) grAADrawPolygon(int count,const int *list,const GrVertex *v) { missing("smoothed edges"); glide.polygon(count,list,v); }
-API(void) grAADrawPolygonVertexList(int count,const GrVertex *v) { missing("smoothed edges"); glide.polygon(count,nullptr,v); }
-API(void) grAADrawLine(const GrVertex *a,const GrVertex *b) { missing("smoothed edges"); glide.line(*a,*b); }
-API(void) grAADrawPoint(const GrVertex *p) { missing("smoothed edges"); glide.point(*p); }
+API(void) grAADrawTriangle(const GrVertex *a,const GrVertex *b,const GrVertex *c,int ab,int bc,int ca) {
+    glide.smoothTriangle(*a,*b,*c,(ab ? 1 : 0)|(bc ? 2 : 0)|(ca ? 4 : 0));
+}
+API(void) grAADrawPolygon(int count,const int *list,const GrVertex *v) { glide.smoothPolygon(count,list,v); }
+API(void) grAADrawPolygonVertexList(int count,const GrVertex *v) { glide.smoothPolygon(count,nullptr,v); }
+API(void) grAADrawLine(const GrVertex *a,const GrVertex *b) { glide.smoothLine(*a,*b); }
+API(void) grAADrawPoint(const GrVertex *p) { glide.smoothPoint(*p); }
 // The clip window cuts every triangle here, so these do the same as the plain ones.
 API(void) guDrawTriangleWithClip(const GrVertex *a,const GrVertex *b,const GrVertex *c) { glide.triangle(*a,*b,*c,*a); }
-API(void) guAADrawTriangleWithClip(const GrVertex *a,const GrVertex *b,const GrVertex *c) { missing("smoothed edges"); glide.triangle(*a,*b,*c,*a); }
+API(void) guAADrawTriangleWithClip(const GrVertex *a,const GrVertex *b,const GrVertex *c) {
+    const GrVertex v[]={*a,*b,*c};
+    glide.smoothPolygon(3,nullptr,v);
+}
 API(void) guDrawPolygonVertexListWithClip(int count,const GrVertex *v) { glide.polygon(count,nullptr,v); }
 
 // States
@@ -191,7 +195,20 @@ API(uint16_t *) guTexCreateColorMipMap() { missing("guTexCreateColorMipMap"); re
 API(int) grLfbWriteRegion(int buffer,uint32_t x,uint32_t y,int mode,uint32_t w,uint32_t h,int stride,void *from) {
     return glide.writeRegion(buffer,x,y,mode,w,h,stride,from);
 }
-API(int) guEncodeRLE16(void *,void *,uint32_t,uint32_t) { missing("packing pixels"); return 0; }
+// Gives the size in bytes. Without a place to write to it only counts.
+API(int) guEncodeRLE16(void *to,void *from,uint32_t width,uint32_t height) {
+    if (!from) return 0;
+    const auto in=static_cast<const uint16_t *>(from);
+    auto out=static_cast<uint16_t *>(to);
+    const size_t all=size_t(width)*height;
+    size_t words=0;
+    for (size_t i=0,n;i<all;i+=n) {
+        for (n=1;i+n<all && n<32767 && in[i+n]==in[i];n++) {}
+        if (out) { out[words]=uint16_t(n); out[words+1]=in[i]; }
+        words+=2;
+    }
+    return int(words*2);
+}
 API(uint32_t) guEndianSwapWords(uint32_t v) { return __builtin_bswap32(v); }
 API(uint16_t) guEndianSwapBytes(int v) { return __builtin_bswap16(uint16_t(v)); }
 

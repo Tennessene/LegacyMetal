@@ -10,7 +10,7 @@ API(uint32_t) grSstWinOpen(uint32_t window,int resolution,int,int colors,int ori
     space={};
     space.width=float(glide.width);
     space.height=float(glide.height);
-    last.any=false;
+    last.any=smoothed=false;
     return 1;
 }
 API(int) grSstWinClose(uint32_t context) {
@@ -113,8 +113,8 @@ API(Function) grGetProcAddress(const char *name) {
     std::fprintf(stderr,"LegacyMetal Glide has no %s\n",name);
     return nullptr;
 }
-API(void) grEnable(uint32_t what) { if (what==1) missing("smoothed edges"); } // The others choose dithering, the logo and how the display smooths
-API(void) grDisable(uint32_t) {}
+API(void) grEnable(uint32_t what) { if (what==1) smoothed=true; } // The others choose dithering, the logo and how the display smooths
+API(void) grDisable(uint32_t what) { if (what==1) smoothed=false; }
 
 // Vertices
 API(void) grVertexLayout(uint32_t name,int offset,uint32_t on) {
@@ -129,9 +129,11 @@ API(void) grCoordinateSpace(int mode) { space.clip=mode==1; }
 API(void) grDepthRange(float from,float to) { space.from=from; space.to=to; }
 API(void) grViewport(int x,int y,int width,int height) { space.left=float(x); space.top=float(y); space.width=float(width); space.height=float(height); }
 API(void) grDrawTriangle(const void *a,const void *b,const void *c) { corners(vertex(a),vertex(b),vertex(c)); }
-API(void) grAADrawTriangle(const void *a,const void *b,const void *c,int,int,int) { missing("smoothed edges"); corners(vertex(a),vertex(b),vertex(c)); }
-API(void) grDrawLine(const void *a,const void *b) { glide.line(vertex(a),vertex(b)); }
-API(void) grDrawPoint(const void *p) { glide.point(vertex(p)); }
+API(void) grAADrawTriangle(const void *a,const void *b,const void *c,int ab,int bc,int ca) {
+    glide.smoothTriangle(vertex(a),vertex(b),vertex(c),(ab ? 1 : 0)|(bc ? 2 : 0)|(ca ? 4 : 0));
+}
+API(void) grDrawLine(const void *a,const void *b) { line(vertex(a),vertex(b)); }
+API(void) grDrawPoint(const void *p) { point(vertex(p)); }
 API(void) grDrawVertexArray(uint32_t mode,int count,const void *const *list) { if (list) primitives(mode,count,[&](int i) { return vertex(list[i]); }); }
 API(void) grDrawVertexArrayContiguous(uint32_t mode,int count,const void *first,uint32_t stride) {
     if (first) primitives(mode,count,[&](int i) { return vertex(static_cast<const char *>(first)+size_t(i)*stride); });

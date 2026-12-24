@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel adds on its branch legacymetal. The Unreal Tournament demo of 1999 plays through Glide there, also from the app. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. The white glare in TrackMania's highest level is the game's own effect, since CrossOver's Direct3D shows the same.",
+  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel adds on its branch legacymetal. The Unreal Tournament demo of 1999 plays through Glide there, also from the app. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. The white glare in TrackMania's highest level is the game's own effect, since CrossOver's Direct3D shows the same. Most of the rarer parts of Glide are built, among them smoothed edges and texture files.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-23T23:39:46+00:00"
+      "recorded": "2026-12-24T00:28:44+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-23T23:39:49+00:00"
+      "recorded": "2026-12-24T00:28:44+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-23T23:39:49+00:00"
+      "recorded": "2026-12-24T00:28:45+00:00"
     },
     "control": {
       "status": "pass",
@@ -168,15 +168,15 @@
     },
     "stock-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T23:39:55+00:00"
+      "recorded": "2026-12-24T00:29:15+00:00"
     },
     "crossover-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T23:40:14+00:00"
+      "recorded": "2026-12-24T00:29:23+00:00"
     },
     "schnitzel-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T23:40:03+00:00"
+      "recorded": "2026-12-24T00:29:19+00:00"
     },
     "crossover-glide": {
       "status": "pass",
@@ -192,7 +192,7 @@
     },
     "schnitzel-component-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T23:42:17+00:00"
+      "recorded": "2026-12-24T00:30:00+00:00"
     }
   },
   "milestones": [
@@ -1506,6 +1506,24 @@
           "state": "done",
           "evidence": "docs/logs/component/schnitzel.log",
           "check": "schnitzel-component-offscreen"
+        },
+        {
+          "name": "Smoothed edges",
+          "state": "done",
+          "evidence": "docs/logs/glide/rare-parts.log",
+          "check": "crossover-glide-offscreen"
+        },
+        {
+          "name": "Depth test against the bias",
+          "state": "done",
+          "evidence": "docs/logs/glide/rare-parts.log",
+          "check": "crossover-glide-offscreen"
+        },
+        {
+          "name": "Texture files and packed pixels",
+          "state": "done",
+          "evidence": "docs/logs/glide/rare-parts.log",
+          "check": "crossover-glide-offscreen"
         }
       ]
     },

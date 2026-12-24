@@ -12,11 +12,24 @@ Written on December 23, 2026. Glide 2 (glide2x.dll, 32-bit) is [built](#glide-2-
 
 Written to the log as unsupported, and not built:
 
-- Smoothed edges, drawn as plain ones.
-- A depth test against the bias, fog on frame buffer writes that go through the pixel units, blending with the color before fog, clearing alpha without color, drawing into the aux buffer, locks of the alpha plane.
-- Textures and pixels packed with RLE, files with textures (3df), other byte orders of the frame buffer, counted pixels, film functions.
+- Blending with the color before fog together with a factor that depends on the picture's color, and drawing into the aux buffer, which the manual does not allow.
+- Compressed textures through ConvertAndDownloadRle, counted pixels, film functions and guTexCreateColorMipMap. Apart from the counters, no description of them was found.
+- In Glide 3, fog by a coordinate of its own and palettes with alpha.
 
 Dithering does nothing, since pictures have 8 bits for each color. A program sees a Voodoo2 with two texture chips of 4 MB. The list below is the plan from before, which the code follows except where this section says otherwise.
+
+## Rarer parts, as built
+
+Since session 73, in all three versions as far as they have them. [Hidden probes](logs/glide/rare-parts.log) check each one on the three engines. No game was seen to use them.
+
+- **Smoothed edges.** A rim of one pixel outside the shape, where alpha runs out to zero. Programs blend by it, as the [manual](https://www.gamers.org/dEngine/xf3D/glide/glideref.htm) asks. It says that such lines are fatter, but not how wide the rim is, so one pixel is a choice. With grEnable in Glide 3, strips and fans get it on their outside only.
+- **A depth test against the bias.** The manual describes it: the bias is compared, and the pixel's own depth is written. When both are needed, each triangle reads the depth buffer first, which is slow.
+- **Blending with the color before fog**, in two steps for each triangle. The manual has no words for it, so its name stands for the rule.
+- **Alpha without color** in clears, and locks and reads of the alpha plane. Depth and alpha share memory, so an aux lock shows alpha while depth is off and alpha is written.
+- **Fog on written pixels**, by the constant alpha or by a table over their depth. That a Z-buffer holds 65535/w there is an assumption.
+- **Packed pixels** (RLE16) for grLfbWriteRegion, and guEncodeRLE16. The manual names a count and a color. That runs go on over rows is an assumption.
+- **Other byte orders** for written pixels. The header only names the two switches, so their effect is an assumption.
+- **Texture files** (3df). The lines and pixels follow the [TexUS document](https://users.cg.tuwien.ac.at/wimmer/view3dx/TEXUS.html). The layout of their color tables is an assumption. A file whose size does not fit exactly is refused. No real file was at hand.
 
 ## Early Glide, as built
 

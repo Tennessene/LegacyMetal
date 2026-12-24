@@ -77,7 +77,6 @@ API(void) grDepthBiasLevel(int level) { glide.change([&](State &s) { s.bias=int1
 API(void) grDepthBufferFunction(int f) { glide.change([&](State &s) { s.depthTest=f&7; }); }
 API(void) grDepthBufferMode(int mode) {
     if (mode<DEPTH_OFF || mode>DEPTH_W_BIAS) return;
-    if (mode>=DEPTH_Z_BIAS) missing("a depth test against the bias");
     glide.change([&](State &s) { s.depthMode=mode; });
 }
 API(void) grDepthMask(int on) { glide.change([&](State &s) { s.depthMask=on!=0; }); }
@@ -122,14 +121,28 @@ API(void) grTexCombine(int n,int function,int factor,int alphaFunction,int alpha
 API(void) grTexMultibase(int n,int on) { UNIT(u.multibase=on!=0;); }
 
 // Textures by number. Glide hands out the memory.
-API(int) gu3dfGetInfo(const char *,void *) { missing("files with textures"); return 0; }
-API(int) gu3dfLoad(const char *,void *) { missing("files with textures"); return 0; }
+// The first function tells how much memory the levels need, and the program puts it into data for the second.
+API(int) gu3dfGetInfo(const char *name,Gu3dfInfo *out) {
+    TextureFile f;
+    if (!out || !f.read(name)) return 0;
+    out->header={uint32_t(levelWidth(f.large,f.shape)),uint32_t(levelHeight(f.large,f.shape)),POWERS ? 8-f.small : f.small,POWERS ? 8-f.large : f.large,
+                 POWERS ? 3-f.shape : f.shape,f.format};
+    out->size=f.bytes;
+    return 1;
+}
+API(int) gu3dfLoad(const char *name,Gu3dfInfo *out) {
+    TextureFile f;
+    if (!out || !out->data || !f.read(name)) return 0;
+    f.table(*out);
+    f.levels(out->data);
+    return 1;
+}
 
 // The frame buffer
 API(int) grLfbLock(int type,int buffer,int mode,int origin,int pipeline,GrLfbInfo *info) { return glide.lock(type,buffer,mode,origin,pipeline,info); }
 API(int) grLfbUnlock(int type,int buffer) { return glide.unlock(type,buffer); }
 API(void) grLfbConstantAlpha(int v) { glide.change([&](State &s) { s.lfbAlpha=uint8_t(v); }); }
 API(void) grLfbConstantDepth(int v) { glide.change([&](State &s) { s.lfbDepth=uint16_t(v); }); }
-API(void) grLfbWriteColorSwizzle(int bytes,int words) { if (bytes || words) missing("frame buffer writes in another byte order"); }
+API(void) grLfbWriteColorSwizzle(int bytes,int words) { glide.change([&](State &s) { s.lfbOrder=(bytes ? 1 : 0)|(words ? 2 : 0); }); }
 API(void) grLfbWriteColorFormat(int format) { glide.change([&](State &s) { s.lfbFormat=format&3; }); }
 API(int) grLfbReadRegion(int buffer,uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint32_t stride,void *to) { return glide.readRegion(buffer,x,y,w,h,stride,to); }

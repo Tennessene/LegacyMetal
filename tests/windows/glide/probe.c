@@ -14,6 +14,7 @@ typedef struct { float x, y, z, r, g, b, ooz, a, oow; Tmu tmu[2]; } V;
 typedef struct { int small, large, aspect, format; void *data; } Info;
 typedef struct { int size; void *bits; DWORD stride; int mode, origin; } Lfb;
 typedef struct { BYTE y[16]; SHORT i[4][3], q[4][3]; DWORD packed[12]; } Ncc;
+typedef struct { DWORD width, height; int small, large, aspect, format; union { Ncc ncc; DWORD palette[256]; } table; void *data; DWORD size; } File;
 #define CHECK(x) do { if (!(x)) { printf("FAIL line %d %s\n",__LINE__,#x); return 0; } } while (0)
 
 // Every function by the name that programs look for
@@ -40,7 +41,10 @@ typedef struct { BYTE y[16]; SHORT i[4][3], q[4][3]; DWORD packed[12]; } Ncc;
     F(int,grLfbLock,24,(int,int,int,int,int,Lfb *)) F(int,grLfbUnlock,8,(int,int)) F(int,grLfbReadRegion,28,(int,DWORD,DWORD,DWORD,DWORD,DWORD,void *)) \
     F(int,grLfbWriteRegion,32,(int,DWORD,DWORD,int,DWORD,DWORD,int,void *)) F(void,grGammaCorrectionValue,4,(float)) F(void,grLfbConstantAlpha,4,(int)) F(void,grLfbConstantDepth,4,(int)) F(void,grDitherMode,4,(int)) \
     F(DWORD,guTexAllocateMemory,60,(int,int,int,int,int,int,int,int,int,int,int,int,int,float,int)) F(void,guTexDownloadMipMap,12,(DWORD,const void *,const Ncc *)) \
-    F(void,guTexSource,4,(DWORD)) F(void,guTexMemReset,0,(void)) F(DWORD,guTexMemQueryAvail,4,(int)) F(void,grDisableAllEffects,0,(void))
+    F(void,guTexSource,4,(DWORD)) F(void,guTexMemReset,0,(void)) F(DWORD,guTexMemQueryAvail,4,(int)) F(void,grDisableAllEffects,0,(void)) \
+    F(void,grAADrawTriangle,24,(const V *,const V *,const V *,int,int,int)) F(void,grAADrawPolygonVertexList,8,(int,const V *)) F(void,grAADrawLine,8,(const V *,const V *)) \
+    F(void,grAADrawPoint,4,(const V *)) F(int,guEncodeRLE16,16,(void *,void *,DWORD,DWORD)) F(void,grLfbWriteColorSwizzle,8,(int,int)) \
+    F(int,gu3dfGetInfo,8,(const char *,File *)) F(int,gu3dfLoad,8,(const char *,File *))
 #define F(result,name,size,args) static result (__stdcall *name) args;
 LIST
 #undef F
@@ -675,6 +679,190 @@ static int buffers(void) {
     puts("PASS saved states");
     return 1;
 }
+// Rarer parts
+static int rims(void) {
+    plain();
+    grAlphaBlendFunction(1,5,4,0);
+    grBufferClear(0,0,0);
+    V v[4]={corner(10,10,1,0,0,0xffff0000),corner(20,10,1,0,0,0xffff0000),corner(20,20,1,0,0,0xffff0000),corner(10,20,1,0,0,0xffff0000)};
+    grAADrawPolygonVertexList(4,v);
+    // The centers of the rim lie half a pixel outside.
+    SHOWS("inside",10,10,0xff0000); SHOWS("inside",19,19,0xff0000);
+    CLOSE("left rim",9,15,0x800000,12); CLOSE("right rim",20,15,0x800000,12); CLOSE("upper rim",15,9,0x800000,12); CLOSE("lower rim",15,20,0x800000,12);
+    SHOWS("beyond the rim",8,15,0); SHOWS("beyond the rim",15,21,0);
+    CHECK((at(20,20)>>16)>0x20 && (at(20,20)>>16)<0xb0); // The corner
+    // Only the edges that are asked for, in both directions around
+    for (int turn=0;turn<2;turn++) {
+        const float x=(float)(40+turn*30);
+        V a=corner(x,10,1,0,0,~0u), b=corner(x+20,10,1,0,0,~0u), c=corner(x,30,1,0,0,~0u);
+        if (turn) grAADrawTriangle(&a,&c,&b,0,0,1); else grAADrawTriangle(&a,&b,&c,1,0,0);
+        CLOSE("chosen edge",(int)x+5,9,0x808080,12); SHOWS("other edge",(int)x-1,15,0); SHOWS("inside",(int)x+2,12,0xffffff);
+    }
+    // Half transparent, where the rim has half of that
+    for (int i=0;i<4;i++) { v[i].x+=100; v[i].a=128; }
+    grAADrawPolygonVertexList(4,v);
+    CLOSE("transparent",115,15,0x800000,12); CLOSE("transparent rim",109,15,0x400000,12);
+    V a=corner(10.5f,50.5f,1,0,0,~0u), b=corner(40.5f,50.5f,1,0,0,~0u);
+    grAADrawLine(&a,&b);
+    SHOWS("line",25,50,0xffffff); SHOWS("beside the line",25,49,0); SHOWS("beside the line",25,51,0);
+    a.y=b.y=61;
+    grAADrawLine(&a,&b);
+    CLOSE("line between two rows",25,60,0x808080,12); CLOSE("line between two rows",25,61,0x808080,12); SHOWS("beside it",25,62,0);
+    a=corner(60,60,1,0,0,~0u);
+    grAADrawPoint(&a);
+    for (int i=0;i<4;i++) CLOSE("point on four pixels",59+(i&1),59+i/2,0x808080,12);
+    a=corner(70.5f,60.5f,1,0,0,~0u);
+    grAADrawPoint(&a);
+    SHOWS("point on one pixel",70,60,0xffffff); SHOWS("beside the point",71,60,0);
+    // A triangle that culling removes has no rim either.
+    a=corner(200,10,1,0,0,~0u); b=corner(220,10,1,0,0,~0u);
+    V c=corner(200,30,1,0,0,~0u);
+    const float area=(a.x-b.x)*(b.y-c.y)-(b.x-c.x)*(a.y-b.y);
+    grCullMode(area<0 ? 1 : 2);
+    grAADrawTriangle(&a,&b,&c,1,1,1);
+    SHOWS("culled",205,15,0); SHOWS("culled rim",205,9,0);
+    puts("PASS smoothed edges");
+    return 1;
+}
+static int stand_ins(void) {
+    // The bias takes the place of the depth in the test. The depth of the pixel is written.
+    for (int mode=3;mode<=4;mode++) for (int f=0;f<8;f++) for (int n=0;n<3;n++) for (int write=0;write<2;write++) {
+        static const int zs[]={1000,20000,30000}, ws[]={0x1000,0x1800,0x2400}; // 0x1000 is 2, 0x1800 is 3 and 0x2400 is 5
+        const int *levels=mode==3 ? zs : ws;
+        plain();
+        grDepthBufferMode(mode-2);
+        grDepthMask(1);
+        grBufferClear(0x0000ff,0,levels[1]);
+        grDepthBufferMode(mode);
+        grDepthBufferFunction(f);
+        grDepthBiasLevel(levels[n]);
+        grDepthMask(write);
+        quad4(10,10,20,20,4,0,0,0xffff0000);
+        const int pass=f>>n&1; // Less, equal, greater
+        WORD z=0;
+        CHECK(grLfbReadRegion(3,15,15,1,1,2,&z));
+        const int want=pass && write ? (mode==3 ? 65535/4 : 0x2000) : levels[1];
+        if (abs((int)z-want)>1) { printf("FAIL depth %d not %d, mode %d test %d bias %d write %d\n",z,want,mode,f,n,write); return 0; }
+        CHECK(shows(__LINE__,"bias as depth",15,15,pass ? 0xff0000 : 0x0000ff,9));
+    }
+    puts("PASS tests against the bias");
+    // Blending with the color before fog
+    plain();
+    grFogColorValue(0x00ff00);
+    grFogMode(1);
+    grBufferClear(0xc0c0c0,0,0);
+    grAlphaBlendFunction(4,15,4,0);
+    quad(10,10,20,20,0x40804020); // A quarter of fog
+    CLOSE("color before fog",15,15,0xc0a030,12);
+    grAlphaBlendFunction(0,15,4,0);
+    quad(30,10,40,20,0x40804020);
+    CLOSE("only the picture",35,15,0x603018,12);
+    puts("PASS blending with the color before fog");
+    // Alpha alone
+    plain();
+    grColorMask(1,1);
+    grBufferClear(0x306090,0x40,0);
+    grColorMask(0,1);
+    grClipWindow(0,0,30,H);
+    grBufferClear(0xffffff,0x80,0);
+    grClipWindow(0,0,W,H);
+    WORD a[2]={0};
+    CHECK(grLfbReadRegion(4,29,5,2,1,4,a) && a[0]==0x80 && a[1]==0x40);
+    SHOWS("color stays",5,5,0x306090);
+    Lfb l={.size=sizeof l};
+    CHECK(grLfbLock(1,2,15,0,0,&l) && ((WORD *)l.bits)[3]==0x80);
+    ((WORD *)l.bits)[3]=0x20;
+    CHECK(grLfbUnlock(1,2) && grLfbReadRegion(4,3,0,2,1,4,a) && a[0]==0x20 && a[1]==0x80);
+    SHOWS("color stays",3,0,0x306090);
+    puts("PASS alpha plane");
+    return 1;
+}
+static int packed(void) {
+    WORD plain_[8*4], runs[64], back[8*4];
+    for (int i=0;i<32;i++) plain_[i]=(WORD)(i<13 ? 0xf800 : i<14 ? 0x07e0 : 0x001f);
+    plain();
+    grBufferClear(0,0,0);
+    CHECK(guEncodeRLE16(NULL,plain_,8,4)==12 && guEncodeRLE16(runs,plain_,8,4)==12 && runs[0]==13 && runs[1]==0xf800);
+    CHECK(grLfbWriteRegion(1,40,40,128,8,4,16,runs) && grLfbReadRegion(1,40,40,8,4,16,back) && !memcmp(back,plain_,sizeof back));
+    WORD v=1;
+    CHECK(grLfbReadRegion(1,48,40,1,1,2,&v) && !v);
+    puts("PASS packed pixels");
+    // Bytes of a word turned around, halves of a word changed, and both
+    static const struct { int bytes, words; DWORD in; } orders[]={{0,0,0x001ff800},{1,0,0x00f81f00},{0,1,0xf800001f},{1,1,0x1f0000f8}};
+    for (int i=0;i<4;i++) {
+        Lfb l={.size=sizeof l};
+        grBufferClear(0x808080,0,0);
+        grLfbWriteColorSwizzle(orders[i].bytes,orders[i].words);
+        CHECK(grLfbLock(1,1,0,0,0,&l));
+        ((DWORD *)l.bits)[4]=orders[i].in;
+        CHECK(grLfbUnlock(1,1));
+        SHOWS("first pixel",8,0,0xff0000); SHOWS("second pixel",9,0,0x0000ff); SHOWS("left alone",7,0,0x808080); SHOWS("left alone",10,0,0x808080);
+    }
+    grLfbWriteColorSwizzle(0,0);
+    puts("PASS orders of bytes");
+    // Fog on written pixels: by the constant alpha, and by a table over the depth
+    BYTE t[64];
+    for (int i=0;i<64;i++) t[i]=(BYTE)(i*4);
+    grFogTable(t);
+    grFogColorValue(0x00ff00);
+    for (int mode=1;mode<=2;mode++) {
+        Lfb l={.size=sizeof l};
+        grBufferClear(0,0,0);
+        grFogMode(mode);
+        grLfbConstantAlpha(64);
+        grDepthBufferMode(2);
+        grDepthBufferFunction(7);
+        grLfbConstantDepth(0x4000); // 16 as a small float, which is step 16
+        CHECK(grLfbLock(1,1,0,0,1,&l));
+        ((WORD *)l.bits)[5]=0xf800;
+        CHECK(grLfbUnlock(1,1));
+        CLOSE("fog on a written pixel",5,0,0xbf4000,10);
+    }
+    plain();
+    grLfbConstantAlpha(255);
+    puts("PASS fog on written pixels");
+    return 1;
+}
+static int files(void) {
+    // Two by one with every size of number, and with both kinds of tables
+    static const struct { const char *head; int format, texel, table; } kinds[]={
+        {"3df v1.1\nargb4444\nlod range: 4 8\naspect ratio: 2 1\n",12,2,0}, {"3df v1.0\n# a comment\ncolor format: i8\nlod range: 4 8\naspect ratio: 2 1\n",3,1,0},
+        {"3df v1.1\np8\nlod range: 4 8\naspect ratio: 2 1\n",5,1,1024}, {"3df v1.1\nyiq\nlod range: 4 8\naspect ratio: 2 1\n",1,1,80}};
+    char name[MAX_PATH], temp[MAX_PATH];
+    CHECK(GetTempPathA(MAX_PATH,temp) && GetTempFileNameA(temp,"3df",0,name));
+    for (int k=0;k<4;k++) {
+        BYTE data[2048];
+        int n=0;
+        const int pixels=8*4+4*2;
+        for (int i=0;i<kinds[k].table;i++) data[n++]=0;
+        if (kinds[k].table==1024) { data[7*4+1]=0x11; data[7*4+2]=0x22; data[7*4+3]=0x33; }
+        if (kinds[k].table==80) { data[5*2+1]=0x60; data[(16+3+0)*2+1]=0x10; data[(28+6+2)*2]=0xff; data[(28+6+2)*2+1]=0xf0; } // Y 5, red of I 1, blue of Q 2 with -16
+        for (int i=0;i<pixels;i++) { if (kinds[k].texel==2) data[n++]=0x8f; data[n++]=(BYTE)(kinds[k].texel==2 ? 0x10+(i>=32) : k==3 ? 0x56 : 7); }
+        FILE *f=fopen(name,"wb");
+        CHECK(f && fwrite(kinds[k].head,1,strlen(kinds[k].head),f) && fwrite(data,1,n,f)==(size_t)n);
+        fclose(f);
+        File file;
+        memset(&file,0,sizeof file);
+        CHECK(gu3dfGetInfo(name,&file));
+        CHECK(file.width==8 && file.height==4 && file.small==6 && file.large==5 && file.aspect==2 && file.format==kinds[k].format && (int)file.size==pixels*kinds[k].texel);
+        BYTE to[256];
+        memset(to,0xa5,sizeof to);
+        file.data=to;
+        CHECK(gu3dfLoad(name,&file) && to[file.size]==0xa5);
+        if (k==0) CHECK(((WORD *)to)[0]==0x8f10 && ((WORD *)to)[32]==0x8f11);
+        if (k==2) CHECK(file.table.palette[7]==0x112233);
+        if (k==3) CHECK(file.table.ncc.y[5]==0x60 && file.table.ncc.i[1][0]==16 && file.table.ncc.q[2][2]==-16 && file.table.ncc.packed[1]==0x6000 && file.table.ncc.packed[5]==16<<18 && file.table.ncc.packed[10]==496);
+        // One byte more, and it is not such a file.
+        f=fopen(name,"ab");
+        CHECK(f && fputc(0,f)==0);
+        fclose(f);
+        CHECK(!gu3dfGetInfo(name,&file));
+    }
+    DeleteFileA(name);
+    CHECK(!gu3dfGetInfo(name,&(File){0}));
+    puts("PASS files with textures");
+    return 1;
+}
 // The cards left the window alone, and so do we. A program can take a new size for the end of fullscreen.
 static int changes;
 static LRESULT CALLBACK answer(HWND w,UINT m,WPARAM a,LPARAM b) {
@@ -700,7 +888,7 @@ static int run(void) {
     CHECK(grSstWinOpen((DWORD)(uintptr_t)win,7,0,0,0,2,1));
     CHECK(part==1 || combiners());
     if (part>1) { grGlideShutdown(); return 1; }
-    CHECK(basics() && shapes() && pixels() && depth() && fog() && formats() && textures() && buffers());
+    CHECK(basics() && shapes() && pixels() && depth() && fog() && formats() && textures() && buffers() && rims() && stand_ins() && packed() && files());
     for (int i=0;i<40;i++) {
         plain();
         grBufferClear(0x203040,0,0);

@@ -82,13 +82,20 @@ GrVertex vertex(const void *given) {
 
 // The end of the last strip or fan, which the next call can go on with
 struct { GrVertex a, b; bool odd, any; } last{};
-void corners(const GrVertex &a,const GrVertex &b,const GrVertex &c) { glide.triangle(a,b,c,a); }
+bool smoothed=false; // grEnable
+// The bits name the edges on the outside: a to b, b to c and c to a.
+void corners(const GrVertex &a,const GrVertex &b,const GrVertex &c,uint32_t edges=7) {
+    if (smoothed) glide.smoothTriangle(a,b,c,edges);
+    else glide.triangle(a,b,c,a);
+}
+void line(const GrVertex &a,const GrVertex &b) { if (smoothed) glide.smoothLine(a,b); else glide.line(a,b); }
+void point(const GrVertex &p) { if (smoothed) glide.smoothPoint(p); else glide.point(p); }
 template<class F> void primitives(uint32_t mode,int count,F at) {
     if (!glide.device || count<=0) return;
     switch (mode) {
-        case DRAW_POINTS: for (int i=0;i<count;i++) glide.point(at(i)); break;
-        case DRAW_LINE_STRIP: for (int i=1;i<count;i++) glide.line(at(i-1),at(i)); break;
-        case DRAW_LINES: for (int i=1;i<count;i+=2) glide.line(at(i-1),at(i)); break;
+        case DRAW_POINTS: for (int i=0;i<count;i++) point(at(i)); break;
+        case DRAW_LINE_STRIP: for (int i=1;i<count;i++) line(at(i-1),at(i)); break;
+        case DRAW_LINES: for (int i=1;i<count;i+=2) line(at(i-1),at(i)); break;
         case DRAW_TRIANGLES: for (int i=2;i<count;i+=3) corners(at(i-2),at(i-1),at(i)); break;
         case DRAW_STRIP: case DRAW_STRIP_ON: {
             int i=0;
@@ -101,8 +108,9 @@ template<class F> void primitives(uint32_t mode,int count,F at) {
             // Every other triangle runs the other way around, which culling has to know.
             for (;last.any && i<count;i++) {
                 const GrVertex c=at(i);
-                if (last.odd) corners(last.b,last.a,c);
-                else corners(last.a,last.b,c);
+                const uint32_t ends=(mode==DRAW_STRIP && i==2 ? 1 : 0)|(i==count-1 ? (last.odd ? 4 : 2) : 0);
+                if (last.odd) corners(last.b,last.a,c,ends|2);
+                else corners(last.a,last.b,c,ends|4);
                 last.a=last.b; last.b=c; last.odd=!last.odd;
             }
             break;
@@ -117,7 +125,7 @@ template<class F> void primitives(uint32_t mode,int count,F at) {
             }
             for (;last.any && i<count;i++) {
                 const GrVertex c=at(i);
-                corners(last.a,last.b,c);
+                corners(last.a,last.b,c,(mode!=DRAW_FAN_ON && i==2 ? 1 : 0)|2|(i==count-1 ? 4 : 0));
                 last.b=c;
             }
             break;
