@@ -10,7 +10,8 @@
 - Not run: the visible suites, activation on Schnitzel's engine, and all other games. In TrackMania, the start and the first seconds of one track were compared.
 - The owner's own Halo still has the build from before session 65.
 - The owner imported LegacyMetal in the app, chose it for the demo and played it in a D3DMetal Pfanne. On Auto the demo still runs, in a window, because it falls back to [its own software renderer](logs/component/schnitzel-pfanne.log).
-- Next, the app's texts, which still say that LegacyMetal only has DirectDraw. Stage 2 also has partial tasks and its exit tests open, see progress.json. A question for real Windows: whether a GeForce allows blending for A8, A8L8, V8U8 and Q8W8V8U8.
+- The app's texts name Direct3D and Glide now, on Schnitzel's local branch legacymetal-glide.
+- Next, a game that Steam starts, or the open parts of Stages 2, 4 and 5. Stage 2 also has partial tasks and its exit tests open, see progress.json. A question for real Windows: whether a GeForce allows blending for A8, A8L8, V8U8 and Q8W8V8U8.
 
 # Session 72
 
