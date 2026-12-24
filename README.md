@@ -5,13 +5,13 @@ LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The f
 <!-- progress:start -->
 ## Implementation progress
 
-**72.50% weighted** · 197 of 299 required subtasks complete
+**73.05% weighted** · 198 of 299 required subtasks complete
 
 | Milestone | Weight | Completed | Progress |
 | --- | ---: | ---: | ---: |
 | 0. Host | 8% | 17/28 | 60.7% |
 | 1. DirectDraw | 20% | 90/93 | 96.8% |
-| 2. D3D9 and 9Ex | 21% | 34/38 | 89.5% |
+| 2. D3D9 and 9Ex | 21% | 35/38 | 92.1% |
 | 3. D3D8 | 10% | 15/15 | 100.0% |
 | 4. Early Direct3D | 13% | 17/24 | 70.8% |
 | 5. Glide | 12% | 24/28 | 85.7% |
@@ -24,7 +24,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8, stock-d3d7-offscreen, crossover-d3d7-offscreen, schnitzel-d3d7-offscreen, crossover-d3d7, stock-d3d7, schnitzel-d3d7, stock-d3dold-offscreen, crossover-d3dold-offscreen, schnitzel-d3dold-offscreen, crossover-d3dold, stock-d3dold, schnitzel-d3dold, stock-glide-offscreen, crossover-glide-offscreen, schnitzel-glide-offscreen, crossover-glide, stock-glide, schnitzel-glide, schnitzel-component-offscreen
 
-Session 74 played Halo and TrackMania with the new texture updates and event queries. Both look right. Halo's benchmark was slightly slower, so event queries no longer divide a picture's work, which is not measured yet. New checks compare what the Direct3D 9 device says about itself with what it does. They showed false offers of formats, locks that lost pixels, and an ignored flag for linear pictures, all fixed. Shaders that do not fit together are refused when they are made. A random row of 6,000 commands matches a model. All hidden suites passed on the three engines. No game has run with the final code.
+Session 74 played Halo and TrackMania with the new texture updates and event queries. Both look right. Halo's benchmark was slightly slower, so event queries no longer divide a picture's work, which is not measured yet. New checks compare what the Direct3D 9 device says about itself with what it does. They showed false offers of formats, locks that lost pixels, and an ignored flag for linear pictures, all fixed. Shaders that do not fit together are refused when they are made. A random row of 6,000 commands matches a model. All hidden suites passed on the three engines. TrackMania and the visible Direct3D 9 suite are right with the final code on CrossOver. Halo's speed with it is still open.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->

@@ -573,7 +573,7 @@ Session 74 checked [what the device says about itself](logs/d3d9/promises.log), 
 - Shaders whose loops, conditions or calls do not fit together are refused when they are made, and not at the first draw. CrossOver's own makes them.
 - A [random row of 6,000 commands](../tests/windows/d3d9/order.h), with draws, copies, locks, releases and state blocks, matches a model on the processor each time it is read. So do draws and textures that are larger than what waits together.
 
-How long the intervals of two to four refreshes wait is only checked in visible runs, which have not happened yet.
+Intervals of two, three and four refreshes showed 30 pictures in 1012, 1500 and 2000 ms at 60 Hz in the visible run on CrossOver.
 
 Left out, with the reason:
 

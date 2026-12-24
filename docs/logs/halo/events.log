@@ -25,4 +25,8 @@ Below 30fps= 32% (time)  14% (frames)
 Halo to its first checkpoint, pictures at 16, 24, 28 and 31 seconds against an earlier build: 97.2, 95.9, 96.6 and 96.1 percent of the pixels equal.
 TrackMania, start line against the build of session 72: 66.8 and 82.0 percent equal, average difference 1.8 and 0.7 of 255, as between two earlier builds.
 Neither game logged anything as unsupported, except TrackMania's queries for developers.
-The code changed after these runs. Neither game has run with the final code of session 74.
+The code changed after these runs.
+
+Second round, final code of session 74 (d749b29) against 320d672, while charging from 15 to 30 percent:
+old 34.21, new 31.07 (the owner ran a test at the same time), new 31.77, old without a result. Both builds are much slower than on battery, for a reason that is not known, so this round decides nothing.
+TrackMania with the final code: start line 66.9 and 79.8 percent equal to the run before, average difference 1.8 and 0.7 of 255.
