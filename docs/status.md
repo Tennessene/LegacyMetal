@@ -2,7 +2,7 @@
 
 - The brightness curve of DirectDraw is merged into main and pushed.
 - `make component` holds the three DLLs of Glide now. Every probe [passes hidden from that folder](logs/component/schnitzel.log) on Schnitzel's engine, x86 and x64, which `make schnitzel-component-offscreen` checks in about a minute.
-- Wine only loads Glide from the folder when a file with its name is in the prefix or beside the game, since Wine has no Glide itself. So the folder has [placeholders](schnitzel.md#glide-needs-a-placeholder). Schnitzel puts them into a Pfanne on its branch legacymetal-glide, where [all three probes pass](logs/component/schnitzel-pfanne.log). That branch is local and not merged.
+- Wine only loads Glide from the folder when a file with its name is in the prefix or beside the game, since Wine has no Glide itself. So the folder has [placeholders](schnitzel.md#glide-needs-a-placeholder). Schnitzel puts them into a Pfanne on its branch legacymetal, where [all three probes pass](logs/component/schnitzel-pfanne.log). That branch is not in Schnitzel's main yet.
 - The first run of the new check failed, because it counted the unsupported calls that the DirectDraw probe makes on purpose. The check was wrong, not the DLL.
 - The hidden suites of Direct3D 8, Direct3D 9 and Glide passed on the three engines with the current build, and so did `make test hosts test-ddraw`. Session 72 had left them out after the brightness curve.
 - The white glare on the road in TrackMania's highest level is [the game's own effect](logs/trackmania/glare.log). CrossOver's Direct3D 9 shows the same with the same answers. Nothing in LegacyMetal had to change, and it still answers as Wine does, so the game does not pick that level by itself.
