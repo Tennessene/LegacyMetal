@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe passes on CrossOver, and in TrackMania a button that could not be reached before works. The repository is public now, with a note about its early stage. A release zip for macOS 14 and newer can be built and imported into Schnitzel, but is not published.",
+  "session": "Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe passes on CrossOver, and in TrackMania a button that could not be reached before works. The repository is public now, with a note about its early stage. A release zip for macOS 14 and newer can be imported into Schnitzel and is published as version 0.1.0.",
   "tests": {
     "native": {
       "status": "pass",

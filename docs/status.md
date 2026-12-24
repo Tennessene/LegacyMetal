@@ -8,7 +8,7 @@
 - The repository is public since this session, with a note about the early stage in the README. Files and history were searched for private data first. There is no license yet.
 - `make release` packs a zip that Schnitzel can import after unpacking. The [import and a Pfanne that uses it](logs/release/import.log) work in a throwaway data folder. The app's own window for it was not used.
 - The Mac half only ran on macOS 27.2 and newer until now, because no older version was named when building. It is built for macOS 14 now, as Schnitzel. All 18 hidden suites, the component check and the unit tests passed with that. The visible suites and games were not run with it, and no older system was tried.
-- The text of the release is [written](releases/0.1.0.md), but nothing is published yet.
+- [Version 0.1.0](https://github.com/Tennessene/LegacyMetal/releases/tag/v0.1.0) is published as a prerelease with [this text](releases/0.1.0.md). The public download is the same file as the one packed here. No game was run with this exact build before.
 - DirectDraw still limits the pointer to the area of the mode, as before.
 
 # Session 74

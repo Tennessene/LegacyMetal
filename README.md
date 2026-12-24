@@ -1,7 +1,7 @@
 # LegacyMetal
 
 > [!WARNING]
-> **LegacyMetal is at an early stage.** Expect missing features, wrong pictures and crashes. Only a few games have been tried, and there are no releases yet. Keep copies of saves you care about.
+> **LegacyMetal is at an early stage.** Expect missing features, wrong pictures and crashes. Only a few games have been tried. The [releases](https://github.com/Tennessene/LegacyMetal/releases) are for trying it out. Keep copies of saves you care about.
 
 LegacyMetal draws old Windows games on a Mac directly with Metal, through Wine or CrossOver. It covers DirectDraw, Direct3D 1 to 9 and 3dfx Glide, each to a different degree. The [compatibility notes](docs/compatibility.md) say which games and engines were tried and what went wrong, and the [status notes](docs/status.md) say what is being worked on.
 
@@ -27,7 +27,7 @@ Each milestone counts completed required tasks equally. Overall progress uses es
 
 - Passed · native, hosts, export, control, metal32, metal64, ddraw-i386, ddraw-x86_64, async, crossover, crossover-offscreen, crossover-activation, schnitzel, schnitzel-offscreen, stock-offscreen, stock-activation, stock, crossover-d3d9, stock-d3d9, schnitzel-d3d9, stock-d3d9-offscreen, schnitzel-d3d9-offscreen, crossover-d3d9-offscreen, stock-d3d8-offscreen, crossover-d3d8-offscreen, schnitzel-d3d8-offscreen, crossover-d3d8, stock-d3d8, schnitzel-d3d8, stock-d3d7-offscreen, crossover-d3d7-offscreen, schnitzel-d3d7-offscreen, crossover-d3d7, stock-d3d7, schnitzel-d3d7, stock-d3dold-offscreen, crossover-d3dold-offscreen, schnitzel-d3dold-offscreen, crossover-d3dold, stock-d3dold, schnitzel-d3dold, stock-glide-offscreen, crossover-glide-offscreen, schnitzel-glide-offscreen, crossover-glide, stock-glide, schnitzel-glide, schnitzel-component-offscreen
 
-Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe passes on CrossOver, and in TrackMania a button that could not be reached before works. The repository is public now, with a note about its early stage. A release zip for macOS 14 and newer can be built and imported into Schnitzel, but is not published.
+Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe passes on CrossOver, and in TrackMania a button that could not be reached before works. The repository is public now, with a note about its early stage. A release zip for macOS 14 and newer can be imported into Schnitzel and is published as version 0.1.0.
 
 Run `make dashboard` for the live [local dashboard](http://127.0.0.1:8765/). See [task data](progress.json) and [test evidence](docs/compatibility.md).
 <!-- progress:end -->
