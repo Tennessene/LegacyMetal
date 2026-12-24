@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel does not add yet. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. The white glare in TrackMania's highest level is the game's own effect, since CrossOver's Direct3D shows the same.",
+  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel adds on a local branch of its own. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. The white glare in TrackMania's highest level is the game's own effect, since CrossOver's Direct3D shows the same.",
   "tests": {
     "native": {
       "status": "pass",

@@ -1,0 +1,10 @@
+Glide in a throwaway WineD3D Pfanne, engine 26.3.0-11, schnitzel-cli from Schnitzel's branch legacymetal-glide, December 23, 2026. Hidden.
+Schnitzel's log keeps no normal output of a program, so the exit status stands for the result (0 passed) and LegacyMetal's own lines for what drew.
+
+New Pfanne            no glide files in syswow64    probeglide3 exit 1, nothing from LegacyMetal
+LegacyMetal chosen    glide.dll glide2x.dll glide3x.dll
+                      probeglide3 exit 0, probeglide1 exit 0, probeglide parts 1 to 3 exit 0
+                      every one closed with textures left=0 buffers left=0, nothing unsupported
+Choice taken back     no glide files in syswow64    probeglide3 exit 1, nothing from LegacyMetal
+
+A ddraw.dll beside the program, LegacyMetal chosen: Wine's load log says "builtin" for that file, and LegacyMetal drew. Exit 0.
