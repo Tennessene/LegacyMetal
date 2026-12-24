@@ -27,7 +27,7 @@ verify-native: build/pixels build/native build/shaders
 build/pixels: tests/pixels.c $(HEADERS)
 	mkdir -p $(@D)
 	$(CC) $(CFLAGS) $< -o $@
-build/shaders: tests/shaders.cpp shaders/dxso.h pe/glide/shader.h pe/glide/textures.h pe/glide/values.h
+build/shaders: tests/shaders.cpp shaders/dxso.h pe/ddraw/blocks.h pe/glide/shader.h pe/glide/textures.h pe/glide/values.h
 	mkdir -p $(@D)
 	clang++ $(CFLAGS) -g -std=c++17 -fsanitize=address,undefined -fno-sanitize-recover=all $< -o $@
 build/native: $(HOST)

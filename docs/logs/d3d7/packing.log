@@ -1,0 +1,122 @@
+Compressed pictures of DirectDraw and Direct3D 7, hidden, December 23, 2026, x86 then x64
+== crossover
+unpacking DXT1 gives 00000000 ff0000 00ff00
+references: packing DXT1 gives 00000000
+references: DXT1 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT2 gives 00000000 ff0000 00ff00
+references: packing DXT2 gives 00000000
+references: DXT2 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT3 gives 00000000 ff0000 00ff00
+references: packing DXT3 gives 00000000
+references: DXT3 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT4 gives 00000000 ff0000 00ff00
+references: packing DXT4 gives 00000000
+references: DXT4 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT5 gives 00000000 ff0000 00ff00
+references: packing DXT5 gives 00000000
+references: DXT5 of a gradient is off by 27 at most and 7.0 on average
+PASS compressed textures
+PASS probe
+unpacking DXT1 gives 00000000 ff0000 00ff00
+references: packing DXT1 gives 00000000
+references: DXT1 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT2 gives 00000000 ff0000 00ff00
+references: packing DXT2 gives 00000000
+references: DXT2 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT3 gives 00000000 ff0000 00ff00
+references: packing DXT3 gives 00000000
+references: DXT3 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT4 gives 00000000 ff0000 00ff00
+references: packing DXT4 gives 00000000
+references: DXT4 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT5 gives 00000000 ff0000 00ff00
+references: packing DXT5 gives 00000000
+references: DXT5 of a gradient is off by 27 at most and 7.0 on average
+PASS compressed textures
+PASS probe
+== stock
+unpacking DXT1 gives 00000000 ff0000 00ff00
+references: packing DXT1 gives 00000000
+references: DXT1 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT2 gives 00000000 ff0000 00ff00
+references: packing DXT2 gives 00000000
+references: DXT2 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT3 gives 00000000 ff0000 00ff00
+references: packing DXT3 gives 00000000
+references: DXT3 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT4 gives 00000000 ff0000 00ff00
+references: packing DXT4 gives 00000000
+references: DXT4 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT5 gives 00000000 ff0000 00ff00
+references: packing DXT5 gives 00000000
+references: DXT5 of a gradient is off by 27 at most and 7.0 on average
+PASS compressed textures
+PASS probe
+unpacking DXT1 gives 00000000 ff0000 00ff00
+references: packing DXT1 gives 00000000
+references: DXT1 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT2 gives 00000000 ff0000 00ff00
+references: packing DXT2 gives 00000000
+references: DXT2 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT3 gives 00000000 ff0000 00ff00
+references: packing DXT3 gives 00000000
+references: DXT3 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT4 gives 00000000 ff0000 00ff00
+references: packing DXT4 gives 00000000
+references: DXT4 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT5 gives 00000000 ff0000 00ff00
+references: packing DXT5 gives 00000000
+references: DXT5 of a gradient is off by 27 at most and 7.0 on average
+PASS compressed textures
+PASS probe
+== schnitzel
+unpacking DXT1 gives 00000000 ff0000 00ff00
+references: packing DXT1 gives 00000000
+references: DXT1 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT2 gives 00000000 ff0000 00ff00
+references: packing DXT2 gives 00000000
+references: DXT2 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT3 gives 00000000 ff0000 00ff00
+references: packing DXT3 gives 00000000
+references: DXT3 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT4 gives 00000000 ff0000 00ff00
+references: packing DXT4 gives 00000000
+references: DXT4 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT5 gives 00000000 ff0000 00ff00
+references: packing DXT5 gives 00000000
+references: DXT5 of a gradient is off by 27 at most and 7.0 on average
+PASS compressed textures
+PASS probe
+unpacking DXT1 gives 00000000 ff0000 00ff00
+references: packing DXT1 gives 00000000
+references: DXT1 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT2 gives 00000000 ff0000 00ff00
+references: packing DXT2 gives 00000000
+references: DXT2 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT3 gives 00000000 ff0000 00ff00
+references: packing DXT3 gives 00000000
+references: DXT3 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT4 gives 00000000 ff0000 00ff00
+references: packing DXT4 gives 00000000
+references: DXT4 of a gradient is off by 27 at most and 7.0 on average
+unpacking DXT5 gives 00000000 ff0000 00ff00
+references: packing DXT5 gives 00000000
+references: DXT5 of a gradient is off by 27 at most and 7.0 on average
+PASS compressed textures
+PASS probe
+== CrossOver's own ddraw.dll
+unpacking DXT1 gives 00000000 ff0000 00ff00
+references: packing DXT1 gives 00000000
+references: DXT1 of a gradient is off by 27 at most and 8.9 on average
+unpacking DXT2 gives 00000000 ff0000 00ff00
+references: packing DXT2 gives 00000000
+references: DXT2 of a gradient is off by 27 at most and 8.9 on average
+unpacking DXT3 gives 00000000 ff0000 00ff00
+references: packing DXT3 gives 00000000
+references: DXT3 of a gradient is off by 27 at most and 8.9 on average
+unpacking DXT4 gives 00000000 ff0000 00ff00
+references: packing DXT4 gives 00000000
+references: DXT4 of a gradient is off by 27 at most and 8.9 on average
+unpacking DXT5 gives 00000000 ff0000 00ff00
+references: packing DXT5 gives 00000000
+references: DXT5 of a gradient is off by 27 at most and 8.9 on average

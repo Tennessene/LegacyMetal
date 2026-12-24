@@ -147,6 +147,69 @@ static int gray(void) {
     return 1;
 }
 // Blocks of four by four pixels. The left one is red, the right one green.
+static int packed(int number,const DDPIXELFORMAT *f) {
+    const DDPIXELFORMAT rgb=color(32,0,0xff0000,0xff00,0xff), clear=color(32,0xff000000,0xff0000,0xff00,0xff);
+    Surf *t=surface(DDSCAPS_TEXTURE|DDSCAPS_SYSTEMMEMORY,0,16,16,f,0), *from=surface(DDSCAPS_OFFSCREENPLAIN,0,16,16,&rgb,0), *see=surface(DDSCAPS_TEXTURE|DDSCAPS_SYSTEMMEMORY,0,16,16,&clear,0);
+    CHECK(t && from && see && fill(from,0xff0000,0x00ff00));
+    const HRESULT hr=IDirectDrawSurface7_Blt(t,NULL,from,NULL,DDBLT_WAIT,NULL);
+    printf("references: packing DXT%d gives %08lx\n",number,hr);
+    // The same picture with colors that need steps between them, to compare by eye
+    DDSURFACEDESC2 s={.dwSize=sizeof s};
+    HR(IDirectDrawSurface7_Lock(from,NULL,&s,DDLOCK_WAIT,NULL));
+    for (int y=0;y<16;y++) for (int x=0;x<16;x++) ((DWORD *)((BYTE *)s.lpSurface+y*s.lPitch))[x]=(DWORD)(x*17)<<16|(DWORD)(y*17)<<8|0x40;
+    HR(IDirectDrawSurface7_Unlock(from,NULL));
+    int most=0, sum=0;
+    if (SUCCEEDED(hr) && SUCCEEDED(IDirectDrawSurface7_Blt(t,NULL,from,NULL,DDBLT_WAIT,NULL)) && SUCCEEDED(IDirectDrawSurface7_Blt(see,NULL,t,NULL,DDBLT_WAIT,NULL)))
+        for (int y=0;y<16;y++) for (int x=0;x<16;x++) for (int c=0;c<24;c+=8) {
+            const int off=abs((int)(read_at(from,x,y)>>c&255)-(int)(read_at(see,x,y)>>c&255));
+            sum+=off;
+            if (off>most) most=off;
+        }
+    printf("references: DXT%d of a gradient is off by %d at most and %.1f on average\n",number,most,sum/768.);
+    CHECK(fill(from,0xff0000,0x00ff00));
+    if (project) HR(IDirectDrawSurface7_Blt(t,NULL,from,NULL,DDBLT_WAIT,NULL));
+    if (!project) { IDirectDrawSurface7_Release(t); IDirectDrawSurface7_Release(from); IDirectDrawSurface7_Release(see); return 1; }
+    HR(hr);
+#define SEEN(x,y,c) do { HR(IDirectDrawSurface7_Blt(see,NULL,t,NULL,DDBLT_WAIT,NULL)); const DWORD got=read_at(see,x,y); if (got!=(c)) { printf("FAIL line %d DXT%d at %d,%d is %06lx not %06lx\n",__LINE__,number,x,y,got,(DWORD)(c)); return 0; } } while (0)
+    SEEN(0,0,0xff0000); SEEN(7,15,0xff0000); SEEN(8,0,0x00ff00); SEEN(15,15,0x00ff00);
+    // Into the middle of blocks, twice as large as before. The rest of these blocks stays.
+    CHECK(fill(from,0x0000ff,0xffffff));
+    RECT part={6,6,10,10}, to={2,2,10,10};
+    HR(IDirectDrawSurface7_Blt(t,&to,from,&part,DDBLT_WAIT,NULL));
+    // Only blocks with two colors can hold them exactly.
+    SEEN(1,5,0xff0000); SEEN(2,2,0x0000ff); SEEN(3,9,0x0000ff); SEEN(3,10,0xff0000); SEEN(5,5,0x0000ff); SEEN(6,6,0xffffff); SEEN(9,5,0xffffff); SEEN(12,3,0x00ff00);
+    // Mirrored, from a compressed picture and into one
+    CHECK(fill(from,0xff0000,0x00ff00));
+    HR(IDirectDrawSurface7_Blt(t,NULL,from,NULL,DDBLT_WAIT,NULL));
+    DDBLTFX fx={.dwSize=sizeof fx,.dwDDFX=DDBLTFX_MIRRORLEFTRIGHT};
+    Surf *other=surface(DDSCAPS_TEXTURE|DDSCAPS_SYSTEMMEMORY,0,16,16,f,0);
+    CHECK(other);
+    HR(IDirectDrawSurface7_Blt(other,NULL,t,NULL,DDBLT_WAIT|DDBLT_DDFX,&fx));
+    HR(IDirectDrawSurface7_Blt(t,NULL,other,NULL,DDBLT_WAIT,NULL));
+    SEEN(0,0,0x00ff00); SEEN(15,15,0xff0000);
+    IDirectDrawSurface7_Release(other);
+    // With a color key: only the green half goes over the blue one.
+    CHECK(fill(from,0x0000ff,0x0000ff));
+    HR(IDirectDrawSurface7_Blt(t,NULL,from,NULL,DDBLT_WAIT,NULL));
+    CHECK(fill(from,0xff0000,0x00ff00));
+    DDBLTFX key={.dwSize=sizeof key};
+    key.ddckSrcColorkey.dwColorSpaceLowValue=key.ddckSrcColorkey.dwColorSpaceHighValue=0xff0000;
+    HR(IDirectDrawSurface7_Blt(t,NULL,from,NULL,DDBLT_WAIT|DDBLT_KEYSRCOVERRIDE,&key));
+    SEEN(3,3,0x0000ff); SEEN(12,3,0x00ff00);
+    // Alpha goes in and comes out. The first format only has clear and solid.
+    CHECK(fill(see,0xffff0000,number==1 ? 0 : 0x8800ff00));
+    HR(IDirectDrawSurface7_Blt(t,NULL,see,NULL,DDBLT_WAIT,NULL));
+    CHECK(fill(see,0,0));
+    HR(IDirectDrawSurface7_Blt(see,NULL,t,NULL,DDBLT_WAIT,NULL));
+    DDSURFACEDESC2 d={.dwSize=sizeof d};
+    HR(IDirectDrawSurface7_Lock(see,NULL,&d,DDLOCK_WAIT|DDLOCK_READONLY,NULL));
+    const DWORD solid=((DWORD *)d.lpSurface)[2], half=((DWORD *)d.lpSurface)[13];
+    HR(IDirectDrawSurface7_Unlock(see,NULL));
+    if (solid!=0xffff0000 || half!=(number==1 ? 0 : 0x8800ff00)) { printf("FAIL alpha of DXT%d is %08lx and %08lx\n",number,solid,half); return 0; }
+#undef SEEN
+    CHECK(!IDirectDrawSurface7_Release(t) && !IDirectDrawSurface7_Release(from) && !IDirectDrawSurface7_Release(see));
+    return 1;
+}
 static int blocks(void) {
     static const char *const names[]={"DXT1","DXT2","DXT3","DXT4","DXT5"};
     HR(IDirect3DDevice7_BeginScene(dev));
@@ -208,6 +271,7 @@ static int blocks(void) {
         if (project) CHECK(SUCCEEDED(hr) && read_at(open,1,1)==0xff0000 && read_at(open,6,6)==0x00ff00);
         IDirectDrawSurface7_Release(open);
         CHECK(!IDirectDrawSurface7_Release(t) && !IDirectDrawSurface7_Release(from));
+        CHECK(packed(i+1,&f));
     }
     STAGE(0,D3DTSS_COLOROP,D3DTOP_MODULATE);
     HR(IDirect3DDevice7_EndScene(dev));

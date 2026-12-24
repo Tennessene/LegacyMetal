@@ -1229,32 +1229,25 @@ HRESULT Surface::unpacked(Surface **out) {
     const HRESULT hr=draw->CreateSurface(&d,&made,nullptr);
     if (FAILED(hr)) return hr;
     *out=static_cast<Surface *>(made);
-    const bool first=pixels->block==8, steps=pixels->special==MAKEFOURCC('D','X','T','4') || pixels->special==MAKEFOURCC('D','X','T','5');
+    const auto kind=blocks::alphaOf(char(pixels->special>>24));
     for (DWORD y=0;y<desc.dwHeight;y+=4) for (DWORD x=0;x<desc.dwWidth;x+=4) {
-        const BYTE *in=pixel<BYTE>(x/4*pixels->block,y/4), *colors=in+pixels->block-8;
-        const DWORD a=colors[0]|colors[1]<<8, b=colors[2]|colors[3]<<8;
-        DWORD c[4]={unpack<true>(a),unpack<true>(b),0,0}, alpha[8]={in[0],in[1]};
-        const bool four=!first || a>b;
-        for (int shift=0;shift<24;shift+=8) {
-            const DWORD p=c[0]>>shift&255, q=c[1]>>shift&255;
-            c[2]|=(four ? (2*p+q)/3 : (p+q)/2)<<shift;
-            if (four) c[3]|=(p+2*q)/3<<shift;
-        }
-        for (int i=0;i<4;i++) if (four || i<3) c[i]|=0xff000000;
-        const DWORD more=alpha[0]>alpha[1] ? 7 : 5;
-        for (DWORD i=1;i<more;i++) alpha[i+1]=((more-i)*alpha[0]+i*alpha[1])/more;
-        if (more==5) { alpha[6]=0; alpha[7]=255; }
-        uint64_t list=0;
-        memcpy(&list,in,8);
-        for (DWORD n=0;n<16;n++) {
-            if (x+n%4>=desc.dwWidth || y+n/4>=desc.dwHeight) continue;
-            DWORD to=c[colors[4+n/4]>>n%4*2&3];
-            if (!first) to=(to & 0xffffff)|DWORD(steps ? alpha[list>>(16+n*3)&7] : (list>>n*4&15)*17)<<24;
-            *(*out)->pixel<DWORD>(x+n%4,y+n/4)=to;
-        }
+        uint32_t all[16];
+        blocks::unpack(pixel<BYTE>(x/4*pixels->block,y/4),kind,all);
+        for (DWORD n=0;n<16;n++) if (x+n%4<desc.dwWidth && y+n/4<desc.dwHeight) *(*out)->pixel<DWORD>(x+n%4,y+n/4)=all[n];
     }
     (*out)->dirtyAll();
     return DD_OK;
+}
+// The other way, for the blocks that the area touches
+void Surface::repack(Surface *open,const RECT &area) {
+    const auto kind=blocks::alphaOf(char(pixels->special>>24));
+    const LONG w=desc.dwWidth, h=desc.dwHeight;
+    for (LONG y=area.top&~3;y<area.bottom;y+=4) for (LONG x=area.left&~3;x<area.right;x+=4) {
+        uint32_t all[16];
+        // Pixels past the edge repeat the last one, so that they do not disturb the colors.
+        for (LONG n=0;n<16;n++) all[n]=*open->pixel<DWORD>(std::min(x+n%4,w-1),std::min(y+n/4,h-1));
+        blocks::pack(all,kind,pixel<BYTE>(x/4*LONG(pixels->block),y/4));
+    }
 }
 
 // Surfaces with a part in Direct3D. Below they are plain ones.

@@ -16,6 +16,7 @@
 #include "../../bridge/unix.h"
 #include "../classic.h"
 #include "fullscreen.h"
+#include "blocks.h"
 #undef __CRT_UUID_DECL
 #define __CRT_UUID_DECL(...)
 #undef D3D_SDK_VERSION
@@ -1132,6 +1133,7 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         return !pixels->block || (!(r.left&3) && !(r.top&3) && (!(r.right&3) || r.right==LONG(desc.dwWidth)) && (!(r.bottom&3) || r.bottom==LONG(desc.dwHeight)));
     }
     HRESULT unpacked(Surface **);
+    void repack(Surface *open,const RECT &area);
     template<class Pixel>
     Pixel *pixel(LONG x, LONG y) const {
         return reinterpret_cast<Pixel *>(reinterpret_cast<BYTE *>(pixels->frame+1)+y*pixels->frame->pitch)+x;
@@ -1211,11 +1213,37 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         if (FAILED(hr)) return hr;
         if (!src->contains(from) || IsRectEmpty(&dst) || (!clipper && !contains(dst)))
             return DDERR_INVALIDRECT;
+        if (pixels->block) {
+            const LONG w=from.right-from.left, h=from.bottom-from.top;
+            const bool plain=pixels->special==src->pixels->special && !srcKey && !dstKey && !clipper && dst.right-dst.left==w && dst.bottom-dst.top==h;
+            // Whole blocks move as they are, below. Anything else is worked out on plain pixels and packed again.
+            if (!plain || !wholeBlocks(dst) || !src->wholeBlocks(from)) {
+                if (clipper) REJECT("clipped copy of compressed pixels",flags);
+                if (src->pixels->special && !src->pixels->block) REJECT("copy between texture formats",src->pixels->special);
+                pixels->pull();
+                Surface *open=nullptr, *input=nullptr;
+                hr=unpacked(&open);
+                if (SUCCEEDED(hr) && src->pixels->block) hr=src->unpacked(&input);
+                // Pixels without alpha count as solid here, which a plain copy would not see to.
+                if (SUCCEEDED(hr)) hr=open->convertTo<DWORD>(dst,input ? input : src,from,srcKey,dstKey,[](DWORD c) { return c; });
+                if (SUCCEEDED(hr)) {
+                    dirty(dst);
+                    repack(open,dst);
+                }
+                if (input) input->Release();
+                if (open) open->Release();
+                return hr;
+            }
+        }
         if (pixels->special!=src->pixels->special) {
             if (!src->pixels->block || pixels->special) REJECT("copy between texture formats",pixels->special);
             Surface *open=nullptr;
             hr=src->unpacked(&open);
             if (FAILED(hr)) return hr;
+            if (srcKey && !(flags & DDBLT_KEYSRCOVERRIDE)) {
+                open->desc.dwFlags|=DDSD_CKSRCBLT;
+                open->desc.ddckCKSrcBlt=*srcKey;
+            }
             hr=copy(dst,open,from,flags,fx);
             open->Release();
             return hr;
@@ -1224,8 +1252,6 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
         dirty(dst);
         if (pixels->block) {
             const LONG w=from.right-from.left, h=from.bottom-from.top;
-            if (srcKey || dstKey || clipper || dst.right-dst.left!=w || dst.bottom-dst.top!=h) REJECT("copy of compressed pixels",flags);
-            if (!wholeBlocks(dst) || !src->wholeBlocks(from)) return DDERR_INVALIDRECT;
             for (LONG y=0;y<(h+3)/4;y++)
                 memmove(pixel<BYTE>(dst.left/4*LONG(pixels->block),dst.top/4+y),src->pixel<BYTE>(from.left/4*LONG(pixels->block),from.top/4+y),(w+3)/4*pixels->block);
             return DD_OK;
@@ -1712,7 +1738,15 @@ struct Surface final : Object<Surface,IDirectDrawSurface,&IID_IDirectDrawSurface
     // including scaling, keys, conversion and presentation, can then treat it as a source.
     HRESULT mirrored(const RECT &from,DWORD effects,IDirectDrawSurface **out) {
         if (!contains(from)) return DDERR_INVALIDRECT;
-        if (pixels->block) REJECT("mirrored copy of compressed pixels",effects);
+        if (pixels->block) {
+            Surface *open=nullptr;
+            HRESULT hr=unpacked(&open);
+            if (FAILED(hr)) return hr;
+            if (desc.dwFlags & DDSD_CKSRCBLT) { open->desc.dwFlags|=DDSD_CKSRCBLT; open->desc.ddckCKSrcBlt=desc.ddckCKSrcBlt; }
+            hr=open->mirrored(from,effects,out);
+            open->Release();
+            return hr;
+        }
         DDSURFACEDESC d=desc;
         d.dwFlags=DDSD_CAPS|DDSD_WIDTH|DDSD_HEIGHT|DDSD_PIXELFORMAT|(desc.dwFlags & (DDSD_CKSRCBLT|DDSD_CKDESTBLT));
         d.ddsCaps.dwCaps=DDSCAPS_OFFSCREENPLAIN|DDSCAPS_SYSTEMMEMORY;

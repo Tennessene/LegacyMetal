@@ -9,7 +9,8 @@
 - A first try of that comparison ended at once, because the DLL in between lacked a function. The two runs after it were complete.
 - Built most of the [rarer parts of Glide](glide.md#rarer-parts-as-built): smoothed edges, the depth test against the bias, blending with the color before fog, the alpha plane, fog on written pixels, packed pixels, byte orders and texture files. The hidden Glide suites passed with them on the three engines and from the component folder. Some rules are assumptions, which the page names.
 - Built the [depth picture behind a viewport](compatibility.md#direct3d-1-to-3-the-first-part) for Direct3D 1 to 3. With it the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines, and every probe from the component folder.
-- Raster operations while drawing stay out on purpose, because the device reports that it has none. Left in Stage 4 is packing compressed textures.
+- Raster operations while drawing stay out on purpose, because the device reports that it has none.
+- Built [packing of compressed textures](compatibility.md#direct3d-7-the-first-part), with stretching, mirroring and color keys. With it the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines, and every probe from the component folder. That was the last open part on the list of Stage 4. No game was played since.
 - The vertices of Glide got larger for the new parts. Unreal Tournament and Slave Zero were played again on CrossOver, visibly and without sound in the first, for 21 and 38 seconds. They look as before by eye, and nothing was logged as unsupported.
 - Not run: the visible suites, activation on Schnitzel's engine, and all other games. In TrackMania, the start and the first seconds of one track were compared.
 - The owner's own Halo still has the build from before session 65.

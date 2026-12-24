@@ -3,6 +3,7 @@
 #include "../shaders/dxso.h"
 #include "../pe/glide/shader.h"
 #include "../pe/glide/textures.h"
+#include "../pe/ddraw/blocks.h"
 #include <cstdlib>
 #include <memory>
 
@@ -36,8 +37,52 @@ static bool glideShaders() {
     fprintf(stderr,"PASS %d Glide shaders, %d with two texture chips\n",count,chained);
     return true;
 }
+// Packs pictures and unpacks them again. What the format can hold has to come back unchanged.
+static bool packing() {
+    uint32_t random=7;
+    const auto next=[&](uint32_t most) { random^=random<<13; random^=random>>17; random^=random<<5; return random%most; };
+    const auto worst=[](const uint32_t *a,const uint32_t *b,bool alpha) {
+        int most=0;
+        for (int n=0;n<16;n++) for (int s=0;s<(alpha ? 32 : 24);s+=8) most=std::max(most,std::abs(int(a[n]>>s&255)-int(b[n]>>s&255)));
+        return most;
+    };
+    for (auto kind : {blocks::ONE_BIT,blocks::FOUR_BITS,blocks::STEPS}) {
+        double sum=0;
+        for (int round=0;round<100000;round++) {
+            uint32_t in[16], out[16];
+            uint8_t raw[16];
+            const uint32_t a=blocks::wide(next(65536)), b=blocks::wide(next(65536));
+            // One color, two colors, holes, and a gradient
+            const int what=round%4;
+            for (int n=0;n<16;n++) {
+                const uint32_t alpha=what==3 ? 255 : kind==blocks::ONE_BIT ? 255 : kind==blocks::FOUR_BITS ? next(16)*17 : n%2 ? a&255 : b&255;
+                in[n]=(what && next(2) ? a : b)|alpha<<24;
+                if (what==2 && !next(3)) in[n]=kind==blocks::ONE_BIT ? 0 : in[n]&0xffffff;
+                if (what==3) { in[n]=0xff000000; for (int s=0;s<24;s+=8) in[n]|=((a>>s&255)*(15-n)+(b>>s&255)*n)/15<<s; }
+            }
+            blocks::pack(in,kind,raw);
+            blocks::unpack(raw,kind,out);
+            const int off=worst(in,out,true);
+            if (what<3 ? off>0 : off>48) { fprintf(stderr,"FAIL packing kind %d picture %d is off by %d\n",kind,what,off); return false; }
+            if (what==3) for (int n=0;n<16;n++) sum+=blocks::distance(in[n],out[n]);
+            // Noise only has to stay inside the memory, and hold alpha.
+            for (auto &v : in) v=next(0xffffffff);
+            blocks::pack(in,kind,raw);
+            blocks::unpack(raw,kind,out);
+            for (int n=0;n<16;n++) {
+                const int alpha=std::abs(int(in[n]>>24)-int(out[n]>>24));
+                if (kind==blocks::ONE_BIT ? (in[n]>>31)!=(out[n]>>31) : alpha>(kind==blocks::FOUR_BITS ? 9 : 26)) { fprintf(stderr,"FAIL packed alpha of kind %d is off by %d\n",kind,alpha); return false; }
+            }
+        }
+        const double off=std::sqrt(sum/(25000*16*3));
+        if (off>9) { // Sixteen steps between random colors in four leave about ten, if the ends stay where they are.
+            fprintf(stderr,"FAIL packed gradients of kind %d are off by %.1f\n",kind,off); return false; }
+        fprintf(stderr,"PASS packed pictures of kind %d, gradients off by %.2f\n",kind,off);
+    }
+    return true;
+}
 int main(int argc, char **argv) {
-    if (!glideShaders()) return 1;
+    if (!glideShaders() || !packing()) return 1;
     const int rounds=argc>1 ? atoi(argv[1]) : 500000;
     using namespace dxso;
     // One of each kind of instruction and operand, as tokens.
