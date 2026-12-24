@@ -622,6 +622,84 @@ static int two_devices(IDirect3D9 *d3d,IDirect3DDevice9 *dev) {
     return 1;
 }
 
+// Where a mouse message for this place of the real window arrives in the program.
+static POINT moved(HWND win,LONG x,LONG y) {
+    MSG msg;
+    while (PeekMessageA(&msg,win,WM_MOUSEMOVE,WM_MOUSEMOVE,PM_REMOVE)) {}
+    PostMessageA(win,WM_MOUSEMOVE,0x1234,MAKELPARAM(x,y));
+    // Looking at a message first must not change it twice. The real pointer may send some of its own.
+    while (PeekMessageA(&msg,win,WM_MOUSEMOVE,WM_MOUSEMOVE,PM_NOREMOVE)) {
+        PeekMessageA(&msg,win,WM_MOUSEMOVE,WM_MOUSEMOVE,PM_REMOVE);
+        if (msg.wParam==0x1234) return (POINT){(short)LOWORD(msg.lParam),(short)HIWORD(msg.lParam)};
+    }
+    return (POINT){-1,-1};
+}
+// The desktop keeps its size, but a fullscreen program gets everything in the pixels of its own mode.
+// The functions looked up by hand still tell about the desktop.
+static int pointers(HWND win,int width,int height) {
+    HMODULE user=GetModuleHandleA("user32.dll");
+    BOOL (WINAPI *client)(HWND,RECT *)=(void *)GetProcAddress(user,"GetClientRect");
+    BOOL (WINAPI *where)(POINT *)=(void *)GetProcAddress(user,"GetCursorPos");
+    BOOL (WINAPI *put)(int,int)=(void *)GetProcAddress(user,"SetCursorPos");
+    BOOL (WINAPI *limits)(RECT *)=(void *)GetProcAddress(user,"GetClipCursor");
+    RECT real, r;
+    client(win,&real);
+    GetClientRect(win,&r);
+    CHECK(r.left==0 && r.top==0 && r.right==width && r.bottom==height);
+    GetWindowRect(win,&r);
+    CHECK(r.right-r.left==width && r.bottom-r.top==height);
+    CHECK(GetSystemMetrics(SM_CXSCREEN)==width && GetSystemMetrics(SM_CYSCREEN)==height);
+    // The picture keeps its shape, so there can be bars beside or above it.
+    LONG w=real.right, h=real.bottom;
+    if (w*height>h*width) w=(h*width+height/2)/height; else h=(w*height+width/2)/width;
+    const LONG x=(real.right-w)/2, y=(real.bottom-h)/2;
+    POINT p=moved(win,x+w/2,y+h/2);
+    CHECK(abs(p.x-width/2)<=1 && abs(p.y-height/2)<=1);
+    p=moved(win,x,y);
+    CHECK(p.x==0 && p.y==0);
+    p=moved(win,x+w-1,y+h-1);
+    CHECK(p.x>=width-1-width/w && p.x<width && p.y>=height-1-height/h && p.y<height);
+    p=moved(win,-5,real.bottom+5);
+    CHECK(p.x==0 && p.y>=height-1-height/h && p.y<height);
+    if (!hidden) {
+        POINT origin={0}, before, at;
+        ClientToScreen(win,&origin);
+        where(&before);
+        // The pointer reaches the last pixel of the picture, not only an area as large as the mode.
+        put(origin.x+x+w-1,origin.y+y+h-1);
+        CHECK(where(&at) && at.x==origin.x+x+w-1 && at.y==origin.y+y+h-1);
+        CHECK(GetCursorPos(&at) && at.x==origin.x+width-1 && at.y==origin.y+height-1);
+        put(origin.x+real.right+50,origin.y+real.bottom+50);
+        CHECK(where(&at) && at.x==origin.x+x+w-1 && at.y==origin.y+y+h-1);
+        limits(&r);
+        CHECK(r.left==origin.x+x && r.top==origin.y+y && r.right==origin.x+x+w && r.bottom==origin.y+y+h);
+        CHECK(GetClipCursor(&r) && r.left==origin.x && r.top==origin.y && r.right==origin.x+width && r.bottom==origin.y+height);
+        // Every place that a program sets is the one it reads back, if the mode is not larger than the desktop.
+        if (w>=width && h>=height) for (int i=0;i<200;i++) {
+            const int u=i*(width-1)/199, v=i*(height-1)/199;
+            CHECK(SetCursorPos(origin.x+u,origin.y+v) && GetCursorPos(&at));
+            if (at.x!=origin.x+u || at.y!=origin.y+v) printf("pointer set to %d,%d is at %ld,%ld\n",u,v,at.x,at.y);
+            CHECK(at.x==origin.x+u && at.y==origin.y+v);
+        }
+        // Small movements add up, although the program puts the pointer back each time.
+        LONG sum=0;
+        for (int i=0;i<60;i++) {
+            SetCursorPos(origin.x+width/2,origin.y+height/2);
+            where(&at);
+            put(at.x+1,at.y);
+            GetCursorPos(&at);
+            sum+=at.x-origin.x-width/2;
+        }
+        printf("pointer moved 60 real pixels, %ld in the picture\n",sum);
+        CHECK(w<width || (sum>0 && sum>=30*width/w && sum<=60));
+        // A program can limit the pointer itself, and the next picture leaves that alone.
+        RECT small={origin.x+10,origin.y+20,origin.x+110,origin.y+90};
+        CHECK(ClipCursor(&small) && GetClipCursor(&r) && EqualRect(&r,&small));
+        ClipCursor(NULL);
+        put(before.x,before.y);
+    }
+    return 1;
+}
 static int fullscreen(HWND win,IDirect3DDevice9 *dev) {
     D3DPRESENT_PARAMETERS p=windowed(640,480), back=windowed(0,0);
     RECT before, now, screen={0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN)};
@@ -636,6 +714,7 @@ static int fullscreen(HWND win,IDirect3DDevice9 *dev) {
     HR(IDirect3DDevice9_GetDisplayMode(dev,0,&mode));
     CHECK(mode.Width==640 && mode.Height==480);
     CHECK(shown(dev,0xff2060a0,5));
+    if (project) CHECK(pointers(win,640,480));
     // A brightness curve counts in fullscreen. The Metal side works it out again for every picture.
     D3DGAMMARAMP plain, bent;
     IDirect3DDevice9_GetGammaRamp(dev,0,&plain);
@@ -644,8 +723,22 @@ static int fullscreen(HWND win,IDirect3DDevice9 *dev) {
     CHECK(shown(dev,0xff2060a0,2));
     IDirect3DDevice9_SetGammaRamp(dev,0,0,&plain);
     CHECK(shown(dev,0xff2060a0,1));
-    GetWindowRect(win,&now);
+    BOOL (WINAPI *place)(HWND,RECT *)=(void *)GetProcAddress(GetModuleHandleA("user32.dll"),"GetWindowRect");
+    place(win,&now);
     if (project && !hidden) CHECK(EqualRect(&now,&screen));
+    if (project) {
+        // Other sizes and shapes, up to a mode that is as large as the desktop.
+        const int sizes[][2]={{800,600},{1024,768},{1280,720},{screen.right,screen.bottom},{640,480}};
+        for (int i=0;i<5;i++) {
+            D3DPRESENT_PARAMETERS q=p;
+            q.BackBufferWidth=sizes[i][0];
+            q.BackBufferHeight=sizes[i][1];
+            HR(IDirect3DDevice9_Reset(dev,&q));
+            CHECK(shown(dev,0xff2060a0,2));
+            CHECK(pointers(win,sizes[i][0],sizes[i][1]));
+        }
+        puts("PASS pointer and sizes in the pixels of the mode");
+    }
     if (!hidden) {
         // Minimizing loses an exclusive device. It comes back only through Reset.
         ShowWindow(win,SW_MINIMIZE);
@@ -678,6 +771,10 @@ static int fullscreen(HWND win,IDirect3DDevice9 *dev) {
                before.left,before.top,before.right,before.bottom,GetWindowLongA(win,GWL_STYLE),style);
         CHECK(EqualRect(&now,&before) && GetWindowLongA(win,GWL_STYLE)==style);
         CHECK(back.BackBufferWidth==320 && back.BackBufferHeight==240);
+        // In a window everything is as the desktop has it.
+        POINT p=moved(win,123,77);
+        CHECK(p.x==123 && p.y==77);
+        CHECK(GetSystemMetrics(SM_CXSCREEN)==screen.right && GetClientRect(win,&now) && now.right==320 && now.bottom==240);
     }
     CHECK(shown(dev,0xff20a060,2));
     puts("PASS fullscreen 640x480 and window restoration");

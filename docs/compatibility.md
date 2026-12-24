@@ -586,6 +586,16 @@ Left out, with the reason:
 | Displacement maps, D3DRS_ADAPTIVETESS_Y | Optional, not reported as available |
 | VCACHE and the developer queries | Optional. Cards answer that they are not available, and so does LegacyMetal |
 
+## Pointer in fullscreen Direct3D 9
+
+On Windows a fullscreen game changes the display's resolution, so window size, screen size and pointer positions all agree. LegacyMetal leaves the desktop as it is and stretches the picture. Since session 75 it gives the program matching answers while a fullscreen picture is up, in pe/d3d9/pointer.h. Direct3D 8 uses the same code.
+
+- Changed for the program's own modules: GetCursorPos, SetCursorPos, GetCursorInfo, GetMessagePos, ClipCursor, GetClipCursor, GetClientRect and GetWindowRect of the game's window, the screen size of GetSystemMetrics, and the positions in mouse messages.
+- The modules of Windows, DirectInput among them, still see the desktop.
+- The real pointer is limited to the picture, without the black bars beside it.
+- A position that a program sets is the one it reads back. Movements smaller than one of the game's pixels add up.
+- Not covered: programs that look these functions up with GetProcAddress, modules loaded after the picture went fullscreen, mouse hooks of a program, and the size in WM_SIZE.
+
 ## Direct3D 8, the first part
 
 d3d8.dll holds the project's Direct3D core and adds the older interface on top. It loads no d3d9.dll. The probe passes hidden on [CrossOver](logs/d3d8/crossover.log), [stock Wine 11.23](logs/d3d8/stock.log) and [Schnitzel's engine](logs/d3d8/schnitzel.log), on x86 and x64. CrossOver's own d3d8.dll gives [the same results](logs/d3d8/control.log) in every check that both take.

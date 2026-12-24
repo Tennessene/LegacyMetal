@@ -12,6 +12,7 @@
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 #include "host.h"
 #include "../ddraw/fullscreen.h"
+#include "pointer.h"
 #include "../classic.h"
 
 // Name each unsupported call once.
@@ -557,6 +558,7 @@ struct Device : Direct3DDevice9ExStubs {
         if (recording) recording->unuse();
         if (cursor) DestroyCursor(cursor);
         drawing.release();
+        if (chain && !chain->params.Windowed) pointer::leave(chain->params.hDeviceWindow);
         dropChain();
         fullscreen.restore();
         host.close();
@@ -636,6 +638,7 @@ struct Device : Direct3DDevice9ExStubs {
         auto depthFormat=p.EnableAutoDepthStencil ? findFormat(p.AutoDepthStencilFormat) : nullptr;
         if (p.EnableAutoDepthStencil && (!depthFormat || !depthFormat->depth)) return D3DERR_INVALIDCALL;
         // Leave fullscreen first, because a size of zero means the window's own.
+        if (chain && !chain->params.Windowed && (p.Windowed || chain->params.hDeviceWindow!=window)) pointer::leave(chain->params.hDeviceWindow);
         if (fullscreen.window && (p.Windowed || fullscreen.window!=window) && !fullscreen.restore()) return D3DERR_INVALIDCALL;
         if (p.Windowed) {
             RECT client;
@@ -656,6 +659,7 @@ struct Device : Direct3DDevice9ExStubs {
         }
         dropChain();
         if (!p.Windowed && !fullscreen.enter(window)) return D3DERR_INVALIDCALL;
+        if (!p.Windowed) pointer::enter(window,p.BackBufferWidth,p.BackBufferHeight);
         host.window=window;
         chain=chainOf(p,format);
         if (!chain) return E_OUTOFMEMORY;
@@ -780,7 +784,7 @@ struct Device : Direct3DDevice9ExStubs {
     HRESULT WINAPI SetSoftwareVertexProcessing(BOOL on) override { software=on!=0; return D3D_OK; }
     BOOL WINAPI GetSoftwareVertexProcessing() override { return software; }
     HRESULT WINAPI SetDialogBoxMode(BOOL) override { return D3D_OK; } // Dialogs are windows of their own
-    void WINAPI SetCursorPosition(int x,int y,DWORD) override { SetCursorPos(x,y); }
+    void WINAPI SetCursorPosition(int x,int y,DWORD) override { pointer::setCursorPos(x,y); }
 
     HRESULT WINAPI GetSwapChain(UINT index,IDirect3DSwapChain9 **out) override {
         if (!out) return D3DERR_INVALIDCALL;
@@ -1519,6 +1523,7 @@ HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,co
     p->height=client.bottom;
     p->from=boxOf(r);
     p->to=params.Windowed ? boxOf(t) : picture_box(params.BackBufferWidth,params.BackBufferHeight,client.right,client.bottom);
+    const Box place=p->to; // The flush below takes the message away
     const UINT interval=params.PresentationInterval;
     p->interval=interval==D3DPRESENT_INTERVAL_IMMEDIATE ? 0 : interval==D3DPRESENT_INTERVAL_TWO ? 2 :
                 interval==D3DPRESENT_INTERVAL_THREE ? 3 : interval==D3DPRESENT_INTERVAL_FOUR ? 4 : 1;
@@ -1529,7 +1534,11 @@ HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,co
     const bool ok=device->host.flush();
     // The back buffers move up. What was shown comes last.
     if (params.SwapEffect!=D3DSWAPEFFECT_COPY) for (size_t i=1;i<buffers.size();i++) std::swap(buffers[i-1]->id,buffers[i]->id);
-    if (ok && !params.Windowed) full.confine(params.BackBufferWidth,params.BackBufferHeight);
+    if (ok && !params.Windowed) {
+        pointer::enter(window,params.BackBufferWidth,params.BackBufferHeight);
+        // The pointer reaches the whole picture, but not the black bars beside it.
+        full.confine(RECT{LONG(place.x),LONG(place.y),LONG(place.x+place.width),LONG(place.y+place.height)});
+    }
     return ok ? D3D_OK : D3DERR_DRIVERINTERNALERROR;
 }
 

@@ -37,12 +37,13 @@ struct FullscreenWindow {
     // position is valid. Windows drops the limit when another window activates, so
     // this runs again with each presented frame.
     bool confined=false;
-    void confine(LONG width,LONG height) {
+    void confine(LONG width,LONG height) { confine(RECT{0,0,width,height}); }
+    void confine(RECT area) {
         POINT origin{};
-        RECT clip, area, inner;
+        RECT clip, inner;
         if (!window || GetForegroundWindow()!=window || !ClientToScreen(window,&origin) ||
             !GetClipCursor(&clip)) return;
-        SetRect(&area,origin.x,origin.y,origin.x+width,origin.y+height);
+        OffsetRect(&area,origin.x,origin.y);
         // Leave a smaller region chosen by the game alone.
         if (!IntersectRect(&inner,&clip,&area)) inner=area;
         if (!EqualRect(&inner,&clip) && ClipCursor(&inner)) confined=true;
