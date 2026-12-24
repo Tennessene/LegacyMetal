@@ -30,3 +30,6 @@ The code changed after these runs.
 Second round, final code of session 74 (d749b29) against 320d672, while charging from 15 to 30 percent:
 old 34.21, new 31.07 (the owner ran a test at the same time), new 31.77, old without a result. Both builds are much slower than on battery, for a reason that is not known, so this round decides nothing.
 TrackMania with the final code: start line 66.9 and 79.8 percent equal to the run before, average difference 1.8 and 0.7 of 255.
+
+Third round, final code against 320d672, charging from 53 to 59 percent, nothing else running, in this order:
+old 51.80, new 51.38, new 51.00, old 48.99 frames per second.
