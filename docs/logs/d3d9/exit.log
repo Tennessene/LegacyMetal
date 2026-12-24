@@ -14,5 +14,9 @@ TrackMania Nations Forever, fullscreen, menu to track A01 and driving, about 98 
   Runs on stock Wine, LegacyMetal: one ended after 3 s with "nested exception on signal stack", two showed no window in 96 s, one complete
                       Wine's own Direct3D: one complete
   Short starts of 9 s: Wine's own 4 of 4 in the foreground, one of them with a nested exception in the log. LegacyMetal 3 of 4, one ended with it
-  Not explained: the two runs without a window. Their logs were overwritten
+  Seven more starts of up to 24 s, in turn, with every log kept:
+                      Wine's own 2 of 3 came up and stayed, one ended with a nested exception
+                      LegacyMetal 3 of 4 came up and stayed, one ended with c0000005
+                      Both ended before the window, after the same messages of Wine, and before LegacyMetal wrote anything
+  Not explained: the two runs without a window. Their logs were overwritten, and it did not happen again in the seven starts
   Clouds were seen with LegacyMetal and not with Wine's own at another moment of the race. Not looked into
