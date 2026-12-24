@@ -5,7 +5,10 @@
 - The Direct3D 9 probe checks this at five sizes. All 18 hidden suites and `make test hosts test-ddraw` passed on the three engines. Hidden runs send mouse messages, but do not move the real pointer.
 - The visible Direct3D 9 probe moves the real pointer and passes on CrossOver, x86 and x64. In TrackMania, with the owner's settings below the desktop's resolution, a button at the top right [works now and did not before](logs/trackmania/pointer.log). Two earlier tries showed nothing, because the game was not in front and because the clicks hit no button.
 - Not checked: a race with the mouse, the game started from Schnitzel, and Halo and Unreal Tournament 2003 with this change. The visible probes ran on CrossOver only.
-- The repository is public since this session, with a note about the early stage in the README. Files and history were searched for private data first. There is no license and no release yet.
+- The repository is public since this session, with a note about the early stage in the README. Files and history were searched for private data first. There is no license yet.
+- `make release` packs a zip that Schnitzel can import after unpacking. The [import and a Pfanne that uses it](logs/release/import.log) work in a throwaway data folder. The app's own window for it was not used.
+- The Mac half only ran on macOS 27.2 and newer until now, because no older version was named when building. It is built for macOS 14 now, as Schnitzel. All 18 hidden suites, the component check and the unit tests passed with that. The visible suites and games were not run with it, and no older system was tried.
+- The text of the release is [written](releases/0.1.0.md), but nothing is published yet.
 - DirectDraw still limits the pointer to the area of the mode, as before.
 
 # Session 74

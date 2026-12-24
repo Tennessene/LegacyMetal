@@ -1,0 +1,12 @@
+Release zip of commit 33abf13, December 23, 2026, engine 26.3.0-11, hidden, in a throwaway Schnitzel data folder
+Zip and folder were marked as downloaded (com.apple.quarantine) before a first import. The mark was gone afterwards and the files were the same.
+Imported as legacymetal-20261223-2356-61593c
+
+Exit status of a small program in a Pfanne on Auto: 10 LegacyMetal draws Direct3D 9, 20 something else, 30 DXVK
+no choice      x86 20, x64 20
+LegacyMetal    x86 10, x64 10, another program 20
+taken back     x86 20, x64 20
+DXVK           x86 30
+LegacyMetal    x86 10, x64 10, another program 20
+
+make schnitzel-component-offscreen: 17 of 17 checks pass

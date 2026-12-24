@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe passes on CrossOver, and in TrackMania a button that could not be reached before works. The repository is public now, with a note about its early stage.",
+  "session": "Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe passes on CrossOver, and in TrackMania a button that could not be reached before works. The repository is public now, with a note about its early stage. A release zip for macOS 14 and newer can be built and imported into Schnitzel, but is not published.",
   "tests": {
     "native": {
       "status": "pass",
@@ -192,7 +192,7 @@
     },
     "schnitzel-component-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:40:12+00:00"
+      "recorded": "2026-12-24T04:56:52+00:00"
     }
   },
   "milestones": [
@@ -1775,7 +1775,8 @@
         },
         {
           "name": "Package matching PE and host architectures",
-          "state": "pending"
+          "state": "partial",
+          "evidence": "docs/logs/release/import.log"
         },
         {
           "name": "Game-local overrides",
