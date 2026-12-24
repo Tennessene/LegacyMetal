@@ -1,0 +1,18 @@
+LegacyMetal @VERSION@, commit @COMMIT@
+
+LegacyMetal draws old Windows games on a Mac directly with Metal. It covers DirectDraw,
+Direct3D 1 to 9 and 3dfx Glide. This is an early version. Expect missing features, wrong
+pictures and crashes.
+
+It needs macOS @MACOS@ or newer. It was tested on one Mac with Apple silicon and macOS 27.2.
+
+To use it in Schnitzel:
+1. Keep this folder as it is. The files in it belong together.
+2. In Schnitzel, open Components, LegacyMetal, and choose this folder.
+3. Pick the version under Versions on the page of your Pfanne.
+4. Choose LegacyMetal for the game on its page, under Graphics.
+
+Schnitzel needs its support for LegacyMetal for this. Versions without it show no such choice.
+
+Source and known problems: https://github.com/Tennessene/LegacyMetal
+Third-party code is listed in NOTICES.md.

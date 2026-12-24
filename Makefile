@@ -2,9 +2,11 @@ CFLAGS = -O2 -Wall -Wextra -Werror
 # Rosetta runs x87 math in software. Use SSE2 in 32-bit DLLs, and realign the stack on
 # entry because 32-bit callers only guarantee four bytes.
 SSE = -msse2 -mfpmath=sse -mstackrealign
-METAL = clang++ $(CFLAGS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics -framework AppKit
+# The oldest macOS that Schnitzel runs on. Without this only the builder's own version and newer ones work.
+MACOS = 14.0
+METAL = clang++ $(CFLAGS) -mmacosx-version-min=$(MACOS) -std=c++17 -fobjc-arc -framework Foundation -framework Metal -framework QuartzCore -framework CoreGraphics -framework AppKit
 HEADERS = core/pattern.h bridge/protocol.h bridge/frame.h
-HOST = metal/host.mm metal/frame.inc metal/gpu.inc metal/draw.inc shaders/dxso.h bridge/gpu.h bridge/macdrv.h $(HEADERS)
+HOST = metal/host.mm Makefile metal/frame.inc metal/gpu.inc metal/draw.inc shaders/dxso.h bridge/gpu.h bridge/macdrv.h $(HEADERS)
 .PHONY: all test windows hosts
 all: test windows build/wine/x86_64-unix/legacymetal.so
 .PHONY: progress dashboard check-progress verify-hosts verify-native verify-export
@@ -35,7 +37,7 @@ build/native: $(HOST)
 	$(METAL) -DLM_NATIVE $< -o $@
 build/wine/x86_64-unix/legacymetal.so: $(HOST)
 	mkdir -p $(@D)
-	$(METAL) -arch x86_64 -dynamiclib $< -o $@
+	$(METAL) -arch x86_64 -dynamiclib -install_name @rpath/legacymetal.so $< -o $@
 
 windows: build/i386/glide.dll build/i386/glide2x.dll build/i386/glide3x.dll build/i386/probeglide1.exe build/i386/probeglide.exe build/i386/probeglide3.exe build/i386/ddraw.dll build/x86_64/ddraw.dll build/i386/d3d9.dll build/x86_64/d3d9.dll build/i386/probe.exe build/x86_64/probe.exe build/i386/probe9.exe build/x86_64/probe9.exe build/i386/d3d8.dll build/x86_64/d3d8.dll build/i386/probe8.exe build/x86_64/probe8.exe build/i386/probe7.exe build/x86_64/probe7.exe build/i386/probeold.exe build/x86_64/probeold.exe build/wine/i386-windows/legacymetal.dll build/wine/x86_64-windows/legacymetal.dll
 build/i386/probe.exe: MINGW = i686-w64-mingw32-gcc
@@ -104,6 +106,18 @@ component: windows build/wine/x86_64-unix/legacymetal.so
 	    printf 'Wine placeholder DLL\0' | dd of=build/component/placeholders/$$name.dll bs=1 seek=64 conv=notrunc 2>/dev/null && \
 	    cp build/wine/x86_64-unix/legacymetal.so build/component/x86_64-unix/$$name.so || exit 1; \
 	done
+
+# The same folder as a file to download. Schnitzel imports the unpacked folder.
+VERSION = 0.1.0
+.PHONY: release
+release: component
+	rm -rf build/release
+	mkdir -p build/release/LegacyMetal-$(VERSION)
+	cp -Rp build/component/ build/release/LegacyMetal-$(VERSION)/
+	cp NOTICES.md build/release/LegacyMetal-$(VERSION)/
+	sed 's/@VERSION@/$(VERSION)/g; s/@COMMIT@/$(shell git describe --always --dirty)/g; s/@MACOS@/$(MACOS)/g' tools/release.txt > build/release/LegacyMetal-$(VERSION)/README.txt
+	tools/check-release.sh build/release/LegacyMetal-$(VERSION) $(MACOS)
+	cd build/release && zip -rq LegacyMetal-$(VERSION).zip LegacyMetal-$(VERSION) && shasum -a 256 LegacyMetal-$(VERSION).zip
 
 # Every hidden probe from that folder, as Schnitzel loads it. Pass ENGINE=/path/to/engine.
 .PHONY: schnitzel-component-offscreen

@@ -4,15 +4,15 @@
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-24T04:46:18+00:00"
+      "recorded": "2026-12-24T04:54:36+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:55+00:00"
+      "recorded": "2026-12-24T04:54:36+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:55+00:00"
+      "recorded": "2026-12-24T04:54:36+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:16+00:00"
+      "recorded": "2026-12-24T04:55:30+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,11 +56,11 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:45+00:00"
+      "recorded": "2026-12-24T04:56:02+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:07+00:00"
+      "recorded": "2026-12-24T04:54:43+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -84,27 +84,27 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:41:14+00:00"
+      "recorded": "2026-12-24T04:54:55+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:41:54+00:00"
+      "recorded": "2026-12-24T04:56:09+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:41:22+00:00"
+      "recorded": "2026-12-24T04:55:01+00:00"
     },
     "stock-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:41:12+00:00"
+      "recorded": "2026-12-24T04:54:41+00:00"
     },
     "crossover-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:41:19+00:00"
+      "recorded": "2026-12-24T04:54:47+00:00"
     },
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:41:52+00:00"
+      "recorded": "2026-12-24T04:56:00+00:00"
     },
     "crossover-d3d8": {
       "status": "pass",
@@ -120,15 +120,15 @@
     },
     "stock-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:42:08+00:00"
+      "recorded": "2026-12-24T04:54:40+00:00"
     },
     "crossover-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:42:15+00:00"
+      "recorded": "2026-12-24T04:54:47+00:00"
     },
     "schnitzel-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:42:48+00:00"
+      "recorded": "2026-12-24T04:55:59+00:00"
     },
     "crossover-d3d7": {
       "status": "pass",
@@ -144,15 +144,15 @@
     },
     "stock-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:42:08+00:00"
+      "recorded": "2026-12-24T04:54:40+00:00"
     },
     "crossover-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:42:15+00:00"
+      "recorded": "2026-12-24T04:54:47+00:00"
     },
     "schnitzel-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:42:48+00:00"
+      "recorded": "2026-12-24T04:55:59+00:00"
     },
     "crossover-d3dold": {
       "status": "pass",
@@ -168,15 +168,15 @@
     },
     "stock-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:07+00:00"
+      "recorded": "2026-12-24T04:55:41+00:00"
     },
     "crossover-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:28+00:00"
+      "recorded": "2026-12-24T04:55:46+00:00"
     },
     "schnitzel-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:28+00:00"
+      "recorded": "2026-12-24T04:55:37+00:00"
     },
     "crossover-glide": {
       "status": "pass",
