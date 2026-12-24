@@ -14,3 +14,11 @@ Its folder held no glide2x.dll. A small program started the game and pressed the
 Open files of the game: component/i386-windows/glide2x.dll and component/x86_64-unix/glide2x.so from Schnitzel's component folder
 Window 1470x956 with a 4:3 picture between black bars. Seen: start place, match begun, weapon and display, menu. Played for 25 seconds, then ended by the test.
 LegacyMetal's own log lines did not reach Schnitzel's log in this run, so unsupported calls would not have been seen.
+
+The same demo with and without LegacyMetal, December 23, 2026, same settings (GameRenderDevice Glide, WindowedRenderDevice SoftDrv)
+LegacyMetal   loaded: GlideDrv.dll, glide2x.dll and glide2x.so from the component folder. Fullscreen, 1470x956
+Auto          "Library glide2x.dll (which is needed by GlideDrv.dll) not found", then loaded: SoftDrv.dll. No ddraw, d3d9 or wined3d. Window 640x480
+So on Auto the game draws with its own software renderer. WineD3D takes no part.
+
+Started by the owner from the app, build 310, in a new D3DMetal Pfanne: imported, chosen on the game's page, and played.
+The game's log: Found Glide: Glide Version 2.56. LegacyMetal: pictures shown=921 skipped=0, textures left=0 buffers left=0. On Auto the same "not found" line and a window.

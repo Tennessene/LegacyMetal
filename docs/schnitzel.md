@@ -31,7 +31,7 @@ Wine looks into the folder only for names that it finds in the prefix or beside 
 
 - Copy the files of `placeholders` into `drive_c/windows/syswow64` of the Pfanne, unless files with these names are there. They carry Wine's mark for placeholders, so they never run themselves. To remove LegacyMetal, delete them again.
 - A game that brings its own glide2x.dll needs none. LegacyMetal takes its place, because Wine searches the folder first. This was checked with glide.dll.
-- Schnitzel does this by itself on its branch legacymetal since commit 3336e9a. That branch is not in its main yet. It adds the files while a program in the Pfanne uses LegacyMetal and removes them when none does. All three probes [passed there](logs/component/schnitzel-pfanne.log), hidden, in a throwaway WineD3D Pfanne, and the Unreal Tournament demo of 1999 plays there through Glide. The app's own pages, D3DMetal Pfannen and games started by Steam were not tried.
+- Schnitzel does this by itself on its branch legacymetal since commit 3336e9a. That branch is not in its main yet. It adds the files while a program in the Pfanne uses LegacyMetal and removes them when none does. All three probes [passed there](logs/component/schnitzel-pfanne.log), hidden, in a throwaway WineD3D Pfanne, and the Unreal Tournament demo of 1999 plays there through Glide. The owner did the same from the app in a D3DMetal Pfanne. Games started by Steam were not tried.
 
 Schnitzel's Wine patch 0002 already gives listed programs another builtin folder. This is how the test ran.
 

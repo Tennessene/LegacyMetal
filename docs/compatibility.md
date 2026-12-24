@@ -668,9 +668,11 @@ Session 72, December 23, 2026. Version 348, unchanged, without its installer and
 
 - It plays through its Glide renderer in fullscreen on CrossOver, stock Wine and Schnitzel's engine: start of a match, walking, shooting, bots, messages and the menu.
 - At first it drew one picture and stopped, because its window had been changed. The picture has its own window since then.
-- Three places of one map look the same with the game's Direct3D renderer on CrossOver's own ddraw.dll. Shapes, light, textures and text agree. Direct3D has more contrast there, probably because CrossOver's own version hands its colors to the display differently. No reference with real 3dfx hardware exists here.
+- Three places of one map look the same with the game's Direct3D renderer on CrossOver's own ddraw.dll. Light, textures and text agree. CrossOver's own Direct3D also shows parts of ceilings that walls should hide, and Glide hides them. Direct3D has more contrast there, probably because CrossOver's own version hands its colors to the display differently. No reference with real 3dfx hardware exists here.
 - A picture took 14 to 18 milliseconds in the game's own counter on stock Wine and Schnitzel's engine, which fits its limit of about 60 a second.
-- Sound was off in all runs. Not tried: long play, losing the foreground, other sizes than 640 by 480 and 800 by 600, and most maps.
+- Without Glide the game falls back to [its own software renderer](logs/component/schnitzel-pfanne.log) in a window. That is neither WineD3D nor LegacyMetal.
+- The owner played it from the Schnitzel app in a D3DMetal Pfanne.
+- Sound was off in all of the project's runs. Not tried: long play, losing the foreground, other sizes than 640 by 480 and 800 by 600, and most maps.
 - The game's player for recorded matches crashes with all three of its renderers, so it cannot help comparisons.
 
 ## Chicken Tournament
