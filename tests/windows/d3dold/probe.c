@@ -573,7 +573,7 @@ static int run(void) {
     if (!hidden) { ShowWindow(win,SW_SHOW); SetWindowPos(win,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE); SetForegroundWindow(win); Sleep(200); }
     HR(create(NULL,&dd,NULL));
     HR(IDirectDraw_SetCooperativeLevel(dd,win,DDSCL_NORMAL));
-    CHECK(start() && first() && second() && third() && patterns() && picks() && numbered());
+    CHECK(start() && first() && second() && third() && patterns() && backdrop() && picks() && numbered());
     // Shown through DirectDraw
     IDirectDrawSurface *primary;
     IDirectDrawClipper *clip;

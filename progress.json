@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel adds on its branch legacymetal. The Unreal Tournament demo of 1999 plays through Glide there, also from the app. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. The white glare in TrackMania's highest level is the game's own effect, since CrossOver's Direct3D shows the same. Most of the rarer parts of Glide are built, among them smoothed edges and texture files.",
+  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel adds on its branch legacymetal. The Unreal Tournament demo of 1999 plays through Glide there, also from the app. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. The white glare in TrackMania's highest level is the game's own effect, since CrossOver's Direct3D shows the same. Most of the rarer parts of Glide are built, among them smoothed edges and texture files. Direct3D 1 to 3 have depth pictures behind viewports.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-24T00:28:44+00:00"
+      "recorded": "2026-12-24T00:33:59+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-24T00:28:44+00:00"
+      "recorded": "2026-12-24T00:33:59+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-24T00:28:45+00:00"
+      "recorded": "2026-12-24T00:33:59+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:09:28+00:00"
+      "recorded": "2026-12-24T00:34:17+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,11 +56,11 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:10:00+00:00"
+      "recorded": "2026-12-24T00:34:50+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:09:21+00:00"
+      "recorded": "2026-12-24T00:34:10+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -120,15 +120,15 @@
     },
     "stock-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:08:26+00:00"
+      "recorded": "2026-12-24T00:34:08+00:00"
     },
     "crossover-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:08:32+00:00"
+      "recorded": "2026-12-24T00:33:17+00:00"
     },
     "schnitzel-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:09:06+00:00"
+      "recorded": "2026-12-24T00:34:48+00:00"
     },
     "crossover-d3d7": {
       "status": "pass",
@@ -144,15 +144,15 @@
     },
     "stock-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:08:26+00:00"
+      "recorded": "2026-12-24T00:33:09+00:00"
     },
     "crossover-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:08:32+00:00"
+      "recorded": "2026-12-24T00:33:17+00:00"
     },
     "schnitzel-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-23T21:09:05+00:00"
+      "recorded": "2026-12-24T00:33:49+00:00"
     },
     "crossover-d3dold": {
       "status": "pass",
@@ -192,7 +192,7 @@
     },
     "schnitzel-component-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T00:30:00+00:00"
+      "recorded": "2026-12-24T00:35:23+00:00"
     }
   },
   "milestones": [

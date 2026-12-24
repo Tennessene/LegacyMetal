@@ -55,6 +55,63 @@ static int patterns(void) {
     puts("PASS patterns for triangles and for alpha");
     return 1;
 }
+// A picture of depths that every clear of the depth buffer copies: near on the left, far on the right, and only
+// for the upper half of the target
+static int backdrop(void) {
+    IDirect3DViewport2 *view;
+    IDirect3DDevice2 *dev=device2(target,&view);
+    IDirectDrawSurface *depths=surface(DDSCAPS_ZBUFFER,W,H/2,NULL,16), *wide=surface(DDSCAPS_ZBUFFER,W,H,NULL,32), *got=NULL;
+    CHECK(dev && depths && wide);
+    DDSURFACEDESC d={.dwSize=sizeof d};
+    HR(IDirectDrawSurface_Lock(depths,NULL,&d,DDLOCK_WAIT,NULL));
+    for (DWORD y=0;y<H/2;y++) for (int x=0;x<W;x++) ((WORD *)((BYTE *)d.lpSurface+y*d.lPitch))[x]=(WORD)(x<W/2 ? 0x4000 : 0xc000);
+    HR(IDirectDrawSurface_Unlock(depths,NULL));
+    WINBOOL valid=TRUE;
+    HR(IDirect3DViewport2_GetBackgroundDepth(view,&got,&valid));
+    EXPECT(!valid && !got);
+    got=NULL;
+    if (project) CHECK(IDirect3DViewport2_SetBackgroundDepth(view,wide)==DDERR_INVALIDPARAMS);
+    HR(IDirect3DViewport2_SetBackgroundDepth(view,depths));
+    HR(IDirect3DViewport2_GetBackgroundDepth(view,&got,&valid));
+    EXPECT(valid && got==depths);
+    if (got) IDirectDrawSurface_Release(got);
+    HR(stated(dev,D3DRENDERSTATE_ZENABLE,FALSE));
+    CHECK(square2(dev,0,0,W,H,0xff000000));
+    HR(stated(dev,D3DRENDERSTATE_ZENABLE,TRUE));
+    HR(stated(dev,D3DRENDERSTATE_ZWRITEENABLE,FALSE));
+    HR(stated(dev,D3DRENDERSTATE_ZFUNC,D3DCMP_LESS));
+    D3DRECT all={{0},{0},{W},{H}};
+    HR(IDirect3DViewport2_Clear(view,1,&all,D3DCLEAR_ZBUFFER));
+    CHECK(square2(dev,0,0,W,H,0xffff0000)); // At one half
+    EXPECT(read_at(5,5)==0 && read_at(W/2-1,H/2-1)==0);
+    if (project) {
+        SHOWS("behind the near half",W/2-1,H/2-1,0);
+        SHOWS("before the far half",W/2,5,0xff0000);
+        SHOWS("below the picture",5,H/2,0xff0000);
+        // Without the picture, then with it in one rectangle only. Colors stay as they are.
+        HR(IDirect3DViewport2_SetBackgroundDepth(view,NULL));
+        HR(IDirect3DViewport2_Clear(view,1,&all,D3DCLEAR_ZBUFFER));
+        HR(IDirect3DViewport2_SetBackgroundDepth(view,depths));
+        D3DRECT some={{4},{4},{12},{12}};
+        HR(IDirect3DViewport2_Clear(view,1,&some,D3DCLEAR_ZBUFFER));
+        SHOWS("color after a clear of depth",W/2,5,0xff0000);
+        CHECK(square2(dev,0,0,W,H,0xff0000ff));
+        SHOWS("inside the rectangle",4,4,0); SHOWS("inside the rectangle",11,11,0);
+        SHOWS("left of it",3,8,0x0000ff); SHOWS("right of it",12,8,0x0000ff); SHOWS("below it",8,12,0x0000ff);
+        // The states of the program are still there: nothing was written into the depth buffer by the squares.
+        DWORD v=9;
+        HR(IDirect3DDevice2_GetRenderState(dev,D3DRENDERSTATE_ZFUNC,&v));
+        CHECK(v==D3DCMP_LESS);
+        CHECK(square2(dev,0,0,W,H,0xff00ff00));
+        SHOWS("states after a clear",20,20,0x00ff00);
+    }
+    HR(IDirect3DViewport2_SetBackgroundDepth(view,NULL));
+    IDirect3DViewport2_Release(view);
+    IDirect3DDevice2_Release(dev);
+    CHECK(!IDirectDrawSurface_Release(depths) && !IDirectDrawSurface_Release(wide));
+    puts("PASS depth picture behind a viewport");
+    return 1;
+}
 static int picks(void) {
     IDirect3DDevice *dev;
     IDirect3DViewport *view;

@@ -232,7 +232,12 @@ struct Viewport final : IDirect3DViewport3 {
         return D3D_OK;
     }
     HRESULT WINAPI SetBackgroundDepth(IDirectDrawSurface *s) override { Hold turn;
-        if (s) { missing("a depth picture behind a viewport"); s->AddRef(); }
+        // A clear of the depth buffer copies it, see wipe. It has to have 16 bits.
+        if (s) {
+            const auto found=static_cast<Surface *>(parent->draw->anyVersion(s));
+            if (!found || found->desc.ddpfPixelFormat.dwZBufferBitDepth!=16) return DDERR_INVALIDPARAMS;
+            s->AddRef();
+        }
         if (behind) behind->Release();
         behind=s;
         return D3D_OK;
@@ -1077,7 +1082,9 @@ HRESULT Viewport::wipe(DWORD count,D3DRECT *rects,DWORD flags,DWORD color,float 
         D3DVIEWPORT7 v={x,y,width,height,0,1};
         inner->SetViewport(&v);
     }
-    return inner->Clear(count,rects,flags,color,z,stencil);
+    const HRESULT hr=inner->Clear(count,rects,flags,color,z,stencil);
+    Surface *picture=kind && behind && (flags & D3DCLEAR_ZBUFFER) ? parent->draw->anyVersion(behind) : nullptr;
+    return SUCCEEDED(hr) && picture ? inner->copyDepth(count,rects,picture) : hr;
 }
 HRESULT WINAPI Viewport::TransformVertices(DWORD count,D3DTRANSFORMDATA *d,DWORD flags,DWORD *offscreen) { Hold turn;
     if (!d || d->dwSize!=sizeof *d || (flags!=D3DTRANSFORM_CLIPPED && flags!=D3DTRANSFORM_UNCLIPPED)) return DDERR_INVALIDPARAMS;

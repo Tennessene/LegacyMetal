@@ -613,7 +613,8 @@ The three oldest versions stand on the device of Direct3D 7 in ddraw.dll. Their 
 - On a surface with a palette, a drawn color becomes the number of the nearest color. Pixels that did not change keep their number, also when several have the same color. Such a picture is converted each time it is fetched, which costs time.
 - LightElements is refused, because its documentation says that it was never there.
 - One lock guards all calls of Direct3D and of the surfaces once a program asks DirectDraw for several threads or uses Direct3D 1 to 3. Calls that wait for the display or change it stay outside. Four threads on one device pass on the three engines, and fail without the lock.
-- Not built: a depth picture behind a viewport and raster operations while drawing. The Ramp device is accepted and draws like the RGB one.
+- Since session 73 a clear copies the [depth picture behind a viewport](logs/d3dold/depth-picture.log), if one is set. It has to have 16 bits, and only what a program wrote into it counts, not what was drawn with it. CrossOver's own version does not have this.
+- Raster operations while drawing are not built. The device reports that it has none, as programs have to ask first. The Ramp device is accepted and draws like the RGB one.
 
 ## Glide 2, the first part
 

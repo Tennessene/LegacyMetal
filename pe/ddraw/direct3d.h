@@ -698,6 +698,58 @@ struct Device7 final : Object<Device7,IDirect3DDevice7,&IID_IDirect3DDevice7> {
         hr=real->Clear(count,count ? areas.data() : nullptr,flags,color,z,stencil);
         return flags & D3DCLEAR_TARGET ? done(hr) : said(hr);
     }
+    // Copies depths of 16 bits into the depth buffer, for the clears of Direct3D 1 to 3. The picture begins in the
+    // upper left corner of the target. Only what programs wrote into it counts, not what was drawn with it.
+    HRESULT copyDepth(DWORD count,const D3DRECT *rects,Surface *from) {
+        HRESULT hr=ready(false);
+        if (FAILED(hr) || !target->depth) return hr;
+        const DWORD w=from->desc.dwWidth, h=from->desc.dwHeight;
+        nine::IDirect3DTexture9 *depths=nullptr;
+        nine::IDirect3DPixelShader9 *shader=nullptr;
+        nine::IDirect3DStateBlock9 *states=nullptr;
+        // Reads the texture and gives its red part out as depth: ps_2_0, dcl t0.xy, dcl_2d s0, texld, mov oC0, mov oDepth
+        static constexpr DWORD code[]={0xffff0200,0x0200001f,0x80000000,0xb0030000,0x0200001f,0x90000000,0xa00f0800,
+            0x03000042,0x800f0000,0xb0e40000,0xa0e40800,0x02000001,0x800f0800,0x80e40000,0x02000001,0x90010800,0x80000000,0xffff};
+        if (SUCCEEDED(hr=real->CreateTexture(w,h,1,D3DUSAGE_DYNAMIC,nine::D3DFMT_R32F,nine::D3DPOOL_DEFAULT,&depths,nullptr)) &&
+            SUCCEEDED(hr=real->CreatePixelShader(code,&shader)) && SUCCEEDED(hr=real->CreateStateBlock(nine::D3DSBT_ALL,&states))) {
+            nine::D3DLOCKED_RECT l;
+            if (SUCCEEDED(depths->LockRect(0,&l,nullptr,0))) {
+                for (DWORD y=0;y<h;y++) {
+                    const WORD *in=from->pixel<WORD>(0,y);
+                    auto to=reinterpret_cast<float *>(static_cast<BYTE *>(l.pBits)+y*l.Pitch);
+                    for (DWORD x=0;x<w;x++) to[x]=in[x]/65535.f;
+                }
+                depths->UnlockRect(0);
+            }
+            coreOld(real,0,false,nullptr,false);
+            for (int i=1;i<8;i++) real->SetTexture(i,nullptr);
+            real->SetTexture(0,depths);
+            real->SetVertexShader(nullptr);
+            real->SetPixelShader(shader);
+            real->SetVertexDeclaration(parent->layout(D3DFVF_XYZRHW|D3DFVF_TEX1));
+            const struct { nine::D3DRENDERSTATETYPE name; DWORD value; } plain[]={
+                {nine::D3DRS_ZENABLE,1}, {nine::D3DRS_ZWRITEENABLE,TRUE}, {nine::D3DRS_ZFUNC,nine::D3DCMP_ALWAYS}, {nine::D3DRS_COLORWRITEENABLE,0},
+                {nine::D3DRS_ALPHATESTENABLE,FALSE}, {nine::D3DRS_ALPHABLENDENABLE,FALSE}, {nine::D3DRS_STENCILENABLE,FALSE}, {nine::D3DRS_FOGENABLE,FALSE},
+                {nine::D3DRS_CULLMODE,nine::D3DCULL_NONE}, {nine::D3DRS_FILLMODE,nine::D3DFILL_SOLID}, {nine::D3DRS_CLIPPING,FALSE}, {nine::D3DRS_CLIPPLANEENABLE,0},
+                {nine::D3DRS_SCISSORTESTENABLE,FALSE}, {nine::D3DRS_DEPTHBIAS,0}, {nine::D3DRS_SLOPESCALEDEPTHBIAS,0}, {nine::D3DRS_WRAP0,0}};
+            for (auto &s : plain) real->SetRenderState(s.name,s.value);
+            for (auto s : {nine::D3DSAMP_MINFILTER,nine::D3DSAMP_MAGFILTER}) real->SetSamplerState(0,s,nine::D3DTEXF_POINT);
+            real->SetSamplerState(0,nine::D3DSAMP_MIPFILTER,nine::D3DTEXF_NONE);
+            const RECT seen={LONG(view.X),LONG(view.Y),LONG(view.X+view.Width),LONG(view.Y+view.Height)}, picture={0,0,LONG(w),LONG(h)};
+            for (DWORD i=0;i<count;i++) {
+                RECT r={rects[i].x1,rects[i].y1,rects[i].x2,rects[i].y2};
+                if (!IntersectRect(&r,&r,&seen) || !IntersectRect(&r,&r,&picture)) continue;
+                const float a=float(r.left), b=float(r.top), c=float(r.right), d=float(r.bottom);
+                const float corners[4][6]={{a-0.5f,b-0.5f,0,1,a/w,b/h},{c-0.5f,b-0.5f,0,1,c/w,b/h},{a-0.5f,d-0.5f,0,1,a/w,d/h},{c-0.5f,d-0.5f,0,1,c/w,d/h}};
+                hr=real->DrawPrimitiveUP(nine::D3DPT_TRIANGLESTRIP,2,corners,sizeof *corners);
+            }
+            states->Apply();
+        }
+        if (states) states->Release();
+        if (shader) shader->Release();
+        if (depths) depths->Release();
+        return said(hr);
+    }
 
     // Matrices
     static nine::D3DTRANSFORMSTATETYPE matrix(D3DTRANSFORMSTATETYPE t) {
