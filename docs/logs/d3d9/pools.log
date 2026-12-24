@@ -1,0 +1,39 @@
+Compressed solids, memory pools and queries of Direct3D 9, hidden, December 23, 2026, x86 then x64
+== crossover
+PASS mirror
+PASS compressed cubes and volumes, levels of volumes
+PASS memory pools, resets, eviction and partial updates
+PASS rules of queries
+PASS probe presents=38
+PASS mirror
+PASS compressed cubes and volumes, levels of volumes
+PASS memory pools, resets, eviction and partial updates
+PASS rules of queries
+PASS probe presents=38
+== stock
+PASS mirror
+PASS compressed cubes and volumes, levels of volumes
+PASS memory pools, resets, eviction and partial updates
+PASS rules of queries
+PASS probe presents=38
+PASS mirror
+PASS compressed cubes and volumes, levels of volumes
+PASS memory pools, resets, eviction and partial updates
+PASS rules of queries
+PASS probe presents=38
+== schnitzel
+PASS mirror
+PASS compressed cubes and volumes, levels of volumes
+PASS memory pools, resets, eviction and partial updates
+PASS rules of queries
+PASS probe presents=38
+PASS mirror
+PASS compressed cubes and volumes, levels of volumes
+PASS memory pools, resets, eviction and partial updates
+PASS rules of queries
+PASS probe presents=38
+== CrossOver's own d3d9.dll
+PASS compressed cubes and volumes, levels of volumes
+PASS memory pools, resets, eviction and partial updates
+PASS rules of queries
+PASS probe presents=27

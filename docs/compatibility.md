@@ -503,7 +503,7 @@ They run on CrossOver, stock Wine 11.23 and Schnitzel's engine, hidden and visib
 - All 24 corner texels of a cube are found in the direction that the documentation gives, on two levels, also with a model 1 shader and with the fixed pipeline. Drawing into each face works.
 - Volume textures return the right slice, also after a lock of a part.
 - Automatic mip levels follow locks and drawing. LegacyMetal averages the stored colors and Wine averages in linear light. Direct3D leaves this to the driver.
-- Untested are compressed cube and volume textures, and levels of volumes.
+- Compressed cube and volume textures and levels of volumes [pass](logs/d3d9/pools.log) since session 73, as on CrossOver's own.
 
 ## Direct3D 9, the rest of Stage 2
 
@@ -555,6 +555,13 @@ Session 63 built the calls that the list above still named. They run on CrossOve
 - The documentation does not say which edge of a patch each segment number means. LegacyMetal starts at the first row and goes around. This only shows when the numbers differ.
 - Patches, rounded triangles and wrapped coordinates are worked out on the processor. Wrapped coordinates also wait for the graphics card, so many such draws in a picture are slow. ProcessVertices only waits when the program reads the result, or when the target has small number types, needs copied values or is shared.
 - Rounded triangles work when a program uses them, but they are not reported as available, since they are slow and later cards did not have them.
+
+Session 73 compared [memory pools and queries](logs/d3d9/pools.log) with CrossOver's own d3d9.dll, which passed all of these checks. It showed faults here, now fixed:
+
+- UpdateTexture moved the whole texture every time. It moves what changed since the last update. Another target gets everything, and so does a source over memory of the program.
+- D3DLOCK_NO_DIRTY_UPDATE and AddDirtyRect did nothing. A managed texture still goes over as a whole when it is first used, which TrackMania relies on. Only later writes wait. After EvictManagedResources Windows would send everything again, which LegacyMetal does not do.
+- Event queries were always done at once. They wait for the graphics card now. The effect on the speed of games is not measured.
+- Asking a query that still counts is refused, and priorities of managed resources are kept.
 
 Left out, with the reason:
 

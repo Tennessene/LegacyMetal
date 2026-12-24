@@ -65,13 +65,15 @@ HRESULT WINAPI Volume::LockBox(D3DLOCKED_BOX *out,const D3DBOX *box,DWORD flags)
     held=b;
     locked=true;
     write=!(flags & D3DLOCK_READONLY);
+    silent=flags & D3DLOCK_NO_DIRTY_UPDATE;
     *out={INT(row),INT(slice),memory.data()+b.Front*slice+b.Top/n*row+b.Left/n*gpu_pixel_bytes(format->memory())};
     return D3D_OK;
 }
 HRESULT WINAPI Volume::UnlockBox() {
     if (!locked) return D3DERR_INVALIDCALL;
     locked=false;
-    if (write) send(held);
+    if (write && !(silent && texture->waits())) send(held);
+    if (write && !silent && desc.Pool==D3DPOOL_SYSTEMMEM) dirty=both(dirty,held);
     return D3D_OK;
 }
 void Volume::dye(const PALETTEENTRY *colors) {
@@ -313,7 +315,8 @@ HRESULT WINAPI Device::CreateVolumeTexture(UINT w,UINT h,UINT depth,UINT count,D
     *out=made;
     return D3D_OK;
 }
-// The source may have larger levels that the target leaves out.
+// The source may have larger levels that the target leaves out. Only what changed since the last update moves. Another
+// target gets everything, and so does one whose source is memory of the program, which changes without a lock.
 template<class T> static HRESULT updateSurfaces(T *a,T *b) {
     size_t skip=0;
     auto &first=b->surfaces[0]->desc;
@@ -321,8 +324,12 @@ template<class T> static HRESULT updateSurfaces(T *a,T *b) {
     if (a->surfaces[0]->format!=b->surfaces[0]->format || a->levels<skip+b->levels) return D3DERR_INVALIDCALL;
     for (size_t face=0;face<T::faces;face++) for (size_t i=0;i<b->levels;i++) {
         auto s=a->surfaces[face*a->levels+skip+i], t=b->surfaces[face*b->levels+i];
-        t->take(s);
+        RECT r=s->part(a->surfaces[face*a->levels]->dirty,skip+i);
+        UnionRect(&r,&r,&s->dirty);
+        t->take(s,a->updated!=b->id || s->given ? s->bounds() : r);
     }
+    for (auto s : a->surfaces) s->dirty={};
+    a->updated=b->id;
     b->stale=b->automatic();
     return D3D_OK;
 }
@@ -335,10 +342,14 @@ HRESULT WINAPI Device::UpdateTexture(IDirect3DBaseTexture9 *from,IDirect3DBaseTe
     if (v->levels!=w->levels || v->volumes[0]->memory.size()!=w->volumes[0]->memory.size() || v->volumes[0]->format!=w->volumes[0]->format)
         return D3DERR_INVALIDCALL;
     for (UINT i=0;i<w->levels;i++) {
-        auto t=w->volumes[i];
-        t->memory=v->volumes[i]->memory;
-        t->send({0,0,t->desc.Width,t->desc.Height,0,t->desc.Depth});
+        auto s=v->volumes[i], t=w->volumes[i];
+        const D3DBOX b=v->updated!=w->id ? s->bounds() : Volume::both(s->part(v->volumes[0]->dirty,i),s->dirty);
+        if (Volume::empty(b)) continue;
+        t->memory=s->memory;
+        t->send(b);
     }
+    for (auto s : v->volumes) s->dirty={};
+    v->updated=w->id;
     return D3D_OK;
 }
 HRESULT WINAPI Device::CreateVertexBuffer(UINT size,DWORD usage,DWORD fvf,D3DPOOL pool,IDirect3DVertexBuffer9 **out,HANDLE *shared) {
@@ -664,8 +675,9 @@ Query::~Query() { if (id) device->host.destroy(id); }
 HRESULT WINAPI Query::Issue(DWORD flags) {
     const bool pair=type==D3DQUERYTYPE_OCCLUSION || type==D3DQUERYTYPE_TIMESTAMPDISJOINT; // Others only have an end
     if (flags!=D3DISSUE_END && !(pair && flags==D3DISSUE_BEGIN)) return D3DERR_INVALIDCALL;
-    const bool begin=flags==D3DISSUE_BEGIN, time=type==D3DQUERYTYPE_TIMESTAMP;
-    if (!time && type!=D3DQUERYTYPE_OCCLUSION) return D3D_OK;
+    // An event is a time stamp whose number nobody sees: both are there once the card has got so far.
+    const bool begin=flags==D3DISSUE_BEGIN, time=type==D3DQUERYTYPE_TIMESTAMP || type==D3DQUERYTYPE_EVENT;
+    if (!time && type!=D3DQUERYTYPE_OCCLUSION) { open=begin; return D3D_OK; }
     if (!begin && !open && !time) { value=0; waiting=false; return D3D_OK; }
     if (!id) id=Host::newId();
     auto c=device->host.add<GpuCount>(GPU_COUNT);
@@ -679,16 +691,16 @@ HRESULT WINAPI Query::Issue(DWORD flags) {
 HRESULT WINAPI Query::GetData(void *out,DWORD size,DWORD flags) {
     if ((size && !out) || (flags & ~D3DGETDATA_FLUSH)) return D3DERR_INVALIDCALL;
     uint64_t done=type==D3DQUERYTYPE_TIMESTAMPFREQ ? 1000000000 : type==D3DQUERYTYPE_EVENT; // The clock never breaks, so disjoint is false
-    if (type==D3DQUERYTYPE_OCCLUSION || type==D3DQUERYTYPE_TIMESTAMP) {
-        if (open) return S_FALSE;
+    if (open) return D3DERR_INVALIDCALL;
+    if (type==D3DQUERYTYPE_OCCLUSION || type==D3DQUERYTYPE_TIMESTAMP || type==D3DQUERYTYPE_EVENT) {
         // Without a flush flag the work is sent too. Otherwise a program that only asks again waits forever.
         if (waiting) {
             uint64_t n;
             if (!device->host.counted(id,batch,n)) return device->host.failed ? D3DERR_DEVICELOST : S_FALSE;
             value=n;
             waiting=false;
-        }
-        done=value;
+        } else if (flags & D3DGETDATA_FLUSH) device->host.flush(); // Asked for, also when nothing was issued
+        if (type!=D3DQUERYTYPE_EVENT) done=value;
     } else if (flags & D3DGETDATA_FLUSH) device->host.flush();
     if (out) memcpy(out,&done,std::min<DWORD>(size,GetDataSize()));
     return S_OK;
@@ -812,6 +824,7 @@ bool Device::fill(GpuDraw &d,const Inline &given,bool shown) {
     colorOf(states[D3DRS_TEXTUREFACTOR],c.factor);
     auto sampler=[&](DWORD i) {
         auto t=drawing.textures[i];
+        if (t) t->seen=true;
         if (t && t->stale) {
             host.add<GpuMips>(GPU_MIPS)->id=t->id;
             t->stale=false;

@@ -29,6 +29,12 @@ struct Sampled {
     const D3DPOOL pool;
     bool stale=false; // Automatic levels have to be made again
     bool palette=false; // Its pixels are numbers of colors
+    // A managed texture goes over as a whole when a draw first uses it. From then on, writes that the program does
+    // not tell about wait for AddDirtyRect. TrackMania fills new textures in this way and never tells.
+    bool seen=false;
+    bool waits() const { return seen && pool==D3DPOOL_MANAGED; }
+    DWORD priority=0;
+    uint32_t updated=0; // The texture that the last UpdateTexture from here went to
     uint32_t dyed=~0u; // The version of the palette that the texture was made with
     virtual void dye(const PALETTEENTRY *)=0;
     Sampled(const D3DSURFACE_DESC &d) : usage(d.Usage), pool(d.Pool) {}
@@ -38,6 +44,17 @@ struct Sampled {
     virtual IDirect3DBaseTexture9 *com()=0;
     bool automatic() const { return usage & D3DUSAGE_AUTOGENMIPMAP; }
 };
+// The program says that it wrote into the first level without telling. The same part of the other levels follows.
+template<class T> static HRESULT dirtied(T *t,UINT face,const RECT *r) {
+    if (face>=T::faces) return D3DERR_INVALIDCALL;
+    auto first=t->surfaces[face*t->levels];
+    const RECT all=r ? *r : first->bounds();
+    if (!first->contains(all)) return D3DERR_INVALIDCALL;
+    if (t->pool==D3DPOOL_SYSTEMMEM) UnionRect(&first->dirty,&first->dirty,&all);
+    if (t->pool==D3DPOOL_MANAGED && t->id) for (UINT i=0;i<t->levels;i++) t->surfaces[face*t->levels+i]->send(t->surfaces[face*t->levels+i]->part(all,i));
+    t->stale=t->automatic();
+    return D3D_OK;
+}
 // Levels of flat and cube textures are surfaces that share the references of their texture.
 // A cube lists all levels of its first face, then those of the next.
 template<class Derived,class Stubs,class Base,D3DRESOURCETYPE type>
@@ -57,8 +74,8 @@ struct TextureOf : Child<Derived,Stubs>, Sampled {
         return S_OK;
     }
     D3DRESOURCETYPE WINAPI GetType() override { return type; }
-    DWORD WINAPI SetPriority(DWORD) override { return 0; }
-    DWORD WINAPI GetPriority() override { return 0; }
+    DWORD WINAPI SetPriority(DWORD p) override { return pool==D3DPOOL_MANAGED ? std::exchange(priority,p) : 0; } // Only kept, since memory is shared
+    DWORD WINAPI GetPriority() override { return priority; }
     void WINAPI PreLoad() override {}
     KEEPS_NOTES
     DWORD WINAPI SetLOD(DWORD level) override {
@@ -90,7 +107,7 @@ struct Texture : TextureOf<Texture,Direct3DTexture9Stubs,IDirect3DTexture9,D3DRT
         return at(level) ? at(level)->LockRect(out,rect,flags) : D3DERR_INVALIDCALL;
     }
     HRESULT WINAPI UnlockRect(UINT level) override { return at(level) ? at(level)->UnlockRect() : D3DERR_INVALIDCALL; }
-    HRESULT WINAPI AddDirtyRect(const RECT *) override { return D3D_OK; } // Every write reaches Metal at once
+    HRESULT WINAPI AddDirtyRect(const RECT *r) override { return dirtied(this,0,r); }
 };
 struct CubeTexture : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDirect3DCubeTexture9,D3DRTYPE_CUBETEXTURE> {
     static constexpr uint32_t kind=GPU_CUBE, faces=6;
@@ -110,7 +127,7 @@ struct CubeTexture : TextureOf<CubeTexture,Direct3DCubeTexture9Stubs,IDirect3DCu
         return at(face,level) ? at(face,level)->LockRect(out,rect,flags) : D3DERR_INVALIDCALL;
     }
     HRESULT WINAPI UnlockRect(D3DCUBEMAP_FACES face,UINT level) override { return at(face,level) ? at(face,level)->UnlockRect() : D3DERR_INVALIDCALL; }
-    HRESULT WINAPI AddDirtyRect(D3DCUBEMAP_FACES,const RECT *) override { return D3D_OK; }
+    HRESULT WINAPI AddDirtyRect(D3DCUBEMAP_FACES face,const RECT *r) override { return dirtied(this,face,r); }
 };
 struct VolumeTexture;
 struct Volume : Direct3DVolume9Stubs {
@@ -123,7 +140,23 @@ struct Volume : Direct3DVolume9Stubs {
     const LONG row, slice;
     std::vector<BYTE> memory;
     D3DBOX held{};
-    bool locked=false, write=false;
+    bool locked=false, write=false, silent=false;
+    D3DBOX dirty{};
+    D3DBOX bounds() const { return {0,0,desc.Width,desc.Height,0,desc.Depth}; }
+    static bool empty(const D3DBOX &b) { return b.Left>=b.Right || b.Top>=b.Bottom || b.Front>=b.Back; }
+    static D3DBOX both(const D3DBOX &a,const D3DBOX &b) {
+        if (empty(a)) return b;
+        if (empty(b)) return a;
+        return {std::min(a.Left,b.Left),std::min(a.Top,b.Top),std::max(a.Right,b.Right),std::max(a.Bottom,b.Bottom),std::min(a.Front,b.Front),std::max(a.Back,b.Back)};
+    }
+    // The part of this level that belongs to a part of the first one, in whole blocks
+    D3DBOX part(const D3DBOX &top,UINT below) const {
+        if (empty(top)) return {};
+        const UINT n=gpu_blocks(format->gpu) ? 4 : 1, up=(1u<<below)-1;
+        const auto low=[&](UINT v,UINT size,UINT step) { return std::min(v>>below,size-1)/step*step; };
+        const auto high=[&](UINT v,UINT size,UINT step) { return std::min((((v+up)>>below)+step-1)/step*step,size); };
+        return {low(top.Left,desc.Width,n),low(top.Top,desc.Height,n),high(top.Right,desc.Width,n),high(top.Bottom,desc.Height,n),low(top.Front,desc.Depth,1),high(top.Back,desc.Depth,1)};
+    }
     Volume(VolumeTexture *owner,const Format *f,const D3DVOLUME_DESC &d,uint32_t n)
         : texture(owner), format(f), desc(d), level(n), row(gpu_row(f->memory(),d.Width)), slice(row*gpu_rows(f->gpu,d.Height)), memory(slice*d.Depth) {}
     ULONG WINAPI AddRef() override;
@@ -165,7 +198,13 @@ struct VolumeTexture : TextureOf<VolumeTexture,Direct3DVolumeTexture9Stubs,IDire
         return at(level) ? at(level)->LockBox(out,box,flags) : D3DERR_INVALIDCALL;
     }
     HRESULT WINAPI UnlockBox(UINT level) override { return at(level) ? at(level)->UnlockBox() : D3DERR_INVALIDCALL; }
-    HRESULT WINAPI AddDirtyBox(const D3DBOX *) override { return D3D_OK; }
+    HRESULT WINAPI AddDirtyBox(const D3DBOX *b) override {
+        const D3DBOX whole=volumes[0]->bounds(), all=b ? *b : whole;
+        if (Volume::empty(all) || all.Right>whole.Right || all.Bottom>whole.Bottom || all.Back>whole.Back) return D3DERR_INVALIDCALL;
+        if (pool==D3DPOOL_SYSTEMMEM) volumes[0]->dirty=Volume::both(volumes[0]->dirty,all);
+        if (pool==D3DPOOL_MANAGED) for (UINT i=0;i<levels;i++) volumes[i]->send(volumes[i]->part(all,i));
+        return D3D_OK;
+    }
 };
 static Sampled *sampledOf(IDirect3DBaseTexture9 *t) {
     if (!t) return nullptr;
@@ -193,8 +232,9 @@ struct Memory : Child<Derived,Base> {
     Memory(Device *owner,const Desc &d,const Origin &);
     ~Memory();
     bool blocksReset() const { return desc.Pool==D3DPOOL_DEFAULT; }
-    DWORD WINAPI SetPriority(DWORD) override { return 0; }
-    DWORD WINAPI GetPriority() override { return 0; }
+    DWORD priority=0;
+    DWORD WINAPI SetPriority(DWORD p) override { return desc.Pool==D3DPOOL_MANAGED ? std::exchange(priority,p) : 0; }
+    DWORD WINAPI GetPriority() override { return priority; }
     void WINAPI PreLoad() override {}
     KEEPS_NOTES
     D3DRESOURCETYPE WINAPI GetType() override { return desc.Type; }

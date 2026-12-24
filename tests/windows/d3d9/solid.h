@@ -228,6 +228,7 @@ static int mirror(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     if (!wrong) puts("PASS mirror");
     return !wrong || !project;
 }
+static int packed_solids(IDirect3DDevice9 *dev,IDirect3DSurface9 *target); // pools.h
 static int solid_checks(IDirect3DDevice9 *dev) {
     IDirect3DSurface9 *back, *target;
     HR(IDirect3DDevice9_GetRenderTarget(dev,0,&back));
@@ -239,7 +240,7 @@ static int solid_checks(IDirect3DDevice9 *dev) {
     STAGE(0,D3DTSS_ALPHAOP,D3DTOP_SELECTARG2);
     STAGE(0,D3DTSS_ALPHAARG2,D3DTA_DIFFUSE);
     HR(IDirect3DDevice9_BeginScene(dev));
-    CHECK(cubes(dev,target) && mirror(dev,target) && volumes(dev,target) && automatic(dev,target));
+    CHECK(cubes(dev,target) && mirror(dev,target) && volumes(dev,target) && packed_solids(dev,target) && automatic(dev,target));
     HR(IDirect3DDevice9_EndScene(dev));
     HR(IDirect3DDevice9_SetRenderTarget(dev,0,back));
     CHECK(!IDirect3DSurface9_Release(target) && !IDirect3DSurface9_Release(back));

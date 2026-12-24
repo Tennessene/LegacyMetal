@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <d3d9.h>
 #include <algorithm>
+#include <utility>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -131,11 +132,24 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     BYTE *const given=nullptr; // Memory of the program in place of our own
     BYTE *base() { return given ? given : memory.data(); }
     RECT held{};
-    bool locked=false, lockable, write=false;
+    bool locked=false, lockable, write=false, silent=false;
+    RECT dirty{}; // What the program wrote since the last UpdateTexture from here
     void send(const RECT &); // From the memory here to the texture
     bool fetch(const RECT &);
     void dye(const PALETTEENTRY *);
-    void take(Surface *from); // All pixels of one like this
+    void take(Surface *from,const RECT &); // Pixels of one like this
+    // The part of this level that belongs to a part of the first one, in whole blocks
+    RECT part(const RECT &top,UINT below) const {
+        const LONG n=gpu_blocks(format->gpu) ? 4 : format->stored==GPU_A1 ? 8 : 1, w=desc.Width, h=desc.Height, up=(1<<below)-1;
+        if (IsRectEmpty(&top)) return {};
+        RECT r={(top.left>>below)/n*n,(top.top>>below)/n*n,((top.right+up)>>below)+n-1,((top.bottom+up)>>below)+n-1};
+        r.right=std::min(r.right/n*n,w);
+        r.bottom=std::min(r.bottom/n*n,h);
+        // The smallest levels are never less than one pixel.
+        r.left=std::min(r.left,(w-1)/n*n);
+        r.top=std::min(r.top,(h-1)/n*n);
+        return r;
+    }
 
     Surface(Device *,const Format *,const D3DSURFACE_DESC &,bool lockable,const Origin &from={});
     Surface(Device *,Sampled *,const Format *,const D3DSURFACE_DESC &,uint32_t id,uint32_t level,void *memory);
@@ -849,6 +863,7 @@ struct Device : Direct3DDevice9ExStubs {
         if (!a || !b || !a->id || a->desc.MultiSampleType || !(a->desc.Usage & D3DUSAGE_RENDERTARGET) || b->desc.Pool!=D3DPOOL_SYSTEMMEM || b->locked || a->format!=b->format ||
             a->desc.Width!=b->desc.Width || a->desc.Height!=b->desc.Height) return D3DERR_INVALIDCALL;
         if (lost) return D3DERR_DEVICELOST;
+        b->dirty=b->bounds();
         return host.read(a->id,a->level,a->format->gpu,boxOf(a->bounds()),b->at(0,0),b->pitch) ? D3D_OK : D3DERR_DRIVERINTERNALERROR;
     }
     HRESULT WINAPI UpdateSurface(IDirect3DSurface9 *from,const RECT *rect,IDirect3DSurface9 *to,const POINT *point) override {
@@ -1332,13 +1347,14 @@ void Surface::dye(const PALETTEENTRY *colors) {
     dyeRows(format,colors,base(),pitch,desc.Width,desc.Height,out);
     device->host.upload(id,level,GPU_BGRA8,boxOf(bounds()),reinterpret_cast<BYTE *>(out.data()),desc.Width*4);
 }
-void Surface::take(Surface *s) {
+void Surface::take(Surface *s,const RECT &r) {
+    if (IsRectEmpty(&r)) return;
     if (kept) {
-        const LONG size=std::min(pitch,s->pitch);
-        for (UINT y=0;y<gpu_rows(format->gpu,desc.Height);y++) memcpy(base()+LONG(y)*pitch,s->base()+LONG(y)*s->pitch,size);
+        const LONG n=gpu_blocks(format->gpu) ? 4 : 1, size=tightRow(format,r.right-r.left);
+        for (LONG y=r.top;y<r.bottom;y+=n) memcpy(at(r.left,y),s->at(r.left,y),size);
     }
-    if (format->palette()) send(bounds());
-    else uploadPixels(device->host,id,level,format,boxOf(bounds()),s->at(0,0),s->pitch);
+    if (format->palette()) send(r);
+    else uploadPixels(device->host,id,level,format,boxOf(r),s->at(r.left,r.top),s->pitch);
 }
 HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flags) {
     if (!out) return D3DERR_INVALIDCALL;
@@ -1352,6 +1368,7 @@ HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flag
     }
     held=r;
     write=!(flags & D3DLOCK_READONLY);
+    silent=texture && (flags & D3DLOCK_NO_DIRTY_UPDATE);
     locked=true;
     *out={INT(pitch),at(r.left,r.top)};
     return D3D_OK;
@@ -1360,7 +1377,8 @@ HRESULT WINAPI Surface::UnlockRect() {
     if (!locked) return D3DERR_INVALIDCALL;
     locked=false;
     if (texture && write) texture->stale=texture->automatic();
-    if (id && write) send(held);
+    if (id && write && !(silent && texture->waits())) send(held);
+    if (write && !silent && desc.Pool==D3DPOOL_SYSTEMMEM) UnionRect(&dirty,&dirty,&held);
     if (!kept) std::vector<BYTE>().swap(memory);
     return D3D_OK;
 }
