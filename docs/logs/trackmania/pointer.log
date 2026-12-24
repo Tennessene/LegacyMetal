@@ -2,7 +2,7 @@ TrackMania Nations Forever 2.11.16 on CrossOver 26.3, December 23, 2026, desktop
 Settings of the owner: fullscreen at a 16:10 resolution below the desktop's, picture 1470x918 with bars above and below
 The same real clicks with both builds, in pixels of the desktop
 
-place       button                before (ea6d7fe)      after (3c87679)
+place       button                before (ea6d7fe)      after (7919b7d)
 905,547     Stay offline          works                 works
 780,293     the profile           works                 works
 1310,37     3D glasses, top right nothing happens       switches to the red and cyan picture
