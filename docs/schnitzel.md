@@ -65,9 +65,9 @@ The import requires matching DLL and Unix library names and the builtin mark in 
 | --- | --- | --- | --- |
 | Auto, with D3DMetal | LegacyMetal draws | Wine's own | Wine's own |
 | WineD3D | LegacyMetal draws | Wine's own | Wine's own |
-| DXVK for everything | DXVK draws, the choice has no effect | DXVK | DXVK |
+| DXVK for everything | LegacyMetal draws since commit f9d9db3 | DXVK | DXVK |
 
-The last one is a fault in Schnitzel. There Wine is told to prefer DXVK's d3d9.dll, and the choice of LegacyMetal does not take that back for the program. A fix was tried in a copy of Schnitzel. With it LegacyMetal draws there too, other programs keep DXVK, and the whole Direct3D 9 probe passes. Schnitzel itself does not have it yet.
+Before that commit the choice had no effect in the last one. Wine was told to prefer DXVK's d3d9.dll, and the choice of LegacyMetal did not take that back for the program. The fix is on Schnitzel's branch legacymetal. The whole Direct3D 9 probe passes with it. No real game was started this way, neither from the app nor by Steam.
 
 ## Open points
 

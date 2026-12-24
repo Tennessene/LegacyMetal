@@ -37,7 +37,7 @@ dxvk chosen other32: exited with status 30
 dxvk takenback pick32: exited with status 30
 dxvk again pick32: exited with status 30
 
-== The same with the proposed fix, not part of Schnitzel yet
+== The same with the fix, commit f9d9db3 in Schnitzel
 dxvk before pick32: exited with status 30
 dxvk before pick64: exited with status 30
 dxvk before other32: exited with status 30

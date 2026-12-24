@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "session": "Session 74 played Halo and TrackMania with the new texture updates and event queries. Both look right. Halo's benchmark was slightly slower, so event queries no longer divide a picture's work. It is as fast as before now. New checks compare what the Direct3D 9 device says about itself with what it does. They showed false offers of formats, locks that lost pixels, and an ignored flag for linear pictures, all fixed. Shaders that do not fit together are refused when they are made. A random row of 6,000 commands matches a model. All hidden suites passed on the three engines. TrackMania and the visible Direct3D 9 suite are right with the final code on CrossOver. In Schnitzel, choosing LegacyMetal for a Direct3D 9 program works on Auto. Where DXVK draws for everything the choice has no effect yet, and a fix is ready.",
+  "session": "Session 74 played Halo and TrackMania with the new texture updates and event queries. Both look right. Halo's benchmark was slightly slower, so event queries no longer divide a picture's work. It is as fast as before now. New checks compare what the Direct3D 9 device says about itself with what it does. They showed false offers of formats, locks that lost pixels, and an ignored flag for linear pictures, all fixed. Shaders that do not fit together are refused when they are made. A random row of 6,000 commands matches a model. All hidden suites passed on the three engines. TrackMania and the visible Direct3D 9 suite are right with the final code on CrossOver. In Schnitzel, choosing LegacyMetal for a Direct3D 9 program works on Auto. Where DXVK draws for everything it works since a fix in Schnitzel.",
   "tests": {
     "native": {
       "status": "pass",
@@ -1124,7 +1124,7 @@
         },
         {
           "name": "Schnitzel d3d9 DXVK selection",
-          "state": "partial",
+          "state": "done",
           "evidence": "docs/logs/schnitzel/d3d9-choice.log"
         },
         {

@@ -9,8 +9,8 @@
 - The first builds of the new checks failed: a name was used twice, the Makefile did not know the new files, and the tests themselves held on to surfaces. Those were faults of the tests.
 - The owner's own Halo still has the build from before session 65.
 - The work on Direct3D 9 is merged into main and pushed.
-- Checked [Schnitzel's choice of LegacyMetal for Direct3D 9](schnitzel.md#direct3d-9-beside-auto-and-dxvk). It works on Auto and WineD3D. In a Pfanne that uses DXVK for everything the choice has no effect, which is a fault in Schnitzel. A fix passed in a copy and waits for the owner's approval.
-- Next, that fix in Schnitzel, then the open parts of Stages 1, 4 and 5, see progress.json.
+- Checked [Schnitzel's choice of LegacyMetal for Direct3D 9](schnitzel.md#direct3d-9-beside-auto-and-dxvk). It works on Auto and WineD3D. In a Pfanne that uses DXVK for everything the choice has no effect, which was a fault in Schnitzel. It is fixed on its branch legacymetal, commit f9d9db3, not pushed yet. No real Direct3D 9 game was started from the app or by Steam.
+- Next, the open parts of Stages 1, 4 and 5, see progress.json.
 
 # Session 73
 
