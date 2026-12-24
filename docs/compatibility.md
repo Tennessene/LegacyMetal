@@ -781,4 +781,5 @@ Version 2.11.16, the free Steam edition, copied from the owner's Schnitzel Pfann
 - Speed in [low power mode](logs/trackmania/speed.log): 10 to 15 frames per second in the race, and 8 to 14 on CrossOver's own Direct3D. About 93 percent of the time is spent in the game's own code. LegacyMetal takes about 4 percent, before 14. The game asks for about 120 pixel counts in each picture, and each one used to split the work. This did not raise the frame rate measurably.
 - With low power mode off it was not faster: 8 to 14 frames per second, and 10 to 13 on CrossOver's own Direct3D. The battery was at 8 percent and charging, and the Mac had just restarted, so this needs a repeat.
 - Schnitzel's fix for its sound, OpenAL Soft, is in the test copy.
-- Not checked yet are other tracks and quality settings, sound, leaving fullscreen and the other engines.
+- It also [runs on Schnitzel's engine](logs/d3d9/exit.log) with the right picture. On stock Wine 11.23 its textures are wrong, with Wine's own Direct3D 9 too, and it does not start every time.
+- Not checked yet are other tracks and quality settings, sound and leaving fullscreen.
