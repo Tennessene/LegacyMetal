@@ -83,6 +83,25 @@ static const struct { const char *name, *source; DWORD expected; } pixels[]={
     {"1.1 texcoord","ps_1_1\ntexcoord t0\nmov r0, t0\n",0xff9f9f00},
     {"1.1 cnd","ps_1_1\nmov r0, c0\ncnd r0, r0.a, c1, c0\n",0xcc336699},
     {"1.4 texld","ps_1_4\ntexld r0, t0\nphase\nmov r0, r0\n",MARK},
+    {"matrices","ps_2_0\ndef c4, 0.5, 0, 0, 0.1\ndef c5, 0, 0.5, 0, 0.2\ndef c6, 0, 0, 0.5, 0.3\ndef c7, 0.2, 0.2, 0.2, 0.4\nmov r1, c0\nm4x3 r0.xyz, r1, c4\nm3x2 r2.xy, r1, c4\n"
+        "mov r0.w, r2.x\nmov oC0, r0\n",0x405953ac},
+    {"m3x4","ps_2_0\ndef c4, 0.5, 0, 0, 0.1\ndef c5, 0, 0.5, 0, 0.2\ndef c6, 0, 0, 0.5, 0.3\ndef c7, 0.2, 0.2, 0.2, 0.4\nmov r1, c0\nm3x4 r0, r1, c4\nmov oC0, r0\n",0x4d402060},
+    {"m3x3","ps_2_0\ndef c4, 0.5, 0, 0, 0.1\ndef c5, 0, 0.5, 0, 0.2\ndef c6, 0, 0, 0.5, 0.3\nmov r1, c0\nm3x3 r0.xyz, r1, c4\nmov r0.w, c0.w\nmov oC0, r0\n",0xff402060},
+    {"defi","ps_3_0\ndef c4, 0.1, 0.2, 0.05, 0.25\ndef c5, 0, 0, 0, 0\ndefi i5, 4, 0, 0, 0\nmov r0, c5\nrep i5\nadd r0, r0, c4\nendrep\nmov oC0, r0\n",0xff66cc33},
+    {"defb","ps_3_0\ndefb b5, false\nif b5\nmov r0, c1\nelse\nmov r0, c0\nendif\nif !b5\nmov r0.x, c1\nendif\nnop\nmov oC0, r0\n",0xff3340bf},
+    {"breakp","ps_3_0\ndef c4, 0.1, 0.2, 0.05, 0.25\ndef c5, 0, 0, 0, 0\nmov r0, c5\nsetp_gt p0, c3, c0\nrep i0\nadd r0, r0, c4\nbreakp p0.x\nendrep\nmov oC0, r0\n",0x401a330d},
+    {"not predicate","ps_3_0\nsetp_gt p0, c0, c1\nmov r0, c1\n(!p0) mov r0, c0\nmov oC0, r0\n",0xcc334099},
+    {"texldb","ps_2_0\ndcl t0.xy\ndcl_2d s0\nmov r1, c2.x\nadd r1, r1, c0.x\nmov r1.xy, t0\ntexldb r0, r1, s0\nmov oC0, r0\n",MARK},
+    {"abs of a source","ps_3_0\nadd r0, c0, -c2_abs\nmov oC0, r0\n",0xbf000080},
+    {"every comparison","ps_3_0\ndef c4, 0.125, 0, 1, 0\nmov r0, c4.y\nif_gt c3.x, c3.y\nadd r0.x, r0, c4.x\nendif\nif_lt c3.y, c3.x\nadd r0.x, r0, c4.x\nendif\nif_ge c3.y, c3.y\nadd r0.y, r0, c4.x\nendif\n"
+        "if_le c3.y, c3.y\nadd r0.y, r0, c4.x\nendif\nif_eq c3.y, c3.y\nadd r0.z, r0, c4.x\nendif\nif_ne c3.y, c3.x\nadd r0.z, r0, c4.x\nendif\n"
+        "if_gt c3.y, c3.y\nmov r0.w, c4.z\nendif\nif_ne c3.y, c3.y\nmov r0.w, c4.z\nendif\nmov oC0, r0\n",0x00404040},
+    {"1.1 x4","ps_1_1\nmul_x4 r0, c0, c0\n",0xffff40ff},
+    {"1.4 x8","ps_1_4\nmul_x8 r0, c0, c1\n",0xffccccff},
+    {"1.4 d8","ps_1_4\nmov_d8 r0, c0\n",0x20100818},
+    {"1.4 d4","ps_1_4\nmov_d4 r0, c0\n",0x40201030},
+    {"1.1 less","ps_1_1\nmov r0, v0_bias\n",0x00000000},
+    {"1.4 divided","ps_1_4\ntexcrd r0.rg, t0_dw.xyw\nmov r0.b, c0\n+mov r0.a, c0\n",0xff9f9fbf},
     {"1.4 texcrd","ps_1_4\ntexcrd r0.rgb, t0\nmov r0.a, c0\n",0xff9f9f00},
 };
 
@@ -128,6 +147,9 @@ static const struct { const char *name, *source; DWORD expected; } vertices[]={
     {"dst",START("vs_1_1") PLACE "dst oD0, c4, c10\n",0xffff20bf},
     {"sge slt",START("vs_1_1") PLACE "sge r0, c4, c10\nslt r1, c4, c10\nmov r0.zw, r1\nmov oD0, r0\n",0xffff0000},
     {"expp",START("vs_1_1") PLACE "expp oD0, c11.x\n",0xff8080b4},
+    {"sgn",START("vs_2_0") "def c20, -3, 0, 2, 1\ndef c21, 0.5, 0.5, 0.5, 0.5\n" PLACE "mov r3, c20\nsgn r0, r3, r1, r2\nmad oD0, r0, c21, c21\n",0xff0080ff},
+    {"logp",START("vs_1_1") PLACE "logp r0, c4.x\nmul oD0, r0, -c4.y\n",0x40404040},
+    {"m4x3",START("vs_1_1") "def c20, 0.5, 0, 0, 0.1\ndef c21, 0, 0.5, 0, 0.2\ndef c22, 0, 0, 0.5, 0.3\n" PLACE "mov r1, c4\nm4x3 r0.xyz, r1, c20\nmov r0.w, c4.w\nmov oD0, r0\n",0xff5953ac},
     {"clamped",START("vs_2_0") PLACE "add oD0, c4, c4\n",0xffff80ff},
 };
 static int vertex_shaders(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
@@ -201,6 +223,7 @@ static int vertex_shaders(IDirect3DDevice9 *dev,IDirect3DSurface9 *target) {
     return 1;
 }
 
+enum { UNFIT=10 }; // tools/d3d9.sh counts the messages about them
 static int shader_checks(IDirect3DDevice9 *dev) {
     HMODULE tools=LoadLibraryA("d3dcompiler_47.dll");
     IDirect3DSurface9 *back, *target;
@@ -215,6 +238,18 @@ static int shader_checks(IDirect3DDevice9 *dev) {
     if (project) {
         REFUSED(IDirect3DDevice9_CreateVertexShader(dev,broken,&none));
         CHECK(!none);
+    }
+    // Complete instructions that do not fit together are found when the shader is made.
+    static const char *const unfit[UNFIT]={"rep i0\nmov r0, c0\n","mov r0, c0\nendrep\n","if b0\nmov r0, c0\n","else\nmov r0, c0\nendif\n",
+        "rep i0\nif b0\nendrep\nendif\n","break\n","rep i0\nendloop\n","call l3\nret\n","call l1\nret\nlabel l1\ncall l1\nret\n","call l1\nret\nlabel l1\nif b0\nret\n"};
+    for (int i=0;i<UNFIT;i++) {
+        IDirect3DPixelShader9 *made=NULL;
+        char source[200]="ps_3_0\n";
+        ID3DBlob *code=bytecode(strcat(source,unfit[i]),NULL);
+        CHECK(code);
+        const HRESULT hr=IDirect3DDevice9_CreatePixelShader(dev,ID3D10Blob_GetBufferPointer(code),&made);
+        ID3D10Blob_Release(code);
+        if (SUCCEEDED(hr)) { printf("%s unfit shader %d was made\n",project ? "FAIL" : "differs",i); IDirect3DPixelShader9_Release(made); if (project) return 0; }
     }
     HR(IDirect3DDevice9_GetRenderTarget(dev,0,&back));
     HR(IDirect3DDevice9_CreateRenderTarget(dev,SIDE,SIDE,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_NONE,0,FALSE,&target,NULL));

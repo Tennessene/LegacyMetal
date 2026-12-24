@@ -308,6 +308,14 @@ struct Writer {
     std::string out, error;
     std::map<int,std::string> inputs; // Expression for each input register
     std::vector<int> loops; // Number of each open loop, or -1 for one without a counter
+    std::string blocks; // What is open: a loop, a repetition, a condition or its other half
+    size_t floor=0; // Those that the routine did not open itself
+    bool close(const char *kinds) {
+        if (blocks.size()<=floor || !strchr(kinds,blocks.back())) { fail("an end without its beginning"); return false; }
+        blocks.pop_back();
+        return true;
+    }
+    void leave() { if (blocks.find_first_of("lr",floor)==std::string::npos) fail("a break outside of a loop"); }
     std::vector<int> calls;
     int counters=0;
     explicit Writer(const Program &program) : p(program) {}
@@ -443,9 +451,16 @@ struct Writer {
         auto found=p.routines.find(label);
         for (int c : calls) if (c==label) return fail("recursive call");
         if (found==p.routines.end()) return fail("call of a missing routine");
+        // Routines are written where they are called, and calls inside of them can multiply.
+        if (out.size()>4u<<20) return fail("too many calls");
+        const size_t outside=floor;
+        floor=blocks.size();
         calls.push_back(label);
         for (auto &i : found->second) instruction(i);
         calls.pop_back();
+        if (blocks.size()!=floor) fail("a routine that leaves something open");
+        blocks.resize(std::min(blocks.size(),floor));
+        floor=outside;
     }
     void instruction(const Instruction &i) {
         static const char *const compares[]={"==",">","==",">=","<","!=","<=","=="};
@@ -556,30 +571,32 @@ struct Writer {
             case TEXM3X2DEPTH: out+=text("oDepth = float4($2!=0.0 ? saturate($1/$2) : 1.0);\n",{before(1),dot}); return;
             case TEXDEPTH: out+=text("oDepth = float4(saturate($1.x/min($1.y,1.0)));\n",{read(to)}); return;
 
-            case IF: out+="if (("+s[0]+").x!=0.0) {\n"; return;
-            case IFC: out+=text("if (($1).x$2($3).x) {\n",{s[0],compare,s[1]}); return;
-            case ELSE: out+="} else {\n"; return;
-            case ENDIF: out+="}\n"; return;
+            case IF: blocks+='i'; out+="if (("+s[0]+").x!=0.0) {\n"; return;
+            case IFC: blocks+='i'; out+=text("if (($1).x$2($3).x) {\n",{s[0],compare,s[1]}); return;
+            case ELSE: if (close("i")) { blocks+='e'; out+="} else {\n"; } return;
+            case ENDIF: if (close("ie")) out+="}\n"; return;
             case LOOPOP: {
                 const std::string k=std::to_string(counters);
+                blocks+='l';
                 loops.push_back(counters++);
                 out+=text("for (int aL$1 = int(($2).y), left$1 = int(($2).x); left$1-->0; aL$1 += int(($2).z)) {\n",{k,s[1]});
                 return;
             }
             case REP: {
                 const std::string k=std::to_string(counters++);
+                blocks+='r';
                 loops.push_back(-1);
                 out+=text("for (int left$1 = int(($2).x); left$1-->0;) {\n",{k,s[0]});
                 return;
             }
             case ENDLOOP: case ENDREP:
-                if (loops.empty()) return fail("end of a loop that never began");
+                if (!close(i.op==ENDLOOP ? "l" : "r")) return;
                 loops.pop_back();
                 out+="}\n";
                 return;
-            case BREAK: out+="break;\n"; return;
-            case BREAKC: out+=text("if (($1).x$2($3).x) break;\n",{s[0],compare,s[1]}); return;
-            case BREAKP: out+="if (("+s[0]+").x!=0.0) break;\n"; return;
+            case BREAK: leave(); out+="break;\n"; return;
+            case BREAKC: leave(); out+=text("if (($1).x$2($3).x) break;\n",{s[0],compare,s[1]}); return;
+            case BREAKP: leave(); out+="if (("+s[0]+").x!=0.0) break;\n"; return;
             case SETP: put("p0",i.to.mask,text("($1$2$3)",{s[0],compare,s[1]}),i); return;
             case CALL: routine(i.from[0].reg.index); return;
             case CALLNZ:
@@ -617,7 +634,7 @@ struct Writer {
             out+="};\n";
         }
         for (auto &i : main()) instruction(i);
-        if (!loops.empty()) fail("a loop without an end");
+        if (!blocks.empty()) fail("a block without an end");
     }
     const std::vector<Instruction> &main() const { return p.main; }
 };

@@ -1,3 +1,15 @@
+# Session 74
+
+- Halo and TrackMania look right on CrossOver with the changes to texture updates and event queries of session 73, which are on the branch d3d9-gaps.
+- Halo's benchmark [averaged](logs/halo/events.log) 42.2 and 47.7 frames per second with them, and 49.4 and 49.1 without, on battery. That is close to the usual spread, but both runs were slower. Event queries divided the work of each picture in two. They no longer do. Whether that brings the speed back is not measured.
+- Checked [what the Direct3D 9 device says about itself](compatibility.md#direct3d-9-the-remaining-calls) and fixed what was not true, among it offered formats that could not be made and locks that lost pixels.
+- Two partial tasks of Stage 2 are done: checks of shader tokens and draw batching. Capability reports lack one thing, the time that long present intervals wait, which `make crossover-d3d9` measures when it runs visibly.
+- `make test hosts test-ddraw`, all eighteen hidden suites on the three engines and every probe from the rebuilt component folder passed. Afterwards two checks were added to the Direct3D 9 probe, one of them for visible runs only, and the hidden suite was run again on CrossOver only.
+- Not run with the final code: all games and all visible suites. The messages between the DLL and its Metal side changed, so both have to be replaced together.
+- The first builds of the new checks failed: a name was used twice, the Makefile did not know the new files, and the tests themselves held on to surfaces. Those were faults of the tests.
+- The owner's own Halo still has the build from before session 65.
+- Next, Halo's benchmark and TrackMania again with the final code, and the visible Direct3D 9 suite on CrossOver. Then a merge, if the owner agrees.
+
 # Session 73
 
 - The brightness curve of DirectDraw is merged into main and pushed.

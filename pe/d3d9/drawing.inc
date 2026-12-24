@@ -131,6 +131,9 @@ template<class Kind,class Interface> static HRESULT createShader(Device *device,
     std::string why=dxso::parse(reinterpret_cast<const uint32_t *>(code),1<<20,p);
     // More than 256 constants need a device that processes vertices in software, as on Windows.
     if (why.empty() && p.vertex && p.constants>int(device->drawing.constants[0].rows)) why="more constants than the device has";
+    // Whatever cannot be written is refused here and not at the first draw.
+    if (why.empty() && p.vertex) dxso::vertexBody(p,{},why);
+    else if (why.empty()) dxso::pixelBody(p,why);
     if (!why.empty() || p.vertex!=vertex) {
         std::fprintf(stderr,"LegacyMetal refused shader %08lx: %s\n",code[0],why.empty() ? "wrong stage" : why.c_str());
         return D3DERR_INVALIDCALL;
@@ -675,14 +678,14 @@ Query::~Query() { if (id) device->host.destroy(id); }
 HRESULT WINAPI Query::Issue(DWORD flags) {
     const bool pair=type==D3DQUERYTYPE_OCCLUSION || type==D3DQUERYTYPE_TIMESTAMPDISJOINT; // Others only have an end
     if (flags!=D3DISSUE_END && !(pair && flags==D3DISSUE_BEGIN)) return D3DERR_INVALIDCALL;
-    // An event is a time stamp whose number nobody sees: both are there once the card has got so far.
-    const bool begin=flags==D3DISSUE_BEGIN, time=type==D3DQUERYTYPE_TIMESTAMP || type==D3DQUERYTYPE_EVENT;
+    // Events and time stamps have no beginning. Both are there once the card has got so far.
+    const bool begin=flags==D3DISSUE_BEGIN, event=type==D3DQUERYTYPE_EVENT, time=type==D3DQUERYTYPE_TIMESTAMP || event;
     if (!time && type!=D3DQUERYTYPE_OCCLUSION) { open=begin; return D3D_OK; }
     if (!begin && !open && !time) { value=0; waiting=false; return D3D_OK; }
     if (!id) id=Host::newId();
     auto c=device->host.add<GpuCount>(GPU_COUNT);
     c->id=id;
-    c->what=time ? GPU_COUNT_TIME : begin ? GPU_COUNT_BEGIN : GPU_COUNT_END;
+    c->what=event ? GPU_COUNT_EVENT : time ? GPU_COUNT_TIME : begin ? GPU_COUNT_BEGIN : GPU_COUNT_END;
     open=begin;
     waiting=!begin;
     batch=device->host.batches;
@@ -712,6 +715,7 @@ HRESULT WINAPI Device::CreateQuery(D3DQUERYTYPE type,IDirect3DQuery9 **out) {
         return D3DERR_NOTAVAILABLE;
     }
     if (!out) return D3D_OK; // Only asking
+    if (host.trace) std::fprintf(stderr,"trace query of type %d made\n",int(type));
     auto made=BORN(this,Query,this,type);
     if (!made) return E_OUTOFMEMORY;
     made->AddRef();

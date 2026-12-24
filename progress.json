@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "session": "Session 73 merged the brightness curve of DirectDraw and put the three Glide DLLs into the component folder for Schnitzel. Every hidden probe passes from that folder on Schnitzel's engine. Glide needs placeholder files in a Pfanne, which Schnitzel adds on its branch legacymetal. The Unreal Tournament demo of 1999 plays through Glide there, also from the app. The hidden suites of Direct3D 8, Direct3D 9 and Glide passed again on the three engines. The white glare in TrackMania's highest level is the game's own effect, since CrossOver's Direct3D shows the same. Most of the rarer parts of Glide are built, among them smoothed edges and texture files. Direct3D 1 to 3 have depth pictures behind viewports. DirectDraw can pack plain pictures into compressed textures. Direct3D 9 meets its exit tests on CrossOver and Schnitzel's engine. Texture updates and event queries of Direct3D 9 behave as on CrossOver's own.",
+  "session": "Session 74 played Halo and TrackMania with the new texture updates and event queries. Both look right. Halo's benchmark was slightly slower, so event queries no longer divide a picture's work, which is not measured yet. New checks compare what the Direct3D 9 device says about itself with what it does. They showed false offers of formats, locks that lost pixels, and an ignored flag for linear pictures, all fixed. Shaders that do not fit together are refused when they are made. A random row of 6,000 commands matches a model. All hidden suites passed on the three engines. No game has run with the final code.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:01+00:00"
+      "recorded": "2026-12-24T01:36:26+00:00"
     },
     "hosts": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:01+00:00"
+      "recorded": "2026-12-24T01:36:28+00:00"
     },
     "export": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:01+00:00"
+      "recorded": "2026-12-24T01:36:28+00:00"
     },
     "control": {
       "status": "pass",
@@ -44,7 +44,7 @@
     },
     "crossover-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:14:09+00:00"
+      "recorded": "2026-12-24T01:38:06+00:00"
     },
     "crossover-activation": {
       "status": "pass",
@@ -56,11 +56,11 @@
     },
     "schnitzel-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T00:45:15+00:00"
+      "recorded": "2026-12-24T01:38:35+00:00"
     },
     "stock-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:14:01+00:00"
+      "recorded": "2026-12-24T01:37:56+00:00"
     },
     "stock-activation": {
       "status": "pass",
@@ -84,27 +84,27 @@
     },
     "stock-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:12:08+00:00"
+      "recorded": "2026-12-24T01:37:08+00:00"
     },
     "schnitzel-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:12:48+00:00"
+      "recorded": "2026-12-24T01:37:39+00:00"
     },
     "crossover-d3d9-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:12:15+00:00"
+      "recorded": "2026-12-24T01:41:17+00:00"
     },
     "stock-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:11+00:00"
+      "recorded": "2026-12-24T01:36:46+00:00"
     },
     "crossover-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:18+00:00"
+      "recorded": "2026-12-24T01:36:53+00:00"
     },
     "schnitzel-d3d8-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:48+00:00"
+      "recorded": "2026-12-24T01:37:25+00:00"
     },
     "crossover-d3d8": {
       "status": "pass",
@@ -120,15 +120,15 @@
     },
     "stock-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:10+00:00"
+      "recorded": "2026-12-24T01:38:48+00:00"
     },
     "crossover-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:17+00:00"
+      "recorded": "2026-12-24T01:38:55+00:00"
     },
     "schnitzel-d3d7-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T00:44:09+00:00"
+      "recorded": "2026-12-24T01:39:28+00:00"
     },
     "crossover-d3d7": {
       "status": "pass",
@@ -144,15 +144,15 @@
     },
     "stock-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:10+00:00"
+      "recorded": "2026-12-24T01:38:48+00:00"
     },
     "crossover-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:13:17+00:00"
+      "recorded": "2026-12-24T01:38:55+00:00"
     },
     "schnitzel-d3dold-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T00:45:12+00:00"
+      "recorded": "2026-12-24T01:39:28+00:00"
     },
     "crossover-d3dold": {
       "status": "pass",
@@ -168,15 +168,15 @@
     },
     "stock-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:14:16+00:00"
+      "recorded": "2026-12-24T01:38:19+00:00"
     },
     "crossover-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T01:14:19+00:00"
+      "recorded": "2026-12-24T01:38:24+00:00"
     },
     "schnitzel-glide-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T00:29:19+00:00"
+      "recorded": "2026-12-24T01:38:19+00:00"
     },
     "crossover-glide": {
       "status": "pass",
@@ -192,7 +192,7 @@
     },
     "schnitzel-component-offscreen": {
       "status": "pass",
-      "recorded": "2026-12-24T00:45:45+00:00"
+      "recorded": "2026-12-24T01:40:12+00:00"
     }
   },
   "milestones": [
@@ -933,7 +933,9 @@
         },
         {
           "name": "Capability reporting",
-          "state": "partial"
+          "state": "partial",
+          "evidence": "docs/logs/d3d9/promises.log",
+          "check": "crossover-d3d9-offscreen"
         },
         {
           "name": "Swap chains",
@@ -1009,7 +1011,9 @@
         },
         {
           "name": "Validate tokens and emit MSL",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d9/promises.log",
+          "check": "crossover-d3d9-offscreen"
         },
         {
           "name": "Pipeline specialization and caching",
@@ -1025,7 +1029,9 @@
         },
         {
           "name": "Draw batching and observable flushes",
-          "state": "partial"
+          "state": "done",
+          "evidence": "docs/logs/d3d9/promises.log",
+          "check": "crossover-d3d9-offscreen"
         },
         {
           "name": "Render targets",

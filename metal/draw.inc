@@ -43,6 +43,7 @@ static id<MTLBuffer> passCounts; // Slots of the current pass, or nil
 static uint32_t passSlots;
 static bool sameCounters; // The current slot fits the open queries
 enum { COUNT_SLOTS=64 };
+static std::unordered_map<uint32_t,uint64_t> &events = *new std::unordered_map<uint32_t,uint64_t>; // The work that has to end first
 static std::unordered_map<uint32_t,std::shared_ptr<std::atomic<uint64_t>>> &stamps = *new std::unordered_map<uint32_t,std::shared_ptr<std::atomic<uint64_t>>>; // Zero until known
 static void endPass() {
     [pass endEncoding];
@@ -175,8 +176,8 @@ static const struct { MTLVertexFormat format; const char *type; } fetches[] = {
     {MTLVertexFormatFloat,"float4"}, {MTLVertexFormatFloat2,"float4"}, {MTLVertexFormatFloat3,"float4"}, {MTLVertexFormatFloat4,"float4"},
     {MTLVertexFormatUChar4Normalized_BGRA,"float4"}, {MTLVertexFormatUChar4,"uint4"}, {MTLVertexFormatShort2,"int4"}, {MTLVertexFormatShort4,"int4"},
     {MTLVertexFormatUChar4Normalized,"float4"}, {MTLVertexFormatShort2Normalized,"float4"}, {MTLVertexFormatShort4Normalized,"float4"},
-    {MTLVertexFormatUShort2Normalized,"float4"}, {MTLVertexFormatUShort4Normalized,"float4"}, {MTLVertexFormatUInt1010102Normalized,"float4"},
-    {MTLVertexFormatInt1010102Normalized,"float4"}, {MTLVertexFormatHalf2,"float4"}, {MTLVertexFormatHalf4,"float4"},
+    {MTLVertexFormatUShort2Normalized,"float4"}, {MTLVertexFormatUShort4Normalized,"float4"}, {MTLVertexFormatUInt1010102Normalized,"wholeTen"},
+    {MTLVertexFormatInt1010102Normalized,"normalTen"}, {MTLVertexFormatHalf2,"float4"}, {MTLVertexFormatHalf4,"float4"},
 };
 
 static std::string argument(uint32_t arg, unsigned stage, bool textured) {
@@ -235,6 +236,10 @@ static void stopCounting(uint32_t id) {
     sameCounters = false;
 }
 static bool gpuCount(const GpuCount &c) {
+    if (c.what==GPU_COUNT_EVENT) { // The picture stays in one piece unless somebody asks before its end
+        events[c.id] = workNumber;
+        return true;
+    }
     if (c.what==GPU_COUNT_TIME) {
         // The work so far becomes a buffer of its own, and Metal tells when that one ended.
         auto time = stamps[c.id] = std::make_shared<std::atomic<uint64_t>>(0);
@@ -257,6 +262,16 @@ static bool gpuCount(const GpuCount &c) {
 }
 static bool gpuCounted(GpuCounted &c) {
     c.pixels = c.high = 0;
+    if (auto event = events.find(c.id); event!=events.end()) {
+        if (work && event->second==workNumber) {
+            endPass();
+            [work commit];
+            work = nil;
+            if (!startWork()) return false;
+        }
+        c.ready = event->second<=finishedWork;
+        return true;
+    }
     if (auto stamp = stamps.find(c.id); stamp!=stamps.end()) {
         const uint64_t time = *stamp->second;
         c.ready = time!=0;
@@ -587,6 +602,9 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
         // The same sample with a black and a white border. What differs is the part of the border.
         static float4 edged(float4 a, float4 b, float4 color) { return a+(b-a)*color; }
         static float3 mirrored(float3 n, float3 e) { return 2*dot(n,e)/dot(n,n)*n-e; }
+        // Three values of ten bits. The two bits that are left mean nothing.
+        typedef float4 wholeTen;
+        typedef float4 normalTen;
         struct In {)msl";
     for (auto &t : types) s += std::string(" ")+t.second+" a"+std::to_string(t.first)+" [[attribute("+std::to_string(t.first)+")]];";
     s += " };\nstruct Out { float4 position [[position, invariant]];";
@@ -601,7 +619,11 @@ static id<MTLLibrary> shadersFor(const GpuDraw &d, const dxso::Program *vertex, 
     s += " };\n";
     const std::string lightingOf = extra ? ", constant Lighting &l [[buffer(4)]]" : "";
     const std::string registersOf = ", constant float4 *k [[buffer(1)]], constant int4 *ki [[buffer(2)]], constant uint *kb [[buffer(3)]]";
-    auto value = [&](int at, const char *missing) { return types.count(at) ? "float4(in.a"+std::to_string(at)+")" : std::string(missing); };
+    auto value = [&](int at, const char *missing) {
+        if (!types.count(at)) return std::string(missing);
+        const std::string name = "in.a"+std::to_string(at);
+        return types[at][0]=='w' ? "float4(round("+name+".xyz*1023),1)" : types[at][0]=='n' ? "float4("+name+".xyz,1)" : "float4("+name+")";
+    };
 
     if (vertex) {
         std::string sampled;

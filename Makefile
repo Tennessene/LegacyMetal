@@ -61,7 +61,7 @@ build/i386/probeglide1.exe: tests/windows/glide/probe1.c
 build/i386/probeglide1.exe build/i386/probeglide.exe build/i386/probeglide3.exe:
 	mkdir -p $(@D)
 	i686-w64-mingw32-gcc $(CFLAGS) $< -o $@ -lgdi32
-build/%/probe9.exe: tests/windows/d3d9/probe.c tests/windows/d3d9/draw.h tests/windows/d3d9/shader.h tests/windows/d3d9/depth.h tests/windows/d3d9/solid.h tests/windows/d3d9/light.h tests/windows/d3d9/more.h tests/windows/d3d9/shadow.h tests/windows/d3d9/ex.h tests/windows/d3d9/rest.h tests/windows/d3d9/vertices.h tests/windows/d3d9/rare.h tests/windows/d3d9/keep.h tests/windows/d3d9/curves.h tests/windows/d3d9/pools.h
+build/%/probe9.exe: tests/windows/d3d9/probe.c $(wildcard tests/windows/d3d9/*.h)
 	mkdir -p $(@D)
 	$(MINGW) $(CFLAGS) $< -o $@ -luser32 -ldxguid -luuid -lgdi32
 build/wine/%-windows/legacymetal.dll: bridge/pe.c bridge/unix.h $(HEADERS)

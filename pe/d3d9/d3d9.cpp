@@ -119,6 +119,7 @@ struct Origin {
 };
 struct SwapChain;
 struct Sampled;
+static LONG tightRow(const Format *f,UINT width) { return f->stored==GPU_A1 ? LONG(width+7)/8 : LONG((gpu_blocks(f->gpu) ? (width+3)/4 : width)*gpu_pixel_bytes(f->memory())); }
 struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     const Format *const format;
     const D3DSURFACE_DESC desc;
@@ -127,7 +128,7 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     const uint32_t level=0; // With the cube face above its low byte
     SwapChain *container=nullptr; // Set for back buffers while their chain exists
     std::vector<BYTE> memory; // System memory pixels, or the copy that a lock hands out
-    const bool kept; // The memory always holds the current pixels
+    const bool kept; // The memory always holds the current pixels, as nothing can draw there
     LONG pitch;
     BYTE *const given=nullptr; // Memory of the program in place of our own
     BYTE *base() { return given ? given : memory.data(); }
@@ -138,6 +139,10 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
     bool fetch(const RECT &);
     void dye(const PALETTEENTRY *);
     void take(Surface *from,const RECT &); // Pixels of one like this
+    void copyRows(Surface *from,const RECT &r,const RECT &t) { // Between the memory of both, which have the same format
+        const LONG n=gpu_blocks(format->gpu) ? 4 : 1, size=tightRow(format,r.right-r.left);
+        for (LONG y=0;y<r.bottom-r.top;y+=n) memcpy(at(t.left,t.top+y),from->at(r.left,r.top+y),size);
+    }
     // The part of this level that belongs to a part of the first one, in whole blocks
     RECT part(const RECT &top,UINT below) const {
         const LONG n=gpu_blocks(format->gpu) ? 4 : format->stored==GPU_A1 ? 8 : 1, w=desc.Width, h=desc.Height, up=(1<<below)-1;
@@ -204,7 +209,6 @@ struct Surface : Child<Surface,Direct3DSurface9Stubs> {
 static Box boxOf(const RECT &r) { return {DWORD(r.left),DWORD(r.top),DWORD(r.right-r.left),DWORD(r.bottom-r.top)}; }
 
 // The size of a row without padding, as in memory that the program hands over
-static LONG tightRow(const Format *f,UINT width) { return f->stored==GPU_A1 ? LONG(width+7)/8 : LONG((gpu_blocks(f->gpu) ? (width+3)/4 : width)*gpu_pixel_bytes(f->memory())); }
 
 struct SwapChain : Child<SwapChain,Direct3DSwapChain9ExStubs> {
     D3DPRESENT_PARAMETERS params;
@@ -387,8 +391,9 @@ struct Direct3D : Direct3D9ExStubs {
         const bool possible=kind==D3DRTYPE_SURFACE ? !(usage & ~target) :
             kind==D3DRTYPE_VOLUMETEXTURE ? !(usage & ~(D3DUSAGE_DYNAMIC|D3DUSAGE_QUERY_FILTER|D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING)) :
             (kind==D3DRTYPE_TEXTURE || kind==D3DRTYPE_CUBETEXTURE) && !(usage & ~(target|D3DUSAGE_DYNAMIC|D3DUSAGE_AUTOGENMIPMAP|D3DUSAGE_QUERY_FILTER));
-        if (f && f->depth && (kind==D3DRTYPE_SURFACE || kind==D3DRTYPE_TEXTURE))
-            return type==D3DDEVTYPE_HAL && !(usage & ~DWORD(D3DUSAGE_DEPTHSTENCIL|D3DUSAGE_QUERY_FILTER|D3DUSAGE_QUERY_VERTEXTEXTURE)) &&
+        if (f && f->palette() && kind==D3DRTYPE_SURFACE) return D3DERR_NOTAVAILABLE;
+        if (f && f->depth) // Neither cubes nor volumes hold depth
+            return (kind==D3DRTYPE_SURFACE || kind==D3DRTYPE_TEXTURE) && type==D3DDEVTYPE_HAL && !(usage & ~DWORD(D3DUSAGE_DEPTHSTENCIL|D3DUSAGE_QUERY_FILTER|D3DUSAGE_QUERY_VERTEXTEXTURE)) &&
                    (usage & D3DUSAGE_DEPTHSTENCIL) ? D3D_OK : D3DERR_NOTAVAILABLE;
         // A format that is only read does not stand in the way of blending. TrackMania asks and paints its metal by it.
         // Wine says no for these four. With a yes the game picks a higher level, which looks the same on both. What Windows says is not known.
@@ -413,7 +418,8 @@ struct Direct3D : Direct3D9ExStubs {
     }
     HRESULT WINAPI CheckDeviceFormatConversion(UINT adapter,D3DDEVTYPE,D3DFORMAT from,D3DFORMAT to) override {
         if (adapter) return D3DERR_INVALIDCALL;
-        return findFormat(from) && findFormat(to) ? D3D_OK : D3DERR_NOTAVAILABLE;
+        auto a=findFormat(from), b=findFormat(to);
+        return a && b && !a->depth && !a->palette() && !gpu_blocks(a->gpu) && b->target ? D3D_OK : D3DERR_NOTAVAILABLE;
     }
     HMONITOR WINAPI GetAdapterMonitor(UINT adapter) override {
         return adapter ? nullptr : MonitorFromPoint({0,0},MONITOR_DEFAULTTOPRIMARY);
@@ -479,7 +485,7 @@ struct Direct3D : Direct3D9ExStubs {
         out->MaxStreams=GPU_STREAMS;
         out->MaxStreamStride=508;
         out->DeclTypes=D3DDTCAPS_UBYTE4|D3DDTCAPS_UBYTE4N|D3DDTCAPS_SHORT2N|D3DDTCAPS_SHORT4N|D3DDTCAPS_USHORT2N|D3DDTCAPS_USHORT4N|
-                       D3DDTCAPS_DEC3N|D3DDTCAPS_FLOAT16_2|D3DDTCAPS_FLOAT16_4;
+                       D3DDTCAPS_UDEC3|D3DDTCAPS_DEC3N|D3DDTCAPS_FLOAT16_2|D3DDTCAPS_FLOAT16_4;
         out->StretchRectFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MAGFPOINT|D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MAGFLINEAR;
         out->NumSimultaneousRTs=4;
         out->NumberOfAdaptersInGroup=1;
@@ -873,8 +879,8 @@ struct Device : Direct3DDevice9ExStubs {
         RECT t={0,0,r.right-r.left,r.bottom-r.top};
         if (point) OffsetRect(&t,point->x,point->y);
         if (!a->contains(r) || !b->contains(t) || !a->aligned(r) || !b->aligned(t)) return D3DERR_INVALIDCALL;
-        if (b->format->palette()) {
-            for (LONG y=0;y<t.bottom-t.top;y++) memcpy(b->at(t.left,t.top+y),a->at(r.left,r.top+y),tightRow(b->format,r.right-r.left));
+        if (b->kept) {
+            b->copyRows(a,r,t);
             b->send(t);
         } else uploadPixels(host,b->id,b->level,b->format,boxOf(t),a->at(r.left,r.top),a->pitch);
         return D3D_OK;
@@ -896,6 +902,12 @@ struct Device : Direct3DDevice9ExStubs {
             c->target=b->id; c->targetLevel=0;
             c->flags=0;
             c->from=c->to=x;
+            return D3D_OK;
+        }
+        if (a->format==b->format && !b->format->target && !a->texture && !b->texture && a->aligned(r) && b->aligned(t) && x.width==y.width && x.height==y.height) {
+            // Nothing draws into these, so the memory of both holds their pixels.
+            b->copyRows(a,r,t);
+            b->send(t);
             return D3D_OK;
         }
         if (!b->format->target || gpu_blocks(a->format->gpu)) return D3DERR_INVALIDCALL;
@@ -1275,17 +1287,19 @@ template<class Derived,class Base> HRESULT WINAPI Child<Derived,Base>::GetDevice
 }
 
 Surface::Surface(Device *owner,const Format *f,const D3DSURFACE_DESC &d,bool canLock,const Origin &from)
-    : Child(owner), format(f), desc(d), kept(d.Pool!=D3DPOOL_DEFAULT), pitch(from.memory ? tightRow(f,d.Width) : gpu_row(f->memory(),d.Width)),
+    : Child(owner), format(f), desc(d), kept(d.Pool!=D3DPOOL_DEFAULT || !(f->target || f->depth)), pitch(from.memory ? tightRow(f,d.Width) : gpu_row(f->memory(),d.Width)),
       given(static_cast<BYTE *>(from.memory)), lockable(canLock) {
     if (given) return;
+    if (kept) memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
     if ((id=from.id)) return;
-    if (!kept) {
+    if (d.Pool==D3DPOOL_DEFAULT) {
         id=Host::newId();
         device->host.create(id,format->gpu,desc.Width,desc.Height,1,std::max(samplesOf(desc.MultiSampleType),1u));
         // The program sees new surfaces as black. Metal leaves them undefined.
         if (f->target) device->clear(this,bounds(),0);
         if (f->depth) device->clearDepth(this,bounds(),f->gpu==GPU_DEPTH_STENCIL ? 3 : 1,1,0);
-    } else memory.resize(pitch*gpu_rows(f->gpu,desc.Height));
+        if (kept) send(bounds());
+    }
 }
 Surface::Surface(Device *owner,Sampled *whole,const Format *f,const D3DSURFACE_DESC &d,uint32_t number,uint32_t which,void *memoryOfProgram)
     : Child(owner), format(f), desc(d), id(number), texture(whole), level(which),
@@ -1349,10 +1363,7 @@ void Surface::dye(const PALETTEENTRY *colors) {
 }
 void Surface::take(Surface *s,const RECT &r) {
     if (IsRectEmpty(&r)) return;
-    if (kept) {
-        const LONG n=gpu_blocks(format->gpu) ? 4 : 1, size=tightRow(format,r.right-r.left);
-        for (LONG y=r.top;y<r.bottom;y+=n) memcpy(at(r.left,y),s->at(r.left,y),size);
-    }
+    if (kept) copyRows(s,r,r);
     if (format->palette()) send(r);
     else uploadPixels(device->host,id,level,format,boxOf(r),s->at(r.left,r.top),s->pitch);
 }
@@ -1363,8 +1374,7 @@ HRESULT WINAPI Surface::LockRect(D3DLOCKED_RECT *out,const RECT *rect,DWORD flag
     if (locked || !lockable || !contains(r) || !aligned(r)) return D3DERR_INVALIDCALL;
     if (!kept) {
         memory.resize(pitch*gpu_rows(format->gpu,desc.Height));
-        // Plain surfaces in formats that cannot be drawn into are never read by the GPU side.
-        if ((format->target || format->depth) && !fetch(r)) return D3DERR_DRIVERINTERNALERROR;
+        if (!fetch(r)) return D3DERR_DRIVERINTERNALERROR;
     }
     held=r;
     write=!(flags & D3DLOCK_READONLY);
@@ -1513,6 +1523,7 @@ HRESULT WINAPI SwapChain::Present(const RECT *from,const RECT *to,HWND window,co
     p->interval=interval==D3DPRESENT_INTERVAL_IMMEDIATE ? 0 : interval==D3DPRESENT_INTERVAL_TWO ? 2 :
                 interval==D3DPRESENT_INTERVAL_THREE ? 3 : interval==D3DPRESENT_INTERVAL_FOUR ? 4 : 1;
     if (flags & PRESENT_FORCEIMMEDIATE) p->interval=0;
+    p->linear=!!(flags & D3DPRESENT_LINEAR_CONTENT);
     this->shown++;
     device->host.window=window;
     const bool ok=device->host.flush();

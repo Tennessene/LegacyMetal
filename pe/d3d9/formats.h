@@ -47,6 +47,8 @@ static constexpr Format formats[]={
     {D3DFORMAT(MAKEFOURCC('I','N','T','Z')),GPU_DEPTH_STENCIL,false,false,false,true,true},
     {D3DFORMAT(MAKEFOURCC('D','F','2','4')),GPU_DEPTH,false,false,false,true,true},
     {D3DFORMAT(MAKEFOURCC('D','F','1','6')),GPU_DEPTH,false,false,false,true,true},
+    // A target without colors, for shadows that only need depth. The colors go nowhere that a program can see.
+    {D3DFORMAT(MAKEFOURCC('N','U','L','L')),GPU_BGRA8,false,false,true},
     {D3DFORMAT(MAKEFOURCC('A','T','I','1')),GPU_BC4,false,false,false},
     {D3DFORMAT(MAKEFOURCC('A','T','I','2')),GPU_BC5,false,false,false},
     {D3DFMT_L16,GPU_L16,true,false,false},

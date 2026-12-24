@@ -551,6 +551,20 @@ static int resets(HWND win,IDirect3DDevice9 *dev) {
     p.BackBufferFormat=D3DFMT_R5G6B5;
     HR(IDirect3DDevice9_Reset(dev,&p));
     CHECK(shown(dev,0xff804020,2));
+    // Longer waits between pictures
+    for (int i=1;i<4;i++) {
+        p=windowed(0,0);
+        p.PresentationInterval=1u<<i;
+        HR(IDirect3DDevice9_Reset(dev,&p));
+        CHECK(shown(dev,0xff408020+i,2));
+    }
+    // A picture with linear colors, which the Metal side works out again as well
+    IDirect3DSwapChain9 *chain;
+    HR(IDirect3DDevice9_GetSwapChain(dev,0,&chain));
+    HR(IDirect3DDevice9_Clear(dev,0,NULL,D3DCLEAR_TARGET,0xff014080,1,0));
+    HR(IDirect3DSwapChain9_Present(chain,NULL,NULL,NULL,NULL,D3DPRESENT_LINEAR_CONTENT));
+    presents++;
+    CHECK(!IDirect3DSwapChain9_Release(chain));
     p=windowed(0,0);
     p.SwapEffect=D3DSWAPEFFECT_COPY;
     HR(IDirect3DDevice9_Reset(dev,&p));
@@ -622,6 +636,14 @@ static int fullscreen(HWND win,IDirect3DDevice9 *dev) {
     HR(IDirect3DDevice9_GetDisplayMode(dev,0,&mode));
     CHECK(mode.Width==640 && mode.Height==480);
     CHECK(shown(dev,0xff2060a0,5));
+    // A brightness curve counts in fullscreen. The Metal side works it out again for every picture.
+    D3DGAMMARAMP plain, bent;
+    IDirect3DDevice9_GetGammaRamp(dev,0,&plain);
+    for (int i=0;i<256;i++) { bent.red[i]=(WORD)(i*128); bent.green[i]=(WORD)(65535-i*257); bent.blue[i]=(WORD)(i<128 ? 0 : 65535); }
+    IDirect3DDevice9_SetGammaRamp(dev,0,0,&bent);
+    CHECK(shown(dev,0xff2060a0,2));
+    IDirect3DDevice9_SetGammaRamp(dev,0,0,&plain);
+    CHECK(shown(dev,0xff2060a0,1));
     GetWindowRect(win,&now);
     if (project && !hidden) CHECK(EqualRect(&now,&screen));
     if (!hidden) {
@@ -697,6 +719,8 @@ static IDirect3D9 *device_parent;
 #include "more.h"
 #include "ex.h"
 #include "pools.h"
+#include "promises.h"
+#include "order.h"
 
 // Without picture checks, so the times are those of a game.
 static int pace(IDirect3DDevice9 *dev) {
@@ -714,6 +738,23 @@ static int pace(IDirect3DDevice9 *dev) {
         printf("interval %s 240 pictures in %.1f ms\n",i ? "immediate" : "one",(end.QuadPart-start.QuadPart)*1000./rate.QuadPart);
         pump(100); // The last picture must appear without another call
     }
+    // Two to four refreshes for each picture. A display can be faster than it says, so half of that time is enough.
+    D3DDISPLAYMODE now;
+    HR(IDirect3DDevice9_GetDisplayMode(dev,0,&now));
+    for (int n=2;n<5;n++) {
+        D3DPRESENT_PARAMETERS p=windowed(0,0);
+        p.PresentationInterval=1u<<(n-1);
+        HR(IDirect3DDevice9_Reset(dev,&p));
+        CHECK(shown(dev,0xff303030,5));
+        QueryPerformanceCounter(&start);
+        CHECK(shown(dev,0xff606060,30));
+        QueryPerformanceCounter(&end);
+        const double ms=(end.QuadPart-start.QuadPart)*1000./rate.QuadPart;
+        printf("refreshes %d: 30 pictures in %.1f ms at %u Hz\n",n,ms,now.RefreshRate);
+        CHECK(ms>30*n*500./(now.RefreshRate ? now.RefreshRate : 60));
+    }
+    D3DPRESENT_PARAMETERS quick=windowed(0,0);
+    HR(IDirect3DDevice9_Reset(dev,&quick));
     // A busy frame of an older game has one to two thousand draws.
     IDirect3DVertexBuffer9 *buffer;
     Vertex *v;
@@ -763,7 +804,7 @@ static int run(int pacing) {
     HR(IDirect3D9_CreateDevice(d3d,0,D3DDEVTYPE_HAL,win,D3DCREATE_HARDWARE_VERTEXPROCESSING,&p,&dev));
     if (pacing) CHECK(pace(dev));
     else {
-        CHECK(clears(dev) && copies(dev) && fromTextures(dev) && memoryLeft(dev) && formats(dev) && draws(dev) && shader_checks(dev) && solid_checks(dev) && light_checks(dev) && depth_checks(win,dev) && more_checks(win,dev) && resets(win,dev) && pools(dev) && asking(dev));
+        CHECK(clears(dev) && copies(dev) && fromTextures(dev) && memoryLeft(dev) && formats(dev) && draws(dev) && shader_checks(dev) && solid_checks(dev) && light_checks(dev) && depth_checks(win,dev) && more_checks(win,dev) && resets(win,dev) && pools(dev) && asking(dev) && promises(dev) && orders(dev));
         CHECK(two_devices(d3d,dev));
         // Wine needs a display that has these modes.
         if (project) CHECK(fullscreen(win,dev));

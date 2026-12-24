@@ -1,0 +1,28 @@
+Session 74, December 23, 2026. Commit b3616a7 on CrossOver, with waiting event queries and smaller texture updates, against 320d672 before them. On battery, low power mode off, 24 to 19 percent.
+
+Halo's benchmark, 800x600, no vsync, in this order:
+new
+Total Time=111.36s
+Average frame rate=42.21fps
+Below  5fps= 3% (time)  0% (frames) (4.040s spent in 11 frames)
+Below 30fps= 43% (time)  21% (frames)
+old
+Total Time=95.17s
+Average frame rate=49.38fps
+Below  5fps= 3% (time)  0% (frames) (3.435s spent in 10 frames)
+Below 30fps= 28% (time)  11% (frames)
+old
+Total Time=95.82s
+Average frame rate=49.05fps
+Below  5fps= 3% (time)  0% (frames) (3.472s spent in 11 frames)
+Below 30fps= 28% (time)  12% (frames)
+new
+Total Time=98.57s
+Average frame rate=47.68fps
+Below  5fps= 3% (time)  0% (frames) (3.513s spent in 11 frames)
+Below 30fps= 32% (time)  14% (frames)
+
+Halo to its first checkpoint, pictures at 16, 24, 28 and 31 seconds against an earlier build: 97.2, 95.9, 96.6 and 96.1 percent of the pixels equal.
+TrackMania, start line against the build of session 72: 66.8 and 82.0 percent equal, average difference 1.8 and 0.7 of 255, as between two earlier builds.
+Neither game logged anything as unsupported, except TrackMania's queries for developers.
+The code changed after these runs. Neither game has run with the final code of session 74.

@@ -1,0 +1,159 @@
+What the Direct3D 9 device says about itself, checked hidden, December 23, 2026
+== LegacyMetal on CrossOver, i386
+LegacyMetal refused shader fffe0200: unknown instruction 75
+LegacyMetal refused shader ffff0300: a block without an end
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: a block without an end
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: a break outside of a loop
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: call of a missing routine
+LegacyMetal refused shader ffff0300: recursive call
+LegacyMetal refused shader ffff0300: a routine that leaves something open
+PASS 60 pixel shaders
+PASS 15 vertex shaders, links between stages and compiled shaders
+offscreen 0.000000 320x240 exact=76800 picture=0,0,320x240 first=ff0d89bc
+offered 464 combinations of format, kind and usage
+PASS formats and samples as offered
+converted 510 pairs of formats
+PASS conversions and depth matches as offered
+kept 8 kinds of plain surfaces
+PASS plain surfaces that nothing draws into
+blended 1050 combinations
+PASS every blend factor and operation
+PASS every stencil operation and comparison
+PASS the other texture operations and eight stages
+read 17 kinds of vertex elements
+PASS every offered vertex element and sixteen streams
+PASS largest sizes, sixteen samplers, four targets, eight lights and six planes
+PASS lines, chosen levels, anisotropy, mirroring once, the second color, bright bump maps and slopes
+order: 6000 steps, 126 reads, fewest of a kind 426
+PASS a random order of commands and more than waits together
+LegacyMetal refused shader fffe02ff: more constants than the device has
+PASS probe presents=48
+== LegacyMetal on CrossOver, x86_64
+LegacyMetal refused shader fffe0200: unknown instruction 75
+LegacyMetal refused shader ffff0300: a block without an end
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: a block without an end
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: a break outside of a loop
+LegacyMetal refused shader ffff0300: an end without its beginning
+LegacyMetal refused shader ffff0300: call of a missing routine
+LegacyMetal refused shader ffff0300: recursive call
+LegacyMetal refused shader ffff0300: a routine that leaves something open
+PASS 60 pixel shaders
+PASS 15 vertex shaders, links between stages and compiled shaders
+offscreen 0.000000 320x240 exact=76800 picture=0,0,320x240 first=ff0d89bc
+offered 464 combinations of format, kind and usage
+PASS formats and samples as offered
+converted 510 pairs of formats
+PASS conversions and depth matches as offered
+kept 8 kinds of plain surfaces
+PASS plain surfaces that nothing draws into
+blended 1050 combinations
+PASS every blend factor and operation
+PASS every stencil operation and comparison
+PASS the other texture operations and eight stages
+read 17 kinds of vertex elements
+PASS every offered vertex element and sixteen streams
+PASS largest sizes, sixteen samplers, four targets, eight lights and six planes
+PASS lines, chosen levels, anisotropy, mirroring once, the second color, bright bump maps and slopes
+order: 6000 steps, 126 reads, fewest of a kind 426
+PASS a random order of commands and more than waits together
+LegacyMetal refused shader fffe02ff: more constants than the device has
+PASS probe presents=48
+== CrossOver's own d3d9.dll. What differs is only noted. 643 lines about conversions are left out: it offers targets that it cannot make, and shows other colors for some.
+differs line 399 accepted IDirect3DDevice9_StretchRect(dev,target,NULL,plain,NULL,D3DTEXF_NONE)
+differs line 400 accepted IDirect3DDevice9_UpdateSurface(dev,plain,NULL,memory,NULL)
+differs line 402 accepted IDirect3DDevice9_GetRenderTargetData(dev,big,memory)
+differs line 48 accepted IDirect3DVertexBuffer9_Lock(buffer,33+sizeof v,0,&p,0)
+differs unfit shader 0 was made
+differs unfit shader 1 was made
+differs unfit shader 2 was made
+differs unfit shader 3 was made
+differs unfit shader 4 was made
+differs unfit shader 5 was made
+differs unfit shader 6 was made
+differs unfit shader 7 was made
+differs unfit shader 8 was made
+differs unfit shader 9 was made
+differs pixel shader predicate is ff8040bf not ff8066bf
+differs pixel shader call is 00000000 not ff8040bf
+differs pixel shader breakp is ff3340bf not 401a330d
+differs pixel shader not predicate is ff8040bf not cc334099
+PASS 60 pixel shaders
+differs vertex shader call flag is 00000000 not ffff0000
+differs model 3 link is ffb2bf00
+PASS 15 vertex shaders, links between stages and compiled shaders
+differs tweening is ff000000 not ffbf6030
+differs line 177 counted 50 pixels, not 29
+differs line 381 accepted IDirect3DDevice9_SetCursorProperties(dev,32,4,picture)
+differs line 42 accepted IDirect3DDevice9_CreateRenderTarget(dev,SIDE,SIDE,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_4_SAMPLES,0,TRUE,&no,NULL)
+differs L6V5U5 is ffff07ff not ffff00ff
+differs texm3x3tex is ffff00ff not ff8cc840
+differs two of four samples is ffffffff not ff808080
+differs one of four samples is ffffffff not ff404040
+differs two of four samples is ffffffff not ff808080
+differs one of four samples is ffffffff not ff404040
+differs depth cannot be locked
+differs a surface without locks gave a DC
+differs no second back buffer
+differs line 587 accepted IDirect3DDevice9_Present(dev,NULL,NULL,NULL,NULL)
+differs line 179 accepted IDirect3DDevice9_SetTexture(dev,0,(IDirect3DBaseTexture9 *)scratch)
+differs line 230 accepted IDirect3DQuery9_Issue(q,D3DISSUE_BEGIN)
+differs line 260 accepted IDirect3DQuery9_GetData(q,&n,4,D3DGETDATA_FLUSH)
+differs format 5a534552 as surface with usage 0: said 00000000, making it gives 8876086c
+differs format 5a534552 as surface with usage 1: said 00000000, making it gives 8876086c
+differs format 5a534552 as texture with usage 0: said 00000000, making it gives 8876086c
+differs format 5a534552 as texture with usage 200: said 00000000, making it gives 8876086c
+differs format 5a534552 as texture with usage 1: said 00000000, making it gives 8876086c
+differs format 5a534552 as texture with usage 400: said 0876086f, making it gives 8876086c
+differs format 5a534552 as texture with usage 401: said 0876086f, making it gives 8876086c
+differs format 5a534552 as cube with usage 0: said 00000000, making it gives 8876086c
+differs format 5a534552 as cube with usage 200: said 00000000, making it gives 8876086c
+differs format 5a534552 as cube with usage 1: said 00000000, making it gives 8876086c
+differs format 5a534552 as cube with usage 400: said 0876086f, making it gives 8876086c
+differs format 5a534552 as cube with usage 401: said 0876086f, making it gives 8876086c
+differs format 5a534552 as volume with usage 0: said 00000000, making it gives 8876086c
+differs format 5a534552 as volume with usage 200: said 00000000, making it gives 8876086c
+differs 0 samples of format 5a534552: said 00000000, making it gives 8876086c
+offered 524 combinations of format, kind and usage
+PASS formats and samples as offered
+differs color 5a534552 with depth 00000046: 8876086c 00000000
+differs color 5a534552 with depth 0000004b: 8876086c 00000000
+differs color 5a534552 with depth 0000004d: 8876086c 00000000
+differs color 5a534552 with depth 00000050: 8876086c 00000000
+differs color 5a534552 with depth 00000052: 8876086c 00000000
+differs color 5a534552 with depth 00000053: 8876086c 00000000
+differs color 5a534552 with depth 5a544e49: 8876086c 00000000
+converted 926 pairs of formats
+PASS conversions and depth matches as offered
+differs plain surface 1 of format 0000003d has 382 wrong bytes
+differs plain surface 1 of format 0000003e has 764 wrong bytes
+kept 8 kinds of plain surfaces
+PASS plain surfaces that nothing draws into
+blended 1050 combinations
+PASS every blend factor and operation
+PASS every stencil operation and comparison
+PASS the other texture operations and eight stages
+not offered: USHORT2N
+not offered: USHORT4N
+not offered: UDEC3
+not offered: DEC3N
+read 13 kinds of vertex elements
+PASS every offered vertex element and sixteen streams
+differs line 516 accepted (dev)->lpVtbl->CreateTexture(dev,caps.MaxTextureWidth*2,1,1,0,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,&t,((void *)0))
+differs line 517 accepted (dev)->lpVtbl->CreateVolumeTexture(dev,1,1,caps.MaxVolumeExtent*2,1,0,D3DFMT_L8,D3DPOOL_DEFAULT,&deep,((void *)0))
+differs line 518 accepted (dev)->lpVtbl->CreateCubeTexture(dev,caps.MaxTextureWidth*2,1,0,D3DFMT_L8,D3DPOOL_DEFAULT,&cube,((void *)0))
+PASS largest sizes, sixteen samplers, four targets, eight lights and six planes
+differs mirrored once: pixel 0 is ffff0000
+differs mirrored once: pixel 2 is ffff0000
+differs mirrored once: pixel 3 is ff00ff00
+differs mirrored once: pixel 6 is ffff0000
+PASS lines, chosen levels, anisotropy, mirroring once, the second color, bright bump maps and slopes
+order: 2000 steps, 39 reads, fewest of a kind 148
+PASS a random order of commands and more than waits together
+PASS probe presents=34

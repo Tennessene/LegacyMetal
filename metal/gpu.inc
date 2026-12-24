@@ -99,18 +99,22 @@ static bool openGpu() {
         fragment float4 solid(constant float4 &color [[buffer(0)]]) { return color; }
         constant bool opaque [[function_constant(0)]];
         constant bool curved [[function_constant(1)]];
+        constant bool linear [[function_constant(2)]];
+        static float4 encoded(float4 c) { return float4(select(1.055f*pow(max(c.rgb,0.0f),1/2.4f)-0.055f,c.rgb*12.92f,c.rgb<=0.0031308f),c.a); }
         static float4 bent(float4 c, constant ushort *curve) {
             uint3 i = uint3(round(saturate(c.rgb)*255));
             return float4(curve[i.r]/65535.0f, curve[256+i.g]/65535.0f, curve[512+i.b]/65535.0f, c.a);
         }
         fragment float4 exact(Point p [[stage_in]], texture2d<float> t [[texture(0)]], constant ushort *curve [[buffer(1), function_constant(curved)]]) {
             float4 c = t.read(uint2(p.uv));
+            if (linear) c = encoded(c);
             if (curved) c = bent(c,curve);
             return opaque ? float4(c.rgb,1) : c;
         }
         fragment float4 smooth(Point p [[stage_in]], texture2d<float> t [[texture(0)]], constant ushort *curve [[buffer(1), function_constant(curved)]]) {
             constexpr sampler s(filter::linear, coord::pixel);
             float4 c = t.sample(s,p.uv);
+            if (linear) c = encoded(c);
             if (curved) c = bent(c,curve);
             return opaque ? float4(c.rgb,1) : c;
         }
@@ -123,14 +127,15 @@ static bool openGpu() {
     gpuPipelines = [NSMutableDictionary dictionary];
     return gpuLibrary;
 }
-static id<MTLRenderPipelineState> gpuPipeline(int kind, MTLPixelFormat format, bool opaque, NSUInteger samples, bool curved) {
-    NSNumber *key = @(uint64_t(format)<<8 | uint64_t(curved)<<40 | samples<<4 | kind<<1 | opaque);
+static id<MTLRenderPipelineState> gpuPipeline(int kind, MTLPixelFormat format, bool opaque, NSUInteger samples, bool curved, bool linear) {
+    NSNumber *key = @(uint64_t(format)<<8 | uint64_t(curved)<<40 | uint64_t(linear)<<41 | samples<<4 | kind<<1 | opaque);
     auto made = gpuPipelines[key];
     if (made) return made;
     NSError *error = nil;
     auto constants = [MTLFunctionConstantValues new];
     [constants setConstantValue:&opaque type:MTLDataTypeBool atIndex:0];
     [constants setConstantValue:&curved type:MTLDataTypeBool atIndex:1];
+    [constants setConstantValue:&linear type:MTLDataTypeBool atIndex:2];
     auto desc = [MTLRenderPipelineDescriptor new];
     desc.vertexFunction = [gpuLibrary newFunctionWithName:@"corner"];
     desc.fragmentFunction = kind==DRAW_SOLID ? [gpuLibrary newFunctionWithName:@"solid"]
@@ -178,12 +183,12 @@ static bool holds(id<MTLTexture> t, Box b, uint32_t level=0) {
 
 // Draw one rectangle, either a color or part of a texture.
 static bool drawBox(id<MTLTexture> target, Box to, MTLLoadAction load, const float *color,
-                    id<MTLTexture> source, Box from, uint32_t flags, uint32_t level=0, uint32_t sourceLevel=0, bool curved=false) {
+                    id<MTLTexture> source, Box from, uint32_t flags, uint32_t level=0, uint32_t sourceLevel=0, bool curved=false, bool linear=false) {
     if (!(target.usage&MTLTextureUsageRenderTarget)) return false;
     endPass();
     const bool scaled = source && (from.width!=to.width || from.height!=to.height);
     auto pipeline = gpuPipeline(!source ? DRAW_SOLID : scaled && (flags&GPU_LINEAR) ? DRAW_LINEAR : DRAW_EXACT,
-                                target.pixelFormat,flags&GPU_OPAQUE,target.sampleCount,curved);
+                                target.pixelFormat,flags&GPU_OPAQUE,target.sampleCount,curved,linear);
     auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture = target;
     pass.colorAttachments[0].level = level&255;
@@ -349,7 +354,7 @@ static id<MTLTexture> gpuTarget(uint32_t width, uint32_t height) {
     return [device newTextureWithDescriptor:desc];
 }
 static bool showPicture(const GpuPresent &p, id<MTLTexture> source, id<MTLTexture> target) {
-    return drawBox(target,p.to,MTLLoadActionClear,nullptr,source,p.from,GPU_LINEAR|GPU_OPAQUE,0,0,gamma9.on);
+    return drawBox(target,p.to,MTLLoadActionClear,nullptr,source,p.from,GPU_LINEAR|GPU_OPAQUE,0,0,gamma9.on,p.linear);
 }
 
 // Verification compares the shown pixels with the back buffer when nothing was scaled or
@@ -367,7 +372,15 @@ static bool checkPicture(const GpuPresent &p, id<MTLBuffer> shown, id<MTLBuffer>
                 if (!direct) continue;
                 expected |= ((const uint32_t *)((const uint8_t *)source.contents+(y-p.to.y)*from))[x-p.to.x];
             }
-            if (inside && gamma9.on) {
+            if (inside && p.linear) {
+                // Worked out again, with one step for rounding
+                bool near = true;
+                for (int i=0;i<3;i++) {
+                    const double c = (expected>>(16-8*i)&255)/255.0, e = c<=0.0031308 ? c*12.92 : 1.055*pow(c,1/2.4)-0.055;
+                    near &= abs(int(row[x]>>(16-8*i)&255)-int(e*255+0.5))<=1;
+                }
+                if (near && !gamma9.on) expected = row[x];
+            } else if (inside && gamma9.on) {
                 // The same curve, with one step for rounding
                 bool near = true;
                 for (int i=0;i<3;i++) near &= abs(int(row[x]>>(16-8*i)&255)-int((gamma9.ramp[i][expected>>(16-8*i)&255]*255u+32767)/65535))<=1;
@@ -551,7 +564,7 @@ static bool runBatch(GpuBatch *batch) {
         case GPU_DESTROY: {
             const uint32_t gone = reinterpret_cast<GpuDestroy *>(at)->id;
             stopCounting(gone);
-            ok = textures.erase(gone) || buffers.erase(gone) || programs.erase(gone) || counters.erase(gone) || stamps.erase(gone);
+            ok = textures.erase(gone) || buffers.erase(gone) || programs.erase(gone) || counters.erase(gone) || stamps.erase(gone) || events.erase(gone);
             break;
         }
         case GPU_COUNT: ok = gpuCount(*reinterpret_cast<GpuCount *>(at)); break;
@@ -580,6 +593,7 @@ static bool runBatch(GpuBatch *batch) {
             programs.clear();
             counters.clear();
             stamps.clear();
+            events.clear();
             counting.clear();
             shaders.clear();
             drawPipelines.clear();
@@ -638,8 +652,8 @@ static int gpuTest() {
     auto one = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},1,0,{0,0,W,H},W*4},GPU_READ,W*4*H));
     auto two = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},2,0,{0,0,W,H},(W*2+3)&~3},GPU_READ,((W*2+3)&~3)*H));
     auto wide = reinterpret_cast<GpuPixels *>(add(GpuPixels{{},3,0,{0,0,2*W,H},2*W*4},GPU_READ,2*W*4*H));
-    add(GpuPresent{{},1,40,30,0,{0,0,W,H},{5,6,W,H}},GPU_PRESENT);
-    add(GpuPresent{{},2,40,30,1,{0,0,W,H},{0,3,40,24}},GPU_PRESENT);
+    add(GpuPresent{{},1,40,30,0,{0,0,W,H},{5,6,W,H},0},GPU_PRESENT);
+    add(GpuPresent{{},2,40,30,1,{0,0,W,H},{0,3,40,24},0},GPU_PRESENT);
     NEED(valid_batch(&b.batch) && runBatch(&b.batch));
     for (int y=0;y<H;y++) for (int x=0;x<W;x++) {
         uint32_t expected = x>=2 && x<5 && y>=1 && y<5 ? 0xff00ff00 : 0x33ff0000;
@@ -656,11 +670,11 @@ static int gpuTest() {
     curve.on = 1;
     for (int i=0;i<256;i++) for (int c=0;c<3;c++) curve.ramp[c][i] = uint16_t(c==0 ? 65535-i*257 : c==1 ? i*i*65535/65025 : i*257/2);
     add(curve,GPU_GAMMA);
-    add(GpuPresent{{},1,40,30,0,{0,0,W,H},{5,6,W,H}},GPU_PRESENT);
+    add(GpuPresent{{},1,40,30,0,{0,0,W,H},{5,6,W,H},0},GPU_PRESENT);
     NEED(valid_batch(&b.batch) && runBatch(&b.batch));
     gamma9.on = 0;
     begin();
-    add(GpuPresent{{},1,40,30,0,{0,0,W,H},{5,6,W,H}},GPU_PRESENT);
+    add(GpuPresent{{},1,40,30,0,{0,0,W,H},{5,6,W,H},0},GPU_PRESENT);
     NEED(runBatch(&b.batch));
     begin();
     add(GpuClear{{},1,0,{W-1,0,2,1},{}},GPU_CLEAR); // Outside the texture

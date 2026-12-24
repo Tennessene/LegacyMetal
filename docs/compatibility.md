@@ -492,7 +492,7 @@ The first part of step 4 of the [plan](direct3d9.md) runs on CrossOver, stock Wi
 - Every pixel is checked for the eight depth comparisons, hidden surfaces, partial depth clears, stencil marks, two-sided stencil, depth from a pixel shader, depth bias, and two render targets with their own color masks.
 - One pixel is checked for four float formats, sRGB on reading and writing, linear and exponential fog by depth, linear fog by vertex and by distance.
 - State blocks of all states, recorded blocks, automatic depth buffers with Reset, event queries and cursors pass. The cursor's look on screen was not checked. State blocks for one side were [tested later](#direct3d-9-the-remaining-calls).
-- An event query always answers at once.
+- An event query answered at once here. It [waits since session 73](#direct3d-9-the-remaining-calls).
 - Occlusion queries give the [exact number of pixels](logs/d3d9/occlusion.log). Checked are hidden parts, draws that write nothing, two queries that overlap, a clear and a read in between, 150 queries in a row, and one released while it counts. Wine's and CrossOver's own d3d9.dll return an old number for the overlapping ones. Counts across a change of render target are untested. Time stamps [came later](#direct3d-9-the-remaining-calls).
 - Depth buffers use 32-bit floats for every format. Depth textures [came later](#direct3d-9-the-rest-of-stage-2).
 
@@ -560,8 +560,20 @@ Session 73 compared [memory pools and queries](logs/d3d9/pools.log) with CrossOv
 
 - UpdateTexture moved the whole texture every time. It moves what changed since the last update. Another target gets everything, and so does a source over memory of the program.
 - D3DLOCK_NO_DIRTY_UPDATE and AddDirtyRect did nothing. A managed texture still goes over as a whole when it is first used, which TrackMania relies on. Only later writes wait. After EvictManagedResources Windows would send everything again, which LegacyMetal does not do.
-- Event queries were always done at once. They wait for the graphics card now. The effect on the speed of games is not measured.
+- Event queries were always done at once. They wait for the graphics card now. Since session 74 they no longer divide the work of a picture, unless a program asks before its end.
 - Asking a query that still counts is refused, and priorities of managed resources are kept.
+
+Session 74 checked [what the device says about itself](logs/d3d9/promises.log), hidden on the three engines. Offered formats, samples and conversions are made and used, 1,050 pairs of blend factors, every stencil operation, texture operation and vertex element are compared with their formulas, and the largest numbers are tried out. CrossOver's own d3d9.dll passes the same formulas, except for coordinates that are mirrored once. Faults this showed, now fixed:
+
+- Depth formats were offered as cubes and volumes, and palettes as plain surfaces, but could not be made. Conversions were offered into formats that nothing can draw into.
+- Plain surfaces in video memory lost their pixels in a lock when nothing can draw into their format, such as L8 and DXT1. They keep them, and can be copied to each other. UpdateSurface left the memory of dynamic textures behind.
+- The vertex element DEC3N had 0 instead of 1 as its fourth value. UDEC3 works and is offered.
+- D3DPRESENT_LINEAR_CONTENT was offered and ignored. The picture is converted to sRGB now.
+- The format NULL, a target without colors for shadows, is offered as on a GeForce. It still uses memory.
+- Shaders whose loops, conditions or calls do not fit together are refused when they are made, and not at the first draw. CrossOver's own makes them.
+- A [random row of 6,000 commands](../tests/windows/d3d9/order.h), with draws, copies, locks, releases and state blocks, matches a model on the processor each time it is read. So do draws and textures that are larger than what waits together.
+
+How long the intervals of two to four refreshes wait is only checked in visible runs, which have not happened yet.
 
 Left out, with the reason:
 
