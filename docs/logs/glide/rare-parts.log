@@ -45,3 +45,6 @@ PASS smoothed edges
 PASS probe
 PASS probe
 PASS probe
+== games on CrossOver with this build, visible, December 23, 2026
+Unreal Tournament demo, 21 s: start, match, shot, menu. Looks as before, nothing unsupported
+Slave Zero demo, 38 s: city, tunnel, first mission, pause menu. Looks as before, nothing unsupported

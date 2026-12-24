@@ -10,7 +10,7 @@
 - Built most of the [rarer parts of Glide](glide.md#rarer-parts-as-built): smoothed edges, the depth test against the bias, blending with the color before fog, the alpha plane, fog on written pixels, packed pixels, byte orders and texture files. The hidden Glide suites passed with them on the three engines and from the component folder. Some rules are assumptions, which the page names.
 - Built the [depth picture behind a viewport](compatibility.md#direct3d-1-to-3-the-first-part) for Direct3D 1 to 3. With it the hidden suites of DirectDraw, Direct3D 1 to 3 and Direct3D 7 passed on the three engines, and every probe from the component folder.
 - Raster operations while drawing stay out on purpose, because the device reports that it has none. Left in Stage 4 is packing compressed textures.
-- The vertices of Glide got larger for the new parts. Unreal Tournament and Slave Zero were not played again since.
+- The vertices of Glide got larger for the new parts. Unreal Tournament and Slave Zero were played again on CrossOver, visibly and without sound in the first, for 21 and 38 seconds. They look as before by eye, and nothing was logged as unsupported.
 - Not run: the visible suites, activation on Schnitzel's engine, and all other games. In TrackMania, the start and the first seconds of one track were compared.
 - The owner's own Halo still has the build from before session 65.
 - The owner imported LegacyMetal in the app, chose it for the demo and played it in a D3DMetal Pfanne. On Auto the demo still runs, in a window, because it falls back to [its own software renderer](logs/component/schnitzel-pfanne.log).
