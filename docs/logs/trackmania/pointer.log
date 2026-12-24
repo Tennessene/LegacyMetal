@@ -1,0 +1,11 @@
+TrackMania Nations Forever 2.11.16 on CrossOver 26.3, December 23, 2026, desktop 1470x956
+Settings of the owner: fullscreen at a 16:10 resolution below the desktop's, picture 1470x918 with bars above and below
+The same real clicks with both builds, in pixels of the desktop
+
+place       button                before (ea6d7fe)      after (3c87679)
+905,547     Stay offline          works                 works
+780,293     the profile           works                 works
+1310,37     3D glasses, top right nothing happens       switches to the red and cyan picture
+
+The first two worked before at the place where they are drawn. So the game sets the position in relation
+to the size of its window. Scaling the position alone would have moved it.

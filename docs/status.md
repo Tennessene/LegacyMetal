@@ -3,7 +3,9 @@
 - The owner played TrackMania Nations Forever from Steam in Schnitzel, in fullscreen, on LegacyMetal. The pointer was stuck in an invisible box at the top left. The cause was LegacyMetal. The window covers the desktop, but the pointer was limited to an area as large as the game's resolution. Earlier tests of this game ran at the size of the desktop, where that cannot be seen.
 - While a fullscreen picture of Direct3D 8 or 9 is up, the program now gets [pointer, window and screen sizes in its own resolution](compatibility.md#pointer-in-fullscreen-direct3d-9), and the real pointer reaches the whole picture. It works on branch fullscreen-pointer.
 - The Direct3D 9 probe checks this at five sizes. All 18 hidden suites and `make test hosts test-ddraw` passed on the three engines. Hidden runs send mouse messages, but do not move the real pointer.
-- Not done yet: the visible probe, which moves the real pointer, and TrackMania at a resolution below the desktop's. A first try with the game failed, because it was not in front. Halo and Unreal Tournament 2003 were not played with this either.
+- The visible Direct3D 9 probe moves the real pointer and passes on CrossOver, x86 and x64. In TrackMania, with the owner's settings below the desktop's resolution, a button at the top right [works now and did not before](logs/trackmania/pointer.log). Two earlier tries showed nothing, because the game was not in front and because the clicks hit no button.
+- Not checked: a race with the mouse, the game started from Schnitzel, and Halo and Unreal Tournament 2003 with this change. The visible probes ran on CrossOver only.
+- The repository is public since this session, with a note about the early stage in the README. Files and history were searched for private data first. There is no license and no release yet.
 - DirectDraw still limits the pointer to the area of the mode, as before.
 
 # Session 74

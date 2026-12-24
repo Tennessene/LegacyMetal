@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "session": "Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe and the game at a small resolution are still to be run.",
+  "session": "Session 75 looked into a pointer that was stuck at the top left in TrackMania, played fullscreen from Schnitzel below the desktop's resolution. LegacyMetal limited the pointer to an area as large as the game's resolution. The pointer now reaches the whole picture, and the program gets pointer, window and screen sizes in its own resolution. All hidden suites passed on the three engines. The visible probe passes on CrossOver, and in TrackMania a button that could not be reached before works. The repository is public now, with a note about its early stage.",
   "tests": {
     "native": {
       "status": "pass",
-      "recorded": "2026-12-24T04:43:53+00:00"
+      "recorded": "2026-12-24T04:46:18+00:00"
     },
     "hosts": {
       "status": "pass",
@@ -72,7 +72,7 @@
     },
     "crossover-d3d9": {
       "status": "pass",
-      "recorded": "2026-12-24T01:47:20+00:00"
+      "recorded": "2026-12-24T04:47:00+00:00"
     },
     "stock-d3d9": {
       "status": "pass",
@@ -1142,6 +1142,12 @@
           "state": "done",
           "evidence": "docs/logs/d3d9/exit.log",
           "check": "schnitzel-d3d9"
+        },
+        {
+          "name": "Fullscreen pointer and sizes in the pixels of the mode",
+          "state": "done",
+          "evidence": "docs/logs/trackmania/pointer.log",
+          "check": "crossover-d3d9"
         }
       ]
     },

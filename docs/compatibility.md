@@ -594,6 +594,7 @@ On Windows a fullscreen game changes the display's resolution, so window size, s
 - The modules of Windows, DirectInput among them, still see the desktop.
 - The real pointer is limited to the picture, without the black bars beside it.
 - A position that a program sets is the one it reads back. Movements smaller than one of the game's pixels add up.
+- [TrackMania](logs/trackmania/pointer.log) reads the size of its window as well as the position, so both have to match.
 - Not covered: programs that look these functions up with GetProcAddress, modules loaded after the picture went fullscreen, mouse hooks of a program, and the size in WM_SIZE.
 
 ## Direct3D 8, the first part
