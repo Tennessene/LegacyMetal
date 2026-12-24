@@ -1,0 +1,70 @@
+Who draws Direct3D 9 in throwaway Pfannen, engine 26.3.0-11, December 23, 2026. Hidden. A small program asks d3d9.dll who it is, clears a picture and reads it back.
+Exit status: 10 LegacyMetal, 20 Wine's own, 30 DXVK. An odd number would mean that the picture was wrong. LegacyMetal was chosen for pick32 and pick64, not for other32.
+
+== schnitzel-cli from Schnitzel's branch legacymetal, 6f0e964
+auto before pick32: exited with status 20
+auto before pick64: exited with status 20
+auto before other32: exited with status 20
+auto chosen pick32: exited with status 10
+auto chosen pick64: exited with status 10
+auto chosen other32: exited with status 20
+auto takenback pick32: exited with status 20
+auto takenback pick64: exited with status 20
+auto takenback other32: exited with status 20
+auto own pick32: exited with status 20
+auto dxvk pick32: exited with status 30
+auto again pick32: exited with status 10
+auto again pick64: exited with status 10
+auto again other32: exited with status 20
+wineD3D before pick32: exited with status 20
+wineD3D before pick64: exited with status 20
+wineD3D before other32: exited with status 20
+wineD3D chosen pick32: exited with status 10
+wineD3D chosen pick64: exited with status 10
+wineD3D chosen other32: exited with status 20
+wineD3D takenback pick32: exited with status 20
+wineD3D takenback pick64: exited with status 20
+wineD3D takenback other32: exited with status 20
+wineD3D own pick32: exited with status 20
+wineD3D dxvk pick32: exited with status 30
+wineD3D again pick32: exited with status 10
+wineD3D again pick64: exited with status 10
+wineD3D again other32: exited with status 20
+dxvk before pick32: exited with status 30
+dxvk chosen pick32: exited with status 30
+dxvk chosen pick64: exited with status 30
+dxvk chosen other32: exited with status 30
+dxvk takenback pick32: exited with status 30
+dxvk again pick32: exited with status 30
+
+== The same with the proposed fix, not part of Schnitzel yet
+dxvk before pick32: exited with status 30
+dxvk before pick64: exited with status 30
+dxvk before other32: exited with status 30
+dxvk chosen pick32: exited with status 10
+dxvk chosen pick64: exited with status 10
+dxvk chosen other32: exited with status 30
+dxvk takenback pick32: exited with status 30
+dxvk takenback pick64: exited with status 30
+dxvk takenback other32: exited with status 30
+dxvk own pick32: exited with status 30
+dxvk again pick32: exited with status 10
+dxvk again pick64: exited with status 10
+dxvk again other32: exited with status 30
+auto before pick32: exited with status 20
+auto before pick64: exited with status 20
+auto before other32: exited with status 20
+auto chosen pick32: exited with status 10
+auto chosen pick64: exited with status 10
+auto chosen other32: exited with status 20
+auto takenback pick32: exited with status 20
+auto takenback pick64: exited with status 20
+auto takenback other32: exited with status 20
+auto own pick32: exited with status 20
+auto dxvk pick32: exited with status 30
+auto again pick32: exited with status 10
+auto again pick64: exited with status 10
+auto again other32: exited with status 20
+
+The whole hidden Direct3D 9 probe with LegacyMetal chosen, x86 and x64: exit 0 in the Auto Pfanne with D3DMetal underneath, and exit 0 in the DXVK Pfanne with the fix.
+Schnitzel's unit tests with the fix and one new test: 175 passed.

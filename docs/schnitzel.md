@@ -57,6 +57,18 @@ Use a schnitzel-cli built from that branch and a separate SCHNITZEL_DATA_DIR. Im
 
 The import requires matching DLL and Unix library names and the builtin mark in each DLL. `make component` meets that. Engines through 26.3.0-11 reuse the variables above. Engine 26.3.0-12 gets a separate pair, which a game started by Steam in a D3DMetal Pfanne needs. A game that ships its own DLL should get LegacyMetal all the same. That was checked with glide.dll and ddraw.dll in session 73. An earlier version of this page said the opposite.
 
+## Direct3D 9 beside Auto and DXVK
+
+[Checked hidden](logs/schnitzel/d3d9-choice.log) in throwaway Pfannen with engine 26.3.0-11, for 32 and 64 bits.
+
+| Pfanne | LegacyMetal chosen for a program | Another program | Choice taken back |
+| --- | --- | --- | --- |
+| Auto, with D3DMetal | LegacyMetal draws | Wine's own | Wine's own |
+| WineD3D | LegacyMetal draws | Wine's own | Wine's own |
+| DXVK for everything | DXVK draws, the choice has no effect | DXVK | DXVK |
+
+The last one is a fault in Schnitzel. There Wine is told to prefer DXVK's d3d9.dll, and the choice of LegacyMetal does not take that back for the program. A fix was tried in a copy of Schnitzel. With it LegacyMetal draws there too, other programs keep DXVK, and the whole Direct3D 9 probe passes. Schnitzel itself does not have it yet.
+
 ## Open points
 
 - New Pfannen use High Resolution Mode. Wine then reports 1470×956 windows to programs that are not DPI aware, while display modes stay 2940×1912. GetDisplayMode returns the larger size there. StarCraft was unaffected. The probes now declare DPI awareness and passed at 2940×1912.
