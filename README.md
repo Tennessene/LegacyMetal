@@ -1,6 +1,9 @@
 # LegacyMetal
 
-LegacyMetal brings legacy Windows graphics directly to Metal through Wine. The first DirectDraw 1 implementation supports full and partial windowed updates, readable and writable primary client locks, XRGB32, BGR24, RGB555, RGB565 and 8-bit indexed offscreen scaling, explicit clip regions, fills and keyed copies to offscreen and windowed primary surfaces. Early DirectDraw 2 support shares the DirectDraw 1 device, surfaces and logical display mode. Games can enumerate the primary adapter, query the current display mode and enumerate runner modes. Offscreen surfaces support double and triple buffering. All five offscreen formats and the windowed primary client support GDI drawing. Exclusive DirectDraw modes use a borderless monitor-sized window and preserve the desktop resolution. Indexed primaries redraw on palette edits. Windowed RGB blits retain their original colors. This is an early development build. Games, other DirectDraw revisions, Direct3D and Glide still need work.
+> [!WARNING]
+> **LegacyMetal is at an early stage.** Expect missing features, wrong pictures and crashes. Only a few games have been tried, and there are no releases yet. Keep copies of saves you care about.
+
+LegacyMetal draws old Windows games on a Mac directly with Metal, through Wine or CrossOver. It covers DirectDraw, Direct3D 1 to 9 and 3dfx Glide, each to a different degree. The [compatibility notes](docs/compatibility.md) say which games and engines were tried and what went wrong, and the [status notes](docs/status.md) say what is being worked on.
 
 <!-- progress:start -->
 ## Implementation progress
